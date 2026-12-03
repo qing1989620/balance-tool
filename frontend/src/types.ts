@@ -1,0 +1,161 @@
+export type Industry =
+  | "制造业"
+  | "科学研究和技术服务业"
+  | "软件和信息技术服务业"
+  | "生态保护和环境治理业"
+  | "房地产开发经营业"
+  | "其他";
+
+export type Grade = "A" | "B" | "M" | "C" | "D";
+
+export interface DeductionInput {
+  item_id: string;
+  months: number;
+  times: number;
+}
+
+export interface Profile {
+  name: string;
+  industry: Industry;
+  established_years: number;
+  start_score_tier: "S1" | "S2" | "S3";
+  deductions: DeductionInput[];
+  zero_declaration_months: number;
+  zero_declaration_reason: "留抵" | "加计抵减" | "季节性" | "政策性减免" | "非正常";
+  has_direct_d: boolean;
+  can_account_accurately: boolean;
+  excess_input_credit: number;
+  new_excess_credit: number;
+  input_ratio: number;
+  has_fraud_record: boolean;
+  tax_penalty_times: number;
+  enjoyed_immediate_refund: boolean;
+  social_insurance_arrears: number;
+}
+
+export interface DeductionDetail {
+  item_id: string;
+  name: string;
+  deduct: number;
+  months: number;
+  times: number;
+  points: number;
+  clause: string;
+}
+
+export interface CreditResult {
+  start_score: number;
+  total_deduction: number;
+  raw_score: number;
+  final_score: number;
+  grade: Grade;
+  deduction_details: DeductionDetail[];
+  blocks_a: string[];
+  notes: string[];
+  policy_citations: string[];
+}
+
+export interface EligibilityItem {
+  id: string;
+  name: string;
+  passed: boolean;
+  condition: string;
+  detail: string;
+}
+
+export interface RefundResult {
+  eligible: boolean;
+  industry_tier: string;
+  refundable_amount: number;
+  tier_description: string;
+  eligibility: EligibilityItem[];
+  blocked_reasons: string[];
+  calculation_trace: string[];
+  policy_citations: string[];
+  assumptions: string[];
+}
+
+export interface PathOption {
+  id: string;
+  name: string;
+  actions: string[];
+  cost: number;
+  refund: number;
+  net_cash: number;
+  final_grade: Grade;
+  feasible: boolean;
+  timeline_days: number;
+  notes: string[];
+}
+
+export interface DecisionResult {
+  baseline: CreditResult;
+  refund_without_repair: RefundResult;
+  paths: PathOption[];
+  recommended_path_id: string | null;
+  summary: string;
+  policy_citations: string[];
+  assumptions: string[];
+  generated_at: string;
+}
+
+export interface FullResult {
+  credit: CreditResult;
+  refund: RefundResult;
+  decision: DecisionResult;
+  trace: { trace_id: string; spans: { name: string; kind: string; duration_ms: number; status: string }[] };
+}
+
+export interface Meta {
+  app: string;
+  version: string;
+  api_prefix: string;
+  llm: { provider: string; model: string; ready: boolean; note: string };
+  rule_set_version: string;
+}
+
+export interface Citation {
+  doc_no: string;
+  clause: string;
+  quote: string;
+}
+
+export interface TaxAnswer {
+  conclusion: string;
+  basis: Citation[];
+  caveats: string[];
+  confidence: "high" | "medium" | "low";
+  needs_human_review: boolean;
+}
+
+export const DEDUCTION_LABELS: Record<string, string> = {
+  D01: "未按期申报",
+  D02: "未按期缴纳税款",
+  D03: "社保费欠缴",
+  D04: "非税收入欠缴",
+  D05: "发票管理违规",
+  D06: "银行账户报告不及时",
+};
+
+export const emptyProfile = (): Profile => ({
+  name: "示例制造企业",
+  industry: "制造业",
+  established_years: 8,
+  start_score_tier: "S2",
+  deductions: [
+    { item_id: "D03", months: 3, times: 0 },
+    { item_id: "D01", months: 2, times: 0 },
+    { item_id: "D02", months: 2, times: 0 },
+  ],
+  zero_declaration_months: 0,
+  zero_declaration_reason: "留抵",
+  has_direct_d: false,
+  can_account_accurately: true,
+  excess_input_credit: 10000000,
+  new_excess_credit: 10000000,
+  input_ratio: 1,
+  has_fraud_record: false,
+  tax_penalty_times: 0,
+  enjoyed_immediate_refund: false,
+  social_insurance_arrears: 500000,
+});

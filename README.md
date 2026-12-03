@@ -1,0 +1,204 @@
+# 税信推演 · 前后端分离版
+
+面向代账机构的纳税缴费信用—留抵退税联合决策辅助工具。
+
+## 一句话定位
+
+官方系统告诉你"你现在几级、能退多少"；
+这个工具告诉你"**先补缴还是先申请，哪条路净现金流最大**"。
+
+## 仓库结构
+
+```
+tax-credit-agent/
+├── backend/                      # 独立后端，只暴露 /api/v1，不托管前端
+│   ├── app/
+│   │   ├── main.py               # FastAPI 装配：CORS、路由、.env 加载
+│   │   ├── core/config.py        # 配置（端口、CORS、LLM）
+│   │   ├── api/
+│   │   │   ├── deps.py           # 租户与引擎依赖注入
+│   │   │   └── v1/               # 按领域拆路由
+│   │   │       ├── system.py     # health / meta / rules / tools
+│   │   │       ├── credit.py
+│   │   │       ├── refund.py
+│   │   │       ├── decision.py
+│   │   │       └── qa.py
+│   │   └── schemas/requests.py
+│   ├── agents/                   # Agent 层（只编排，不计算）
+│   ├── engine/                   # 确定性计算引擎（纯函数）
+│   ├── rules/                    # 政策规则库（JSON，带文号/时效）
+│   ├── runtime/                  # 工具注册、权限、trace、任务状态
+│   ├── tests/                    # 引擎回归测试（14 项）
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── pytest.ini
+│
+├── frontend/                     # 独立前端，后端地址由环境变量决定
+│   ├── src/
+│   │   ├── api.ts                # 统一 API 客户端（VITE_API_BASE_URL）
+│   │   ├── motion/               # 21 项动效库
+│   │   ├── pages/
+│   │   └── components/
+│   ├── .env.example
+│   └── vite.config.ts            # 开发时代理 /api → :8000
+│
+├── scripts/                      # 一键启动
+│   ├── dev-backend.ps1
+│   └── dev-frontend.ps1
+└── docs/                         # 截图
+```
+
+## 启动
+
+两个终端，或直接跑脚本。
+
+**后端**
+
+```powershell
+.\scripts\dev-backend.ps1
+# 等价于：
+# cd backend
+# python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+- API：http://127.0.0.1:8000/api/v1
+- 文档：http://127.0.0.1:8000/docs
+
+**前端**
+
+```powershell
+.\scripts\dev-frontend.ps1
+# 等价于：
+# cd frontend && npm run dev
+```
+
+- 页面：http://127.0.0.1:5173
+
+**测试**
+
+```powershell
+cd backend
+python -m pytest -q
+```
+
+## 前后端约定
+
+| 项 | 约定 |
+|---|---|
+| API 前缀 | `/api/v1`，后端不托管静态文件 |
+| 后端地址 | 前端读 `VITE_API_BASE_URL`；留空则走 Vite 代理 |
+| 跨域 | 后端读 `CORS_ORIGINS`（逗号分隔白名单） |
+| 租户 | 请求头 `X-Tenant-Id` / `X-Tenant-Role`，缺省为单租户演示 |
+| 模型状态 | `GET /api/v1/meta` 返回模型名与是否就绪，前端侧栏展示 |
+
+## LLM 配置
+
+`backend/.env`（从 `.env.example` 复制）：
+
+```ini
+TAX_AGENT_PROVIDER=deepseek
+TAX_AGENT_MODEL=deepseek-flash     # 成本优先；需要更强推理改 deepseek-v4-pro
+DEEPSEEK_API_KEY=sk-***
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+```
+
+- **默认 `deepseek-flash`**：当前可用模型里最便宜的一档，问答与解释足够用。
+- 不填 key 时自动降级：确定性链路照常跑，问答返回规则库检索结果，不伪造回答。
+- 模型只做意图理解与结果解释，**所有数值由 `engine/` 计算**。
+
+## API 一览
+
+| 方法 | 路径 | 说明 | 是否用模型 |
+|---|---|---|---|
+| GET | `/api/v1/health` | 健康检查 | 否 |
+| GET | `/api/v1/meta` | 版本、模型状态、规则库版本 | 否 |
+| GET | `/api/v1/tools` | 工具清单与风险级别 | 否 |
+| GET | `/api/v1/rules/summary` | 规则库元信息 | 否 |
+| POST | `/api/v1/credit/evaluate` | 信用推演 | 否 |
+| POST | `/api/v1/credit/repair-preview` | 修复空间模拟 | 否 |
+| POST | `/api/v1/refund/evaluate` | 留抵退税测算 | 否 |
+| POST | `/api/v1/decision/simulate` | 三路径对比 | 否 |
+| POST | `/api/v1/decision/full` | 信用+退税+路径+trace | 否 |
+| POST | `/api/v1/decision/explain` | 在 full 之上生成解释 | **是** |
+| POST | `/api/v1/qa/ask` | 政策问答 | **是** |
+
+分档的原因：总览页每次刷新都会调 `full`，不能让它消耗 token；解释与问答按需触发。
+
+## 基础功能（对应计划书）
+
+| 页面 | 功能 | 数据来源 |
+|---|---|---|
+| 总览 | 一次跑完信用→退税→决策，给出推荐路径 | `decision/full` |
+| 联合决策 | 三条路径（不修复/即时补缴/守信加分后）净现金流对比 | `engine/cashflow.py` |
+| 信用体检 | 起评分+扣分明细+不可评A情形+修复空间 | `engine/credit.py` |
+| 退税测算 | 五项资格校验+行业分档+计算轨迹 | `engine/refund.py` |
+| 政策问答 | 规则库检索+结构化回答（带文号条款） | `qa/ask` |
+
+## 视觉系统（参照 zhishi-web「安静工作台」）
+
+设计令牌集中在 `frontend/src/styles.css` 的 `:root`，页面不得硬编码颜色。
+
+| 维度 | 取值 |
+|---|---|
+| 主色 | 青灰 `hsl(176 14% 55%)` |
+| 强调 | 雾感橙 `hsl(20 70% 55%)` |
+| 背景 | 暖白 `hsl(30 17% 98%)` |
+| 圆角 | 8 / 12 / 16 / 20 / 24 |
+| 阴影 | xs 轻贴边，sm 起才有投影 |
+| 动效 | 90–200ms，`ease-out-soft` |
+| 字体 | Noto Sans SC → PingFang SC → 微软雅黑 |
+
+布局：浅色暖灰侧栏（右侧 12px 圆角、可折叠到 76px）、内容 1240px 限宽、卡片 24px 圆角、按钮胶囊形。窄屏（<900px）侧栏转顶部横条。
+
+## 动效清单（21 项）
+
+| 编号 | 动效 | 实现 | 落点 |
+|---|---|---|---|
+| 01 | 缓动 Easing | `--ease-out` + `useCountUp` | 全局 |
+| 02 | 弹簧 Spring | `--ease-spring` + `useSpringNumber` | 信用得分 |
+| 03 | Fade·Slide·Scale | `Reveal` | 各卡片 |
+| 04 | 按行显现 Line reveal | `Reveal variant="line"` | 分段内容 |
+| 05 | 交错出现 Stagger | `Stagger` | 指标卡、路径卡 |
+| 06 | 模糊显现 Blur | `Reveal variant="blur"` | 页面副标题 |
+| 07 | 揭示 Reveal | `Reveal variant="clip"` | 路径区、回答卡 |
+| 08 | 流光文字 Shimmer | `ShimmerText` | 品牌名 |
+| 09 | 按字符显现 | `SplitText` | 各页标题 |
+| 10 | 乱码解码 Scramble | `ScrambleText` | 加载态 |
+| 11 | 文字变形 Morph | `MorphText` | 首页"解释/编排/复核" |
+| 12 | 打字机 Typewriter | `Typewriter` | 问答结论 |
+| 13 | 平滑滚动 | `ScrollProgressBar` + `scroll-behavior` | 切页 |
+| 14 | 滚动触发 | `useScrollProgress` + IO | 所有 Reveal |
+| 15 | 视差 Parallax | `Parallax` | 首页光晕 |
+| 16 | 固定叙事 Sticky | `StickyStory` | 联合决策页 |
+| 17 | 滚动缩放 | `ScrollZoom` | 信用体检 |
+| 18 | 图片序列 | `ImageSequence`（28 帧 canvas） | 退税页 |
+| 19 | 横向滚动 | `HorizontalScroll` | 行业分档 |
+| 20 | 滚动吸附 | `scroll-snap` | 行业分档 |
+| 21 | 跑马灯 Marquee | `Marquee` | 首页政策条 |
+
+无障碍：`prefers-reduced-motion` 下全部降为 1ms；`?still=1` 关闭动效供截图/打印。
+调试：`?probe=1` 显示横向溢出探针。
+
+## 工程理念落点
+
+| 理念 | 实现 |
+|---|---|
+| Orchestration | 只有两个 Agent；测算主链路是确定性 workflow |
+| 工具权限 | 三级风险分级，`dangerous` 需审批且限管理员 |
+| 记忆与状态 | 会话上下文 + JSON checkpoint |
+| 可观测 | 每次引擎调用产生 span，可落盘回放 |
+| 可评测 | 14 项引擎回归测试 |
+| 网关 | 未实现；`TenantContext` 已预留多租户 |
+
+## 三条不能破的边界
+
+1. **不做算术的模型**：数值全部由 `engine/` 计算，模型只解释。
+2. **不碰真实涉税数据**：不接电子税务局、不申请乐企直连。
+3. **不替代专业判断**：输出标注"仅供专业复核"。
+
+## 下一步
+
+1. 规则库接 BM25 + 向量混合检索（当前是 bigram + 领域词表）
+2. 任务队列与断点续跑
+3. 多租户配额与审计日志
+4. 规则版本切换（按历史期间取当时口径）

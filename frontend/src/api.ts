@@ -1,0 +1,51 @@
+/**
+ * API 客户端。
+ *
+ * 前后端分离后，后端地址由 VITE_API_BASE_URL 决定：
+ * - 本地开发留空，走 Vite 代理（/api → http://127.0.0.1:8000）
+ * - 独立部署时设为 https://your-api.example.com
+ */
+
+import type { FullResult, Meta, Profile, TaxAnswer } from "./types";
+
+const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const PREFIX = "/api/v1";
+
+function url(path: string): string {
+  return `${BASE.replace(/\/$/, "")}${PREFIX}${path}`;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url(path), {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`${res.status} ${text.slice(0, 200)}`);
+  }
+  return (await res.json()) as T;
+}
+
+const post = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: "POST", body: JSON.stringify(body) });
+
+export const api = {
+  meta: () => request<Meta>("/meta"),
+  tools: () => request<{ name: string; description: string; risk: string }[]>("/tools"),
+  rules: () => request<Record<string, Record<string, string>>>("/rules/summary"),
+
+  full: (profile: Profile) => post<FullResult>("/decision/full", profile),
+  simulate: (profile: Profile) => post<unknown>("/decision/simulate", profile),
+  explain: (profile: Profile) => post<unknown>("/decision/explain", profile),
+
+  credit: (profile: Profile) => post<unknown>("/credit/evaluate", profile),
+  refund: (profile: Profile) => post<unknown>("/refund/evaluate", profile),
+
+  ask: (question: string) => post<TaxAnswer>("/qa/ask", { question }),
+};
+
+export const runFull = api.full;
+export const askPolicy = api.ask;
+export const getTools = api.tools;
+export const getRules = api.rules;

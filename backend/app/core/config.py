@@ -1,0 +1,69 @@
+"""应用配置。
+
+前后端分离后，所有环境相关的东西集中在这里：
+- 服务端口与 API 前缀
+- CORS 白名单（前端独立部署时必须显式配置）
+- LLM 供应商、模型、密钥
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import AliasChoices, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = "税信推演 API"
+    app_version: str = "0.2.0"
+    api_prefix: str = "/api/v1"
+    debug: bool = False
+
+    # 前端地址白名单，逗号分隔。局域网演示时把 http://192.168.x.x:5173 加进来
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # LLM：成本优先，默认 deepseek-flash
+    # 同时兼容 TAX_AGENT_*（agents/base.py 使用）与 LLM_* 两套命名
+    llm_provider: str = Field(
+        default="deepseek",
+        validation_alias=AliasChoices("TAX_AGENT_PROVIDER", "LLM_PROVIDER"),
+    )
+    llm_model: str = Field(
+        default="deepseek-flash",
+        validation_alias=AliasChoices("TAX_AGENT_MODEL", "LLM_MODEL"),
+    )
+    llm_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("DEEPSEEK_API_KEY", "LLM_API_KEY"),
+    )
+    llm_base_url: str = Field(
+        default="https://api.deepseek.com",
+        validation_alias=AliasChoices("DEEPSEEK_BASE_URL", "LLM_BASE_URL"),
+    )
+
+    # 规则库版本（展示用）
+    rule_set_version: str = "2026.11.1"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+
+    @property
+    def llm_ready(self) -> bool:
+        return bool(self.llm_api_key.strip())
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

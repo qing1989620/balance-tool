@@ -1,0 +1,193 @@
+import { useEffect, useState } from "react";
+import { api } from "./api";
+import { emptyProfile, type Meta, type Profile } from "./types";
+import { ScrollProgressBar, ShimmerText, Stagger } from "./motion";
+import Dashboard from "./pages/Dashboard";
+import CreditCheck from "./pages/CreditCheck";
+import RefundCalc from "./pages/RefundCalc";
+import Decision from "./pages/Decision";
+import PolicyQA from "./pages/PolicyQA";
+
+type PageKey = "dashboard" | "credit" | "refund" | "decision" | "qa";
+
+const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
+  {
+    title: "工作台",
+    items: [
+      { key: "dashboard", label: "总览" },
+      { key: "decision", label: "联合决策" },
+    ],
+  },
+  {
+    title: "分析",
+    items: [
+      { key: "credit", label: "信用体检" },
+      { key: "refund", label: "退税测算" },
+    ],
+  },
+  {
+    title: "工具",
+    items: [{ key: "qa", label: "政策问答" }],
+  },
+];
+
+const VALID_PAGES: PageKey[] = ["dashboard", "credit", "refund", "decision", "qa"];
+
+function initialPage(): PageKey {
+  const p = new URLSearchParams(window.location.search).get("page");
+  return VALID_PAGES.includes(p as PageKey) ? (p as PageKey) : "dashboard";
+}
+
+function PanelIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M9 4v16" />
+      {open ? <path d="M15 9l-2.5 3L15 15" /> : <path d="M13 9l2.5 3L13 15" />}
+    </svg>
+  );
+}
+
+/** 开发用：?probe=1 时列出所有超出视口的元素，用于定位横向溢出。 */
+function OverflowProbe() {
+  const [info, setInfo] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const vw = document.documentElement.clientWidth;
+      const lines = [`vw=${vw}  scrollW=${document.documentElement.scrollWidth}`];
+      const seen = new Set<string>();
+      document.querySelectorAll<HTMLElement>("*").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.right > vw + 1 && r.width > 0) {
+          const key = `${el.tagName}.${el.className}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          lines.push(
+            `${el.tagName}.${String(el.className).slice(0, 46)} L${Math.round(r.left)} R${Math.round(r.right)} W${Math.round(r.width)}`
+          );
+        }
+      });
+      setInfo(lines.slice(0, 22).join("\n"));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <pre
+      style={{
+        position: "fixed",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 9999,
+        margin: 0,
+        padding: "10px 12px",
+        background: "#fff",
+        borderTop: "1px solid #ddd",
+        fontSize: 10,
+        lineHeight: 1.5,
+        maxHeight: 340,
+        overflow: "auto",
+        whiteSpace: "pre-wrap",
+      }}
+    >
+      {info}
+    </pre>
+  );
+}
+
+export default function App() {
+  const [page, setPage] = useState<PageKey>(initialPage);
+  const [profile, setProfile] = useState<Profile>(emptyProfile());
+  const [collapsed, setCollapsed] = useState(false);
+  const [meta, setMeta] = useState<Meta | null>(null);
+
+  useEffect(() => {
+    api.meta().then(setMeta).catch(() => setMeta(null));
+  }, []);
+
+  const navigate = (next: PageKey) => {
+    setPage(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("page", next);
+    window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <div className="shell">
+      <ScrollProgressBar />
+      <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
+        <div className="brand">
+          <div className="brand-mark">税</div>
+          {!collapsed && (
+            <div className="brand-text">
+              <strong>
+                <ShimmerText>税信推演</ShimmerText>
+              </strong>
+              <span>AI 决策工作台</span>
+            </div>
+          )}
+          <button
+            className="collapse-btn"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
+            title={collapsed ? "展开侧边栏" : "折叠侧边栏"}
+          >
+            <PanelIcon open={!collapsed} />
+          </button>
+        </div>
+
+        <nav className="nav">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
+              {!collapsed && <div className="nav-group-title">{group.title}</div>}
+              <Stagger step={40} variant="fade">
+                {group.items.map((n) => (
+                  <button
+                    key={n.key}
+                    className={`nav-item${page === n.key ? " active" : ""}`}
+                    onClick={() => navigate(n.key)}
+                    title={collapsed ? n.label : undefined}
+                  >
+                    <span className="nav-dot" />
+                    {!collapsed && <span>{n.label}</span>}
+                  </button>
+                ))}
+              </Stagger>
+            </div>
+          ))}
+        </nav>
+
+        {!collapsed && (
+          <div className="side-foot">
+            <div className="org-card">
+              <div className="org-avatar">演</div>
+              <div className="org-meta">
+                <div className="org-name">演示代账机构</div>
+                <div className="org-role">复核员 · 单租户</div>
+              </div>
+            </div>
+            <div className={`llm-state${meta?.llm.ready ? " on" : ""}`}>
+              <span className="llm-dot" />
+              {meta?.llm.ready ? `${meta.llm.model} 已连接` : "离线模式 · 未接模型"}
+            </div>
+            <div className="rule-ver">规则库 v{meta?.rule_set_version ?? "2026.11.1"}</div>
+            全部数值由确定性引擎计算，输出仅供专业复核
+          </div>
+        )}
+      </aside>
+
+      {new URLSearchParams(window.location.search).get("probe") === "1" && <OverflowProbe />}
+
+      <main className="main" key={page}>
+        <div className="page-enter">
+          {page === "dashboard" && <Dashboard profile={profile} onNavigate={navigate} />}
+          {page === "credit" && <CreditCheck profile={profile} onChange={setProfile} />}
+          {page === "refund" && <RefundCalc profile={profile} onChange={setProfile} />}
+          {page === "decision" && <Decision profile={profile} onChange={setProfile} />}
+          {page === "qa" && <PolicyQA />}
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,14 @@
+"""v1 路由汇总。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api.v1 import credit, decision, qa, refund, system
+
+api_router = APIRouter()
+api_router.include_router(system.router)
+api_router.include_router(credit.router)
+api_router.include_router(refund.router)
+api_router.include_router(decision.router)
+api_router.include_router(qa.router)
