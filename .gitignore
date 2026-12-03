@@ -3,6 +3,9 @@ __pycache__/
 .pytest_cache/
 **/.env
 !**/.env.example
+backend/data/app.db
+backend/data/app.db-wal
+backend/data/app.db-shm
 runtime/traces/*.json
 runtime/tasks/*.json
 frontend/node_modules/

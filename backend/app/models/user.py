@@ -1,0 +1,110 @@
+"""用户域数据模型。
+
+隔离原则：所有业务表都带 `user_id`，查询一律带过滤条件。
+不依赖"记得加 where"——统一走 `repo` 层的函数，路由不允许直接写裸查询。
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+
+
+def _uuid() -> str:
+    return uuid.uuid4().hex
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    username: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(160), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(40), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class UserProfile(Base):
+    """C 端个人档案。字段刻意保持少，只收计算必需项。"""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    annual_income: Mapped[float] = mapped_column(Float, default=0.0)       # 年综合所得
+    social_insurance: Mapped[float] = mapped_column(Float, default=0.0)    # 三险一金个人缴纳
+    city_tier: Mapped[str] = mapped_column(String(8), default="tier1")    # 房租扣除档
+    has_housing_loan: Mapped[bool] = mapped_column(Boolean, default=False)
+    children_count: Mapped[int] = mapped_column(Integer, default=0)       # 3 岁以下
+    student_count: Mapped[int] = mapped_column(Integer, default=0)        # 3 岁至博士
+    elderly_count: Mapped[int] = mapped_column(Integer, default=0)        # 60 岁以上
+    is_only_child: Mapped[bool] = mapped_column(Boolean, default=False)
+    education_level: Mapped[str] = mapped_column(String(16), default="none")  # 学历继续教育
+    medical_self_paid: Mapped[float] = mapped_column(Float, default=0.0)  # 大病医疗自付
+    pension_deposit: Mapped[float] = mapped_column(Float, default=0.0)    # 个人养老金缴存
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class DeductionRecord(Base):
+    """已申报的扣除项。用于对比"应扣"与"已扣"，找出漏填。"""
+
+    __tablename__ = "deduction_records"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_code: Mapped[str] = mapped_column(String(24), nullable=False)
+    monthly_amount: Mapped[float] = mapped_column(Float, default=0.0)
+    months: Mapped[int] = mapped_column(Integer, default=12)
+    declared: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    __table_args__ = (Index("ix_deduction_user_item", "user_id", "item_code", unique=True),)
+
+
+class UserAction(Base):
+    """政策动作日历：确认扣除、汇算、养老金缴存等有时点约束的动作。"""
+
+    __tablename__ = "user_actions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    action_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(60), default="")
+    due_date: Mapped[str] = mapped_column(String(10), default="")   # YYYY-MM-DD
+    status: Mapped[str] = mapped_column(String(12), default="pending")  # pending|done|missed
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class AuditLog(Base):
+    """审计日志：登录、改档案、计算等关键动作。用于排查与合规。"""
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    detail: Mapped[str] = mapped_column(Text, default="")
+    ip: Mapped[str] = mapped_column(String(45), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

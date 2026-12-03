@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, getToken, setToken } from "./api";
 import { emptyProfile, type Meta, type Profile } from "./types";
 import { ScrollProgressBar, ShimmerText, Stagger } from "./motion";
 import Dashboard from "./pages/Dashboard";
@@ -9,12 +9,22 @@ import Decision from "./pages/Decision";
 import PolicyQA from "./pages/PolicyQA";
 import PolicyGallery from "./pages/PolicyGallery";
 import ModelLab from "./pages/ModelLab";
+import Login from "./pages/Login";
+import CPortal from "./pages/CPortal";
 
-type PageKey = "dashboard" | "gallery" | "models" | "credit" | "refund" | "decision" | "qa";
+type PageKey =
+  | "dashboard" | "gallery" | "models" | "credit" | "refund" | "decision" | "qa"
+  | "cportal" | "login";
 
 const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
   {
-    title: "工作台",
+    title: "个人",
+    items: [
+      { key: "cportal", label: "我的工作台" },
+    ],
+  },
+  {
+    title: "机构",
     items: [
       { key: "dashboard", label: "总览" },
       { key: "gallery", label: "政策长廊" },
@@ -35,7 +45,9 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
   },
 ];
 
-const VALID_PAGES: PageKey[] = ["dashboard", "gallery", "models", "credit", "refund", "decision", "qa"];
+const VALID_PAGES: PageKey[] = [
+  "dashboard", "gallery", "models", "credit", "refund", "decision", "qa", "cportal", "login",
+];
 
 function initialPage(): PageKey {
   const p = new URLSearchParams(window.location.search).get("page");
@@ -104,10 +116,27 @@ export default function App() {
   const [profile, setProfile] = useState<Profile>(emptyProfile());
   const [collapsed, setCollapsed] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
+  const [user, setUser] = useState<{ id: string; username: string; display_name: string } | null>(null);
 
   useEffect(() => {
     api.meta().then(setMeta).catch(() => setMeta(null));
   }, []);
+
+  useEffect(() => {
+    if (!getToken()) return;
+    api.me().then(setUser).catch(() => setToken(""));
+  }, []);
+
+  const doLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      /* 忽略：令牌可能已过期 */
+    }
+    setToken("");
+    setUser(null);
+    navigate("dashboard");
+  };
 
   const navigate = (next: PageKey) => {
     setPage(next);
@@ -150,7 +179,7 @@ export default function App() {
                   <button
                     key={n.key}
                     className={`nav-item${page === n.key ? " active" : ""}`}
-                    onClick={() => navigate(n.key)}
+                    onClick={() => navigate(n.key === "cportal" && !user ? "login" : n.key)}
                     title={collapsed ? n.label : undefined}
                   >
                     <span className="nav-dot" />
@@ -161,6 +190,24 @@ export default function App() {
             </div>
           ))}
         </nav>
+
+        {!collapsed && (
+          <div className="side-user">
+            {user ? (
+              <>
+                <div className="user-line">
+                  <span className="user-avatar">{user.display_name.slice(0, 1)}</span>
+                  <span className="user-name">{user.display_name}</span>
+                </div>
+                <button className="user-action" onClick={doLogout}>退出登录</button>
+              </>
+            ) : (
+              <button className="user-action primary" onClick={() => navigate("login")}>
+                登录 / 注册
+              </button>
+            )}
+          </div>
+        )}
 
         {!collapsed && (
           <div className="side-foot">
@@ -192,6 +239,8 @@ export default function App() {
           {page === "refund" && <RefundCalc profile={profile} onChange={setProfile} />}
           {page === "decision" && <Decision profile={profile} onChange={setProfile} />}
           {page === "qa" && <PolicyQA />}
+          {page === "login" && <Login onDone={() => { api.me().then(setUser).catch(() => setToken("")); navigate("cportal"); }} />}
+          {page === "cportal" && (user ? <CPortal displayName={user.display_name} /> : <Login onDone={() => { api.me().then(setUser).catch(() => setToken("")); navigate("cportal"); }} />)}
         </div>
       </main>
     </div>

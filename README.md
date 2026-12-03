@@ -179,6 +179,32 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 
 这反而给出一个更深的结论：**"什么时候申请"远不如"有没有资格"重要**。错过窗口损失 950 万，选错日子只损失 1.5 万。
 
+## 用户系统（C 端）
+
+用户名 + 密码注册登录，数据按用户隔离。邮箱验证、找回密码留待后续。
+
+| 项 | 实现 |
+|---|---|
+| 存储 | SQLite（`backend/data/app.db`），SQLAlchemy 2.0，WAL + 外键 |
+| 密码 | scrypt（n=2^14，标准库），加盐存 `salt$hash`，不存明文 |
+| 会话 | 随机 32 字节 token 存 `user_sessions` 表，14 天过期，可撤销 |
+| 隔离 | 所有业务表带 `user_id`，查询强制过滤；未登录一律 401 |
+| 审计 | `audit_logs` 记录注册、登录、登录失败、登出，含 IP |
+| 前端 | `localStorage` 存 token，请求自动带 `Authorization: Bearer` |
+
+### C 端能力
+
+| 功能 | 说明 |
+|---|---|
+| 扣除体检 | 按收入、家庭结构算七项应扣，对比已申报，算出漏填金额与少省的税 |
+| 七项明细 | 每项给出依据（如"非独生子女，单人分摊上限"）与申报状态 |
+| 个人养老金 | 存多少、当年省多少、扣 3% 后净收益、存满场景 |
+| 政策日历 | 三项时点（12 月确认、3–6 月汇算、12/31 缴存）标注进行中/未开始与剩余天数 |
+
+接口：`POST /auth/register`、`POST /auth/login`、`POST /auth/logout`、`GET /auth/me`、`GET|PUT /me/profile`、`GET|PUT /me/declarations`、`GET /me/deduction-check`、`GET /me/pension`、`POST /me/settlement`、`GET /me/timeline`。
+
+数据默认只存本机，不上传第三方。
+
 ## 数据管道
 
 数据全部来自公开网页，不接税企直连。链路：**采集 → 预处理 → 建模**。

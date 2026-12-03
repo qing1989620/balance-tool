@@ -8,6 +8,11 @@
 
 import type {
   AuditResult,
+  CProfile,
+  DeductionCheckResult,
+  PensionResult,
+  SettlementResult,
+  TimelineItem,
   FullResult,
   GraphResult,
   FunnelResult,
@@ -27,10 +32,26 @@ function url(path: string): string {
   return `${BASE.replace(/\/$/, "")}${PREFIX}${path}`;
 }
 
+const TOKEN_KEY = "tax_agent_token";
+
+export function getToken(): string {
+  return localStorage.getItem(TOKEN_KEY) ?? "";
+}
+
+export function setToken(token: string): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
   const res = await fetch(url(path), {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers ?? {}),
+    },
   });
   if (!res.ok) {
     const text = await res.text();
@@ -67,6 +88,33 @@ export const api = {
   ratings: () => request<RatingsResult>("/analysis/ratings"),
   audit: () => request<AuditResult>("/analysis/audit"),
   graph: () => request<GraphResult>("/analysis/graph"),
+  // ---- 认证 ----
+  register: (username: string, password: string, displayName = "") =>
+    post<{ token: string; user: { id: string; username: string; display_name: string } }>(
+      "/auth/register",
+      { username, password, display_name: displayName }
+    ),
+  login: (username: string, password: string) =>
+    post<{ token: string; user: { id: string; username: string; display_name: string } }>(
+      "/auth/login",
+      { username, password }
+    ),
+  logout: () => post<{ status: string }>("/auth/logout", {}),
+  me: () => request<{ id: string; username: string; display_name: string }>("/auth/me"),
+
+  // ---- C 端 ----
+  cProfile: () => request<CProfile>("/me/profile"),
+  saveCProfile: (body: CProfile) =>
+    request<CProfile>("/me/profile", { method: "PUT", body: JSON.stringify(body) }),
+  declarations: () => request<{ codes: string[] }>("/me/declarations"),
+  saveDeclarations: (codes: string[]) =>
+    request<{ codes: string[] }>("/me/declarations", { method: "PUT", body: JSON.stringify({ codes }) }),
+  deductionCheck: () => request<DeductionCheckResult>("/me/deduction-check"),
+  pension: () => request<PensionResult>("/me/pension"),
+  settlement: (prepaidTax: number) =>
+    post<SettlementResult>("/me/settlement", { prepaid_tax: prepaidTax }),
+  timeline: () => request<TimelineItem[]>("/me/timeline"),
+
   funnel: (key: string, correlation = 0) =>
     request<FunnelResult>(`/analysis/funnel/${key}?samples=20000&correlation=${correlation}`),
 };

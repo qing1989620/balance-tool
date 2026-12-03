@@ -1,0 +1,114 @@
+{
+  "meta": {
+    "rule_set": "individual",
+    "version": "2026.12.1",
+    "source": "《中华人民共和国个人所得税法》及专项附加扣除暂行办法、个人养老金实施办法",
+    "source_url": "https://www.gov.cn/xinwen/2018-08/31/content_5318156.htm",
+    "effective_from": "2019-01-01",
+    "verified_at": "2026-12-03",
+    "verified_by": "人工核验（国务院发布稿 + 税务总局答疑）"
+  },
+  "basic_deduction": {
+    "annual": 60000,
+    "note": "每月 5000 元，年度合计 6 万元"
+  },
+  "tax_brackets": [
+    { "level": 1, "upper": 36000, "rate": 0.03, "quick_deduction": 0 },
+    { "level": 2, "upper": 144000, "rate": 0.10, "quick_deduction": 2520 },
+    { "level": 3, "upper": 300000, "rate": 0.20, "quick_deduction": 16920 },
+    { "level": 4, "upper": 420000, "rate": 0.25, "quick_deduction": 31920 },
+    { "level": 5, "upper": 660000, "rate": 0.30, "quick_deduction": 52920 },
+    { "level": 6, "upper": 960000, "rate": 0.35, "quick_deduction": 85920 },
+    { "level": 7, "upper": null, "rate": 0.45, "quick_deduction": 181920 }
+  ],
+  "special_deductions": [
+    {
+      "code": "childcare",
+      "name": "3 岁以下婴幼儿照护",
+      "monthly_per_unit": 2000,
+      "unit": "孩",
+      "clause": "国务院关于提高个人所得税有关专项附加扣除标准的通知",
+      "note": "父母可一方全额扣，也可各扣一半"
+    },
+    {
+      "code": "education",
+      "name": "子女教育",
+      "monthly_per_unit": 2000,
+      "unit": "孩",
+      "clause": "同上",
+      "note": "年满 3 岁至博士研究生阶段"
+    },
+    {
+      "code": "continuing_edu",
+      "name": "继续教育",
+      "monthly_per_unit": 400,
+      "annual_cap": 3600,
+      "unit": "人",
+      "clause": "暂行办法第九条",
+      "note": "学历教育每月 400；职业资格取证当年 3600"
+    },
+    {
+      "code": "medical",
+      "name": "大病医疗",
+      "threshold": 15000,
+      "annual_cap": 80000,
+      "unit": "人",
+      "clause": "暂行办法第十一条",
+      "note": "医保目录内自付超 15000 元部分据实扣除，限额 8 万"
+    },
+    {
+      "code": "housing_loan",
+      "name": "住房贷款利息",
+      "monthly_per_unit": 1000,
+      "unit": "户",
+      "clause": "暂行办法第十四条",
+      "note": "首套住房贷款，最长 240 个月"
+    },
+    {
+      "code": "housing_rent",
+      "name": "住房租金",
+      "monthly_by_tier": { "tier1": 1500, "tier2": 1100, "tier3": 800 },
+      "unit": "户",
+      "clause": "暂行办法第十七条",
+      "note": "按城市规模分三档；与房贷利息不可同时享受"
+    },
+    {
+      "code": "elderly",
+      "name": "赡养老人",
+      "monthly_only_child": 3000,
+      "monthly_shared_cap": 1500,
+      "unit": "户",
+      "clause": "暂行办法第二十二条",
+      "note": "独生子女 3000；非独生子女分摊 3000，每人不超过 1500"
+    }
+  ],
+  "pension": {
+    "annual_cap": 12000,
+    "withdraw_rate": 0.03,
+    "clause": "财政部 税务总局公告 2022 年第 34 号",
+    "note": "缴费按上限据实扣除，投资不征税，领取按 3% 计税"
+  },
+  "timeline": [
+    {
+      "code": "confirm_deduction",
+      "title": "确认次年专项附加扣除",
+      "window": "12-01 至 12-31",
+      "consequence": "未确认的，扣缴义务人次年 1 月起暂停扣除，当月到手工资减少",
+      "clause": "个人所得税专项附加扣除操作办法（试行）第九条"
+    },
+    {
+      "code": "annual_settlement",
+      "title": "综合所得年度汇算",
+      "window": "03-01 至 06-30",
+      "consequence": "补税 ≤ 400 元或年收入 ≤ 12 万元可免于办理",
+      "clause": "个人所得税综合所得汇算清缴管理办法"
+    },
+    {
+      "code": "pension_deposit",
+      "title": "个人养老金当年缴存",
+      "window": "01-01 至 12-31",
+      "consequence": "当年未缴存不能跨年补缴，额度作废",
+      "clause": "个人养老金实施办法"
+    }
+  ]
+}

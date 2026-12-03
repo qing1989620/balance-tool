@@ -20,11 +20,13 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from app.api.v1.router import api_router  # noqa: E402
 from app.core.config import settings  # noqa: E402
+from app.core.db import init_db  # noqa: E402
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 启动时不强依赖模型：无 key 也能跑确定性链路
+    # 启动时建表（幂等）；生产环境应改为 Alembic 迁移
+    init_db()
     yield
 
 

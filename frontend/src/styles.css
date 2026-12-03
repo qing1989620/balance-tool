@@ -873,3 +873,94 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
   border: 2px solid transparent; background-clip: content-box;
 }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- 登录与用户区 ---------- */
+.side-user {
+  margin-top: auto;
+  padding: 10px 4px 6px;
+  border-top: 1px solid hsl(var(--color-border-soft));
+}
+.user-line { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.user-avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: hsl(var(--color-primary-soft));
+  color: hsl(var(--color-primary-ink));
+  font-size: 12px; font-weight: 600; flex: 0 0 26px;
+}
+.user-name { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-action {
+  width: 100%; height: 30px; border-radius: var(--radius-xs);
+  border: 1px solid hsl(var(--color-border-soft));
+  background: hsl(var(--color-surface)); color: var(--ink-2);
+  font-size: 12px; transition: all var(--motion-fast) var(--ease-out-soft);
+}
+.user-action:hover { border-color: hsl(var(--color-primary) / .4); color: hsl(var(--color-primary-ink)); }
+.user-action.primary {
+  background: hsl(var(--color-primary)); color: #fff;
+  border-color: hsl(var(--color-primary));
+}
+.user-action.primary:hover { background: hsl(var(--color-primary-hover)); }
+
+.login-wrap {
+  min-height: calc(100vh - 120px);
+  display: grid; place-items: center; padding: 20px 0;
+}
+.login-card {
+  width: min(420px, 100%);
+  background: hsl(var(--color-surface));
+  border: 1px solid hsl(var(--color-border-soft));
+  border-radius: var(--radius-2xl);
+  padding: 28px 26px 22px;
+  box-shadow: var(--shadow-sm);
+}
+.login-head { margin-bottom: 20px; }
+.login-head h1 { font-size: 24px; margin: 0 0 6px; font-weight: 700; }
+.login-head p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.login-form { display: flex; flex-direction: column; gap: 14px; }
+.login-form .field span { font-size: 12.5px; color: var(--ink-2); font-weight: 500; }
+.login-switch {
+  text-align: center; font-size: 12.5px; color: var(--ink-3); margin-top: 4px;
+}
+.login-switch button {
+  border: none; background: none; color: hsl(var(--color-primary-ink));
+  font-size: 12.5px; text-decoration: underline; padding: 0 2px;
+}
+.login-note {
+  margin-top: 6px; padding-top: 12px;
+  border-top: 1px solid hsl(var(--color-border-soft));
+  font-size: 11.5px; line-height: 1.7; color: var(--ink-3);
+}
+
+/* ---------- 已申报项 ---------- */
+.declared-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.declared-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: var(--radius-full);
+  border: 1px solid hsl(var(--color-border-soft));
+  background: hsl(var(--color-surface));
+  font-size: 12.5px; color: var(--ink-2); cursor: pointer;
+  transition: all var(--motion-fast) var(--ease-out-soft);
+}
+.declared-chip input { display: none; }
+.declared-chip.on {
+  background: hsl(var(--color-primary-soft));
+  border-color: hsl(var(--color-primary) / .45);
+  color: hsl(var(--color-primary-ink));
+}
+
+/* ---------- 政策日历 ---------- */
+.timeline { display: flex; flex-direction: column; gap: 14px; }
+.timeline-row { display: flex; gap: 12px; position: relative; padding-left: 4px; }
+.timeline-dot {
+  width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: 0 0 8px;
+  background: hsl(var(--color-text-disabled));
+}
+.timeline-row.open .timeline-dot { background: hsl(var(--color-accent)); box-shadow: 0 0 0 3px hsl(var(--color-accent) / .15); }
+.timeline-row.upcoming .timeline-dot { background: hsl(var(--color-primary)); }
+.timeline-body { flex: 1; min-width: 0; }
+.timeline-title { font-size: 13.5px; font-weight: 550; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.timeline-window { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.timeline-meta { font-size: 11.5px; color: hsl(var(--color-accent-ink)); margin-top: 2px; }
+.timeline-row.upcoming .timeline-meta { color: var(--ink-3); }
+.timeline-note { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; line-height: 1.6; }

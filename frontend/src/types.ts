@@ -206,6 +206,83 @@ export interface GraphResult {
   most_cited: { title: string; in_degree: number }[];
 }
 
+export interface CProfile {
+  annual_income: number;
+  social_insurance: number;
+  city_tier: "tier1" | "tier2" | "tier3";
+  has_housing_loan: boolean;
+  children_count: number;
+  student_count: number;
+  elderly_count: number;
+  is_only_child: boolean;
+  education_level: "none" | "degree" | "certificate";
+  medical_self_paid: number;
+  pension_deposit: number;
+  updated_at?: string;
+}
+
+export interface DeductionItemResult {
+  code: string;
+  name: string;
+  monthly: number;
+  annual: number;
+  basis: string;
+  declared: boolean;
+  note: string;
+}
+
+export interface DeductionCheckResult {
+  items: DeductionItemResult[];
+  total_annual: number;
+  declared_annual: number;
+  missed_annual: number;
+  missed_items: string[];
+  taxable_before: number;
+  taxable_after: number;
+  tax_before: number;
+  tax_after: number;
+  saved_tax: number;
+  lost_tax: number;
+  marginal_rate: number;
+  policy_citations: string[];
+  trace: { trace_id: string; spans: { name: string; duration_ms: number; status: string }[] };
+}
+
+export interface PensionResult {
+  cap: number;
+  deposit: number;
+  saved_tax: number;
+  withdraw_tax: number;
+  net_benefit: number;
+  marginal_rate: number;
+  if_max: { deposit: number; saved_tax: number; net_benefit: number };
+  note: string;
+  policy_citations: string[];
+}
+
+export interface SettlementResult {
+  annual_income: number;
+  taxable_income: number;
+  payable: number;
+  prepaid: number;
+  balance: number;
+  result: string;
+  exempt: boolean;
+  exempt_reason: string;
+}
+
+export interface TimelineItem {
+  code: string;
+  title: string;
+  window: string;
+  consequence: string;
+  clause: string;
+  start_date: string;
+  end_date: string;
+  days_left: number;
+  status: "open" | "upcoming" | "closed";
+}
+
 export interface Citation {
   doc_no: string;
   clause: string;
