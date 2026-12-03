@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import credit, decision, qa, refund, system
+from app.api.v1 import analysis, credit, decision, qa, refund, system
 
 api_router = APIRouter()
 api_router.include_router(system.router)
@@ -12,3 +12,4 @@ api_router.include_router(credit.router)
 api_router.include_router(refund.router)
 api_router.include_router(decision.router)
 api_router.include_router(qa.router)
+api_router.include_router(analysis.router)

@@ -1,0 +1,71 @@
+"""分析接口：PCI、时点决策、触达漏斗。
+
+这三个端点对应文档里的 M1 / M2 / M3，全部为确定性计算，不调用模型。
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+
+from app.api.deps import Deps
+from engine import pci as pci_engine
+from engine import policy_funnel
+from engine.credit_plan import compare_pay_days, plan
+from engine.models import EnterpriseProfile
+
+router = APIRouter(prefix="/analysis", tags=["analysis"])
+
+_DATA = Path(__file__).resolve().parents[3] / "data"
+
+
+@router.get("/pci")
+def pci_report() -> list[dict[str, Any]]:
+    """返回本地语料的 PCI 排名（由 scripts/analyze_pci.py 生成）。"""
+    path = _DATA / "pci_report.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="尚未生成 PCI 报告，请先运行 scripts/analyze_pci.py")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@router.post("/pci/analyze")
+def pci_analyze(payload: dict[str, str]) -> dict[str, Any]:
+    """对任意文本即时计算 PCI。"""
+    text = payload.get("text", "")
+    if len(text) < 200:
+        raise HTTPException(status_code=400, detail="文本过短，至少 200 字")
+    return pci_engine.analyze(text).to_dict()
+
+
+@router.post("/plan")
+def plan_endpoint(
+    profile: EnterpriseProfile,
+    deps: Deps,
+    pay_day: int = 0,
+    horizon_days: int = 180,
+    capital_rate: float = 0.06,
+) -> dict[str, Any]:
+    """时点决策：给定补缴日，返回收益曲线与最优申请日。"""
+    return plan(profile, pay_day=pay_day, horizon_days=horizon_days, capital_rate=capital_rate)
+
+
+@router.post("/compare-pay-days")
+def compare_endpoint(profile: EnterpriseProfile, deps: Deps) -> dict[str, Any]:
+    """对比不同补缴日的净收益。"""
+    return compare_pay_days(profile)
+
+
+@router.get("/funnel/scenarios")
+def funnel_scenarios() -> list[dict[str, str]]:
+    return policy_funnel.list_scenarios()
+
+
+@router.get("/funnel/{key}")
+def funnel_detail(key: str, samples: int = 100_000) -> dict[str, Any]:
+    scenario = policy_funnel.SCENARIOS.get(key)
+    if scenario is None:
+        raise HTTPException(status_code=404, detail=f"未知场景：{key}")
+    return policy_funnel.simulate(scenario, samples=min(max(samples, 1000), 300_000))

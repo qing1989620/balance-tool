@@ -53,8 +53,11 @@ def _collect_blocks(profile: EnterpriseProfile) -> list[str]:
     return blocks
 
 
-def evaluate(profile: EnterpriseProfile) -> CreditResult:
-    """推演信用得分与等级。"""
+def evaluate(profile: EnterpriseProfile, extra_score: float = 0.0) -> CreditResult:
+    """推演信用得分与等级。
+
+    extra_score 用于注入"整体守信修复"等加分，默认 0，保持向后兼容。
+    """
     start = _START_SCORES[profile.start_score_tier]["score"]
 
     details: list[DeductionDetail] = []
@@ -83,7 +86,7 @@ def evaluate(profile: EnterpriseProfile) -> CreditResult:
         )
 
     raw = start - total
-    final = max(0.0, min(100.0, raw))
+    final = max(0.0, min(100.0, raw + extra_score))
     notes: list[str] = []
 
     # 社保欠缴同时影响开票额度与退税资格，这里显式提示耦合
