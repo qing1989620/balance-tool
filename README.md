@@ -185,11 +185,16 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 前端构建产物由同一个 FastAPI 托管。一次部署同时上线前端与接口，不需要配 rewrites。
 
 ```
-main.py             # Vercel 入口，暴露 app
-vercel.json         # 构建命令 + 函数配置
+main.py             # Vercel 入口，暴露 app（由框架预设自动识别）
+vercel.json         # 只配置前端构建命令
 requirements.txt    # 函数依赖（含 psycopg）
 frontend/           # 构建产物在 frontend/dist，由 FastAPI 托管
 ```
+
+> **不要在 `vercel.json` 的 `functions` 里写 `main.py`**。
+> Vercel 要求该字段的键必须位于 `api/` 目录内，声明根目录文件会触发
+> `unused_function` 校验失败，导致整个构建报错、线上继续跑旧版本。
+> 根目录入口交给框架预设自动识别即可。
 
 ### 必须配置的环境变量
 
