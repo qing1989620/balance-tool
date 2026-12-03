@@ -1,0 +1,17 @@
+{
+  "samples": 29,
+  "selected": [
+    "cond_per_k"
+  ],
+  "rho": 0.63,
+  "bootstrap_low": 0.328,
+  "full_seven_rho": 0.508,
+  "history": [
+    {
+      "step": 1,
+      "added": "cond_per_k",
+      "rho": 0.63
+    }
+  ],
+  "verdict": "精简后相关 0.630 达门槛，但 bootstrap 下界仅 0.328，29 个样本仍不足以给出稳定结论。"
+}

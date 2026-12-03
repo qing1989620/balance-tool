@@ -120,6 +120,7 @@ export interface PciRow {
   audience: "c" | "b";
   chars: number;
   score: number;
+  difficulty: number;
   level: string;
   advice: string;
   url: string;

@@ -5,7 +5,8 @@
     "audience": "b",
     "chars": 3176,
     "url": "https://shanghai.chinatax.gov.cn/zzzb/zcwj/202508/t477459.html",
-    "score": 63.4,
+    "score": 68.9,
+    "difficulty": 76.3,
     "level": "复杂",
     "advice": "应做要素拆解与计算器",
     "metrics": {
@@ -14,7 +15,8 @@
       "exc_per_k": 0.641,
       "ref_per_k": 5.128,
       "num_per_k": 14.744,
-      "term_ratio": 0.059
+      "term_ratio": 0.059,
+      "concept_load": 18.59
     },
     "normalized": {
       "cond_per_k": 0.763,
@@ -22,7 +24,8 @@
       "exc_per_k": 0.308,
       "ref_per_k": 0.932,
       "num_per_k": 0.846,
-      "term_ratio": 0.604
+      "term_ratio": 0.604,
+      "concept_load": 1.0
     },
     "stats": {
       "chars": 3120,
@@ -30,7 +33,8 @@
       "doc_refs": 7,
       "cross_refs": 9,
       "numbers": 46,
-      "terms": 77
+      "terms": 77,
+      "advanced_terms": 58
     }
   },
   {
@@ -39,7 +43,8 @@
     "audience": "b",
     "chars": 9311,
     "url": "https://www.gov.cn/govweb/yaowen/liebiao/202412/content_6994557.htm",
-    "score": 62.0,
+    "score": 65.6,
+    "difficulty": 88.0,
     "level": "复杂",
     "advice": "应做要素拆解与计算器",
     "metrics": {
@@ -48,7 +53,8 @@
       "exc_per_k": 1.775,
       "ref_per_k": 2.662,
       "num_per_k": 1.109,
-      "term_ratio": 0.016
+      "term_ratio": 0.016,
+      "concept_load": 6.211
     },
     "normalized": {
       "cond_per_k": 0.88,
@@ -56,7 +62,8 @@
       "exc_per_k": 0.634,
       "ref_per_k": 0.667,
       "num_per_k": 0.229,
-      "term_ratio": 0.171
+      "term_ratio": 0.171,
+      "concept_load": 0.858
     },
     "stats": {
       "chars": 9016,
@@ -64,7 +71,8 @@
       "doc_refs": 2,
       "cross_refs": 22,
       "numbers": 10,
-      "terms": 56
+      "terms": 56,
+      "advanced_terms": 56
     }
   },
   {
@@ -73,7 +81,8 @@
     "audience": "b",
     "chars": 2945,
     "url": "https://www.gov.cn/gongbao/2024/issue_11466/202407/content_6963173.html",
-    "score": 58.1,
+    "score": 63.5,
+    "difficulty": 77.5,
     "level": "复杂",
     "advice": "应做要素拆解与计算器",
     "metrics": {
@@ -82,7 +91,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 3.489,
       "num_per_k": 9.77,
-      "term_ratio": 0.013
+      "term_ratio": 0.013,
+      "concept_load": 7.676
     },
     "normalized": {
       "cond_per_k": 0.775,
@@ -90,7 +100,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.772,
       "num_per_k": 0.729,
-      "term_ratio": 0.131
+      "term_ratio": 0.131,
+      "concept_load": 0.938
     },
     "stats": {
       "chars": 2866,
@@ -98,7 +109,46 @@
       "doc_refs": 2,
       "cross_refs": 8,
       "numbers": 28,
-      "terms": 18
+      "terms": 18,
+      "advanced_terms": 14
+    }
+  },
+  {
+    "id": "f-vat-reg",
+    "title": "中华人民共和国增值税法实施条例",
+    "audience": "b",
+    "chars": 6619,
+    "url": "https://www.gov.cn/zhengce/content/202512/content_7053149.htm",
+    "score": 61.2,
+    "difficulty": 83.0,
+    "level": "复杂",
+    "advice": "应做要素拆解与计算器",
+    "metrics": {
+      "cond_per_k": 20.782,
+      "depth": 1.0,
+      "exc_per_k": 1.241,
+      "ref_per_k": 1.706,
+      "num_per_k": 2.171,
+      "term_ratio": 0.016,
+      "concept_load": 6.359
+    },
+    "normalized": {
+      "cond_per_k": 0.83,
+      "depth": 0.483,
+      "exc_per_k": 0.501,
+      "ref_per_k": 0.512,
+      "num_per_k": 0.354,
+      "term_ratio": 0.168,
+      "concept_load": 0.867
+    },
+    "stats": {
+      "chars": 6448,
+      "sentences": 142,
+      "doc_refs": 0,
+      "cross_refs": 11,
+      "numbers": 14,
+      "terms": 41,
+      "advanced_terms": 41
     }
   },
   {
@@ -107,16 +157,18 @@
     "audience": "b",
     "chars": 1286,
     "url": "https://www.gov.cn/zhengce/zhengceku/202308/content_6900595.htm",
-    "score": 53.3,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
+    "score": 60.4,
+    "difficulty": 63.8,
+    "level": "复杂",
+    "advice": "应做要素拆解与计算器",
     "metrics": {
       "cond_per_k": 9.685,
       "depth": 1.0,
       "exc_per_k": 0.0,
       "ref_per_k": 6.457,
       "num_per_k": 14.528,
-      "term_ratio": 0.039
+      "term_ratio": 0.039,
+      "concept_load": 9.685
     },
     "normalized": {
       "cond_per_k": 0.638,
@@ -124,7 +176,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 1.0,
       "num_per_k": 0.842,
-      "term_ratio": 0.399
+      "term_ratio": 0.399,
+      "concept_load": 1.0
     },
     "stats": {
       "chars": 1239,
@@ -132,143 +185,8 @@
       "doc_refs": 5,
       "cross_refs": 3,
       "numbers": 18,
-      "terms": 12
-    }
-  },
-  {
-    "id": "b-einvoice",
-    "title": "关于推广应用全面数字化电子发票的公告",
-    "audience": "b",
-    "chars": 2211,
-    "url": "https://shanghai.chinatax.gov.cn/zcfw/zcfgk/swzsgl/202411/t474123.html",
-    "score": 52.8,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
-    "metrics": {
-      "cond_per_k": 9.246,
-      "depth": 2.0,
-      "exc_per_k": 0.462,
-      "ref_per_k": 2.312,
-      "num_per_k": 2.774,
-      "term_ratio": 0.004
-    },
-    "normalized": {
-      "cond_per_k": 0.627,
-      "depth": 0.766,
-      "exc_per_k": 0.236,
-      "ref_per_k": 0.615,
-      "num_per_k": 0.408,
-      "term_ratio": 0.039
-    },
-    "stats": {
-      "chars": 2163,
-      "sentences": 40,
-      "doc_refs": 2,
-      "cross_refs": 3,
-      "numbers": 6,
-      "terms": 3
-    }
-  },
-  {
-    "id": "b-retire",
-    "title": "关于实施渐进式延迟法定退休年龄的决定",
-    "audience": "b",
-    "chars": 1765,
-    "url": "https://www.mohrss.gov.cn/wap/zc/fgwj/202411/t20241125_530761.html",
-    "score": 52.3,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
-    "metrics": {
-      "cond_per_k": 10.989,
-      "depth": 1.0,
-      "exc_per_k": 1.157,
-      "ref_per_k": 1.735,
-      "num_per_k": 4.627,
-      "term_ratio": 0.0
-    },
-    "normalized": {
-      "cond_per_k": 0.669,
-      "depth": 0.483,
-      "exc_per_k": 0.478,
-      "ref_per_k": 0.517,
-      "num_per_k": 0.53,
-      "term_ratio": 0.0
-    },
-    "stats": {
-      "chars": 1729,
-      "sentences": 41,
-      "doc_refs": 0,
-      "cross_refs": 3,
-      "numbers": 8,
-      "terms": 0
-    }
-  },
-  {
-    "id": "b-disabled-fund",
-    "title": "关于延续实施残疾人就业保障金优惠政策的公告",
-    "audience": "b",
-    "chars": 528,
-    "url": "https://szs.mof.gov.cn/zt/mlqd_8464/2013yljfcs/202303/t20230327_3874898.htm",
-    "score": 51.0,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
-    "metrics": {
-      "cond_per_k": 7.797,
-      "depth": 1.0,
-      "exc_per_k": 0.0,
-      "ref_per_k": 5.848,
-      "num_per_k": 31.189,
-      "term_ratio": 0.0
-    },
-    "normalized": {
-      "cond_per_k": 0.586,
-      "depth": 0.483,
-      "exc_per_k": 0.0,
-      "ref_per_k": 0.989,
-      "num_per_k": 1.0,
-      "term_ratio": 0.0
-    },
-    "stats": {
-      "chars": 513,
-      "sentences": 12,
-      "doc_refs": 3,
-      "cross_refs": 0,
-      "numbers": 16,
-      "terms": 0
-    }
-  },
-  {
-    "id": "b-platform-810",
-    "title": "互联网平台企业涉税信息报送规定",
-    "audience": "b",
-    "chars": 3559,
-    "url": "https://www.gov.cn/gongbao/2025/issue_12146/202507/content_7030983.html",
-    "score": 50.2,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
-    "metrics": {
-      "cond_per_k": 16.715,
-      "depth": 1.0,
-      "exc_per_k": 0.0,
-      "ref_per_k": 4.035,
-      "num_per_k": 4.611,
-      "term_ratio": 0.0
-    },
-    "normalized": {
-      "cond_per_k": 0.774,
-      "depth": 0.483,
-      "exc_per_k": 0.0,
-      "ref_per_k": 0.831,
-      "num_per_k": 0.529,
-      "term_ratio": 0.0
-    },
-    "stats": {
-      "chars": 3470,
-      "sentences": 69,
-      "doc_refs": 2,
-      "cross_refs": 12,
-      "numbers": 16,
-      "terms": 0
+      "terms": 12,
+      "advanced_terms": 12
     }
   },
   {
@@ -277,16 +195,18 @@
     "audience": "b",
     "chars": 1162,
     "url": "https://www.chinatax.gov.cn/chinatax/n810219/n810724/c5240873/content.html",
-    "score": 47.1,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
+    "score": 55.1,
+    "difficulty": 49.1,
+    "level": "复杂",
+    "advice": "应做要素拆解与计算器",
     "metrics": {
       "cond_per_k": 5.195,
       "depth": 2.0,
       "exc_per_k": 0.0,
       "ref_per_k": 0.866,
       "num_per_k": 7.792,
-      "term_ratio": 0.109
+      "term_ratio": 0.109,
+      "concept_load": 19.913
     },
     "normalized": {
       "cond_per_k": 0.491,
@@ -294,7 +214,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.321,
       "num_per_k": 0.667,
-      "term_ratio": 1.0
+      "term_ratio": 1.0,
+      "concept_load": 1.0
     },
     "stats": {
       "chars": 1155,
@@ -302,41 +223,46 @@
       "doc_refs": 1,
       "cross_refs": 0,
       "numbers": 9,
-      "terms": 31
+      "terms": 31,
+      "advanced_terms": 23
     }
   },
   {
-    "id": "c-key-groups",
-    "title": "关于进一步支持重点群体创业就业有关税收政策的公告",
-    "audience": "c",
-    "chars": 1571,
-    "url": "https://www.gaoping.gov.cn/zwgk/wgk/fwgk/hmhqzcybt/hmzczn/202611/t20261125_2377498.html",
-    "score": 44.7,
+    "id": "b-einvoice",
+    "title": "关于推广应用全面数字化电子发票的公告",
+    "audience": "b",
+    "chars": 2211,
+    "url": "https://shanghai.chinatax.gov.cn/zcfw/zcfgk/swzsgl/202411/t474123.html",
+    "score": 50.6,
+    "difficulty": 62.7,
     "level": "中等",
     "advice": "需要要点摘要与常见误区提示",
     "metrics": {
-      "cond_per_k": 10.561,
-      "depth": 1.0,
-      "exc_per_k": 0.0,
-      "ref_per_k": 1.32,
-      "num_per_k": 18.482,
-      "term_ratio": 0.0
+      "cond_per_k": 9.246,
+      "depth": 2.0,
+      "exc_per_k": 0.462,
+      "ref_per_k": 2.312,
+      "num_per_k": 2.774,
+      "term_ratio": 0.004,
+      "concept_load": 1.387
     },
     "normalized": {
-      "cond_per_k": 0.659,
-      "depth": 0.483,
-      "exc_per_k": 0.0,
-      "ref_per_k": 0.433,
-      "num_per_k": 0.911,
-      "term_ratio": 0.0
+      "cond_per_k": 0.627,
+      "depth": 0.766,
+      "exc_per_k": 0.236,
+      "ref_per_k": 0.615,
+      "num_per_k": 0.408,
+      "term_ratio": 0.039,
+      "concept_load": 0.378
     },
     "stats": {
-      "chars": 1515,
-      "sentences": 30,
+      "chars": 2163,
+      "sentences": 40,
       "doc_refs": 2,
-      "cross_refs": 0,
-      "numbers": 28,
-      "terms": 0
+      "cross_refs": 3,
+      "numbers": 6,
+      "terms": 3,
+      "advanced_terms": 3
     }
   },
   {
@@ -345,7 +271,8 @@
     "audience": "c",
     "chars": 7052,
     "url": "https://www.gov.cn/zhengce/content/2018-12/22/content_5351181.htm",
-    "score": 43.3,
+    "score": 49.8,
+    "difficulty": 74.0,
     "level": "中等",
     "advice": "需要要点摘要与常见误区提示",
     "metrics": {
@@ -354,7 +281,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.584,
       "num_per_k": 5.842,
-      "term_ratio": 0.036
+      "term_ratio": 0.036,
+      "concept_load": 6.28
     },
     "normalized": {
       "cond_per_k": 0.74,
@@ -362,7 +290,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.236,
       "num_per_k": 0.59,
-      "term_ratio": 0.37
+      "term_ratio": 0.37,
+      "concept_load": 0.862
     },
     "stats": {
       "chars": 6847,
@@ -370,7 +299,198 @@
       "doc_refs": 2,
       "cross_refs": 2,
       "numbers": 40,
-      "terms": 43
+      "terms": 43,
+      "advanced_terms": 43
+    }
+  },
+  {
+    "id": "b-retire",
+    "title": "关于实施渐进式延迟法定退休年龄的决定",
+    "audience": "b",
+    "chars": 1765,
+    "url": "https://www.mohrss.gov.cn/wap/zc/fgwj/202411/t20241125_530761.html",
+    "score": 44.4,
+    "difficulty": 66.9,
+    "level": "中等",
+    "advice": "需要要点摘要与常见误区提示",
+    "metrics": {
+      "cond_per_k": 10.989,
+      "depth": 1.0,
+      "exc_per_k": 1.157,
+      "ref_per_k": 1.735,
+      "num_per_k": 4.627,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.669,
+      "depth": 0.483,
+      "exc_per_k": 0.478,
+      "ref_per_k": 0.517,
+      "num_per_k": 0.53,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 1729,
+      "sentences": 41,
+      "doc_refs": 0,
+      "cross_refs": 3,
+      "numbers": 8,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "b-disabled-fund",
+    "title": "关于延续实施残疾人就业保障金优惠政策的公告",
+    "audience": "b",
+    "chars": 528,
+    "url": "https://szs.mof.gov.cn/zt/mlqd_8464/2013yljfcs/202303/t20230327_3874898.htm",
+    "score": 43.4,
+    "difficulty": 58.6,
+    "level": "中等",
+    "advice": "需要要点摘要与常见误区提示",
+    "metrics": {
+      "cond_per_k": 7.797,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 5.848,
+      "num_per_k": 31.189,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.586,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.989,
+      "num_per_k": 1.0,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 513,
+      "sentences": 12,
+      "doc_refs": 3,
+      "cross_refs": 0,
+      "numbers": 16,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "b-platform-810",
+    "title": "互联网平台企业涉税信息报送规定",
+    "audience": "b",
+    "chars": 3559,
+    "url": "https://www.gov.cn/gongbao/2025/issue_12146/202507/content_7030983.html",
+    "score": 42.7,
+    "difficulty": 77.4,
+    "level": "中等",
+    "advice": "需要要点摘要与常见误区提示",
+    "metrics": {
+      "cond_per_k": 16.715,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 4.035,
+      "num_per_k": 4.611,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.774,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.831,
+      "num_per_k": 0.529,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 3470,
+      "sentences": 69,
+      "doc_refs": 2,
+      "cross_refs": 12,
+      "numbers": 16,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-gov-procure",
+    "title": "关于在政府采购中实施本国产品标准及相关政策的通知",
+    "audience": "b",
+    "chars": 3597,
+    "url": "https://www.gov.cn/gongbao/2025/issue_12346/202510/content_7044731.html",
+    "score": 41.6,
+    "difficulty": 80.9,
+    "level": "中等",
+    "advice": "需要要点摘要与常见误区提示",
+    "metrics": {
+      "cond_per_k": 19.204,
+      "depth": 1.0,
+      "exc_per_k": 0.565,
+      "ref_per_k": 1.13,
+      "num_per_k": 1.977,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.809,
+      "depth": 0.483,
+      "exc_per_k": 0.278,
+      "ref_per_k": 0.388,
+      "num_per_k": 0.335,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 3541,
+      "sentences": 81,
+      "doc_refs": 0,
+      "cross_refs": 4,
+      "numbers": 7,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "c-key-groups",
+    "title": "关于进一步支持重点群体创业就业有关税收政策的公告",
+    "audience": "c",
+    "chars": 1571,
+    "url": "https://www.gaoping.gov.cn/zwgk/wgk/fwgk/hmhqzcybt/hmzczn/202611/t20261125_2377498.html",
+    "score": 38.0,
+    "difficulty": 65.9,
+    "level": "中等",
+    "advice": "需要要点摘要与常见误区提示",
+    "metrics": {
+      "cond_per_k": 10.561,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 1.32,
+      "num_per_k": 18.482,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.659,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.433,
+      "num_per_k": 0.911,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 1515,
+      "sentences": 30,
+      "doc_refs": 2,
+      "cross_refs": 0,
+      "numbers": 28,
+      "terms": 0,
+      "advanced_terms": 0
     }
   },
   {
@@ -379,7 +499,8 @@
     "audience": "b",
     "chars": 2795,
     "url": "https://jrs.mof.gov.cn/zhengcefabu/phjr/202601/t20260119_3982158.htm",
-    "score": 41.6,
+    "score": 35.4,
+    "difficulty": 52.9,
     "level": "中等",
     "advice": "需要要点摘要与常见误区提示",
     "metrics": {
@@ -388,7 +509,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.361,
       "num_per_k": 10.108,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.529,
@@ -396,7 +518,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.158,
       "num_per_k": 0.739,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 2770,
@@ -404,7 +527,46 @@
       "doc_refs": 1,
       "cross_refs": 0,
       "numbers": 28,
-      "terms": 0
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-elder-care",
+    "title": "向中度以上失能老年人发放养老服务消费补贴项目",
+    "audience": "c",
+    "chars": 4113,
+    "url": "https://www.gov.cn/zhengce/zhengceku/202507/content_7033332.htm",
+    "score": 34.8,
+    "difficulty": 61.6,
+    "level": "中等",
+    "advice": "需要要点摘要与常见误区提示",
+    "metrics": {
+      "cond_per_k": 8.847,
+      "depth": 2.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.246,
+      "num_per_k": 3.195,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.616,
+      "depth": 0.766,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.113,
+      "num_per_k": 0.44,
+      "term_ratio": 0.005,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 4069,
+      "sentences": 77,
+      "doc_refs": 0,
+      "cross_refs": 1,
+      "numbers": 13,
+      "terms": 1,
+      "advanced_terms": 0
     }
   },
   {
@@ -413,16 +575,18 @@
     "audience": "b",
     "chars": 1304,
     "url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
-    "score": 35.2,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
+    "score": 29.9,
+    "difficulty": 46.6,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
     "metrics": {
       "cond_per_k": 4.648,
       "depth": 2.0,
       "exc_per_k": 0.0,
       "ref_per_k": 0.0,
       "num_per_k": 3.873,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.466,
@@ -430,7 +594,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.0,
       "num_per_k": 0.486,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 1291,
@@ -438,7 +603,8 @@
       "doc_refs": 0,
       "cross_refs": 0,
       "numbers": 5,
-      "terms": 0
+      "terms": 0,
+      "advanced_terms": 0
     }
   },
   {
@@ -447,16 +613,18 @@
     "audience": "b",
     "chars": 13511,
     "url": "https://www.gov.cn/zhengce/zhengceku/202512/content_7053236.htm",
-    "score": 35.1,
-    "level": "中等",
-    "advice": "需要要点摘要与常见误区提示",
+    "score": 29.9,
+    "difficulty": 49.9,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
     "metrics": {
       "cond_per_k": 5.372,
       "depth": 1.0,
       "exc_per_k": 0.0,
       "ref_per_k": 0.821,
       "num_per_k": 5.595,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.499,
@@ -464,7 +632,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.308,
       "num_per_k": 0.579,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 13404,
@@ -472,7 +641,160 @@
       "doc_refs": 2,
       "cross_refs": 9,
       "numbers": 75,
-      "terms": 0
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-equip-loan",
+    "title": "关于优化实施设备更新贷款财政贴息政策的通知",
+    "audience": "b",
+    "chars": 2052,
+    "url": "https://jrs.mof.gov.cn/zhengcefabu/phjr/202601/t20260119_3982162.htm",
+    "score": 28.8,
+    "difficulty": 37.0,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 2.944,
+      "depth": 2.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 7.36,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.37,
+      "depth": 0.766,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.652,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 2038,
+      "sentences": 32,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 15,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-gov-fund",
+    "title": "关于加强政府投资基金布局规划和投向指导的工作办法（试行）",
+    "audience": "b",
+    "chars": 369,
+    "url": "https://www.gov.cn/zhengce/zhengceku/202601/content_7054552.htm",
+    "score": 27.8,
+    "difficulty": 35.6,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 2.755,
+      "depth": 2.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 5.51,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.356,
+      "depth": 0.766,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.575,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 363,
+      "sentences": 6,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 2,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-fiscal-finance",
+    "title": "关于进一步做好财政金融协同促内需政策有关工作的通知",
+    "audience": "b",
+    "chars": 764,
+    "url": "https://jrs.mof.gov.cn/zhengcefabu/phjr/202608/t20260820_3995853.htm",
+    "score": 27.8,
+    "difficulty": 49.9,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 5.376,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 12.097,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.499,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.79,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 744,
+      "sentences": 11,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 9,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-private-guarantee",
+    "title": "关于实施民间投资专项担保计划的通知",
+    "audience": "b",
+    "chars": 7891,
+    "url": "https://www.gov.cn/zhengce/202601/content_7056655.htm",
+    "score": 26.9,
+    "difficulty": 46.0,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 4.527,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 12.287,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.46,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.794,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 7732,
+      "sentences": 202,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 95,
+      "terms": 0,
+      "advanced_terms": 0
     }
   },
   {
@@ -481,7 +803,8 @@
     "audience": "c",
     "chars": 6894,
     "url": "https://news.qq.com/rain/a/20260911A0DO4L00",
-    "score": 28.4,
+    "score": 24.2,
+    "difficulty": 42.6,
     "level": "易读",
     "advice": "可直接以问答形式提供",
     "metrics": {
@@ -490,7 +813,8 @@
       "exc_per_k": 0.149,
       "ref_per_k": 0.149,
       "num_per_k": 1.192,
-      "term_ratio": 0.002
+      "term_ratio": 0.002,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.426,
@@ -498,7 +822,8 @@
       "exc_per_k": 0.086,
       "ref_per_k": 0.071,
       "num_per_k": 0.241,
-      "term_ratio": 0.023
+      "term_ratio": 0.023,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 6713,
@@ -506,7 +831,8 @@
       "doc_refs": 0,
       "cross_refs": 1,
       "numbers": 8,
-      "terms": 5
+      "terms": 5,
+      "advanced_terms": 0
     }
   },
   {
@@ -515,7 +841,8 @@
     "audience": "b",
     "chars": 44391,
     "url": "https://www.gov.cn/yaowen/liebiao/202603/content_7062689.htm",
-    "score": 28.4,
+    "score": 24.2,
+    "difficulty": 27.4,
     "level": "易读",
     "advice": "可直接以问答形式提供",
     "metrics": {
@@ -524,7 +851,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.181,
       "num_per_k": 19.435,
-      "term_ratio": 0.001
+      "term_ratio": 0.001,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.274,
@@ -532,7 +860,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.086,
       "num_per_k": 0.926,
-      "term_ratio": 0.008
+      "term_ratio": 0.008,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 44148,
@@ -540,7 +869,8 @@
       "doc_refs": 2,
       "cross_refs": 6,
       "numbers": 858,
-      "terms": 12
+      "terms": 12,
+      "advanced_terms": 0
     }
   },
   {
@@ -549,7 +879,8 @@
     "audience": "b",
     "chars": 9503,
     "url": "https://www.gov.cn/zhengce/202610/content_7082821.htm",
-    "score": 26.3,
+    "score": 22.4,
+    "difficulty": 47.7,
     "level": "易读",
     "advice": "可直接以问答形式提供",
     "metrics": {
@@ -558,7 +889,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.212,
       "num_per_k": 0.0,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.477,
@@ -566,7 +898,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.099,
       "num_per_k": 0.0,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 9434,
@@ -574,7 +907,46 @@
       "doc_refs": 2,
       "cross_refs": 0,
       "numbers": 0,
-      "terms": 0
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-consumption",
+    "title": "2026 年消费品以旧换新 2500 亿元与消费新场景试点",
+    "audience": "b",
+    "chars": 19245,
+    "url": "https://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/202610/t20261009_4002434.htm",
+    "score": 21.2,
+    "difficulty": 26.0,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 1.625,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 8.964,
+      "term_ratio": 0.002,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.26,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.706,
+      "term_ratio": 0.016,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 19076,
+      "sentences": 458,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 171,
+      "terms": 13,
+      "advanced_terms": 0
     }
   },
   {
@@ -583,7 +955,8 @@
     "audience": "c",
     "chars": 392,
     "url": "https://www.gov.cn/xinwen/2018-08/31/content_5318156.htm",
-    "score": 23.9,
+    "score": 20.3,
+    "difficulty": 0.0,
     "level": "易读",
     "advice": "可直接以问答形式提供",
     "metrics": {
@@ -592,7 +965,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 5.362,
       "num_per_k": 0.0,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "normalized": {
       "cond_per_k": 0.0,
@@ -600,7 +974,8 @@
       "exc_per_k": 0.0,
       "ref_per_k": 0.951,
       "num_per_k": 0.0,
-      "term_ratio": 0.0
+      "term_ratio": 0.0,
+      "concept_load": 0.0
     },
     "stats": {
       "chars": 373,
@@ -608,7 +983,122 @@
       "doc_refs": 2,
       "cross_refs": 0,
       "numbers": 0,
-      "terms": 0
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-service-consumption",
+    "title": "关于加快培育服务消费新增长点工作方案的通知",
+    "audience": "b",
+    "chars": 2600,
+    "url": "https://www.gov.cn/zhengce/content/202601/content_7056518.htm",
+    "score": 18.8,
+    "difficulty": 35.3,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 2.713,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.388,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.353,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.101,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 2580,
+      "sentences": 63,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 1,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-sci-finance",
+    "title": "关于金融支持国际科技创新中心建设的指导意见",
+    "audience": "b",
+    "chars": 6858,
+    "url": "https://www.gov.cn/lianbo/202610/content_7083749.htm",
+    "score": 17.8,
+    "difficulty": 25.9,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 1.612,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.147,
+      "num_per_k": 0.733,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.259,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.07,
+      "num_per_k": 0.169,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 6822,
+      "sentences": 133,
+      "doc_refs": 0,
+      "cross_refs": 1,
+      "numbers": 5,
+      "terms": 0,
+      "advanced_terms": 0
+    }
+  },
+  {
+    "id": "f-export-refund",
+    "title": "关于调整光伏等产品出口退税政策的公告",
+    "audience": "b",
+    "chars": 461,
+    "url": "https://fgk.chinatax.gov.cn/zcfgk/c102416/c5246745/content.html",
+    "score": 16.5,
+    "difficulty": 0.0,
+    "level": "易读",
+    "advice": "可直接以问答形式提供",
+    "metrics": {
+      "cond_per_k": 0.0,
+      "depth": 1.0,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 22.523,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "normalized": {
+      "cond_per_k": 0.0,
+      "depth": 0.483,
+      "exc_per_k": 0.0,
+      "ref_per_k": 0.0,
+      "num_per_k": 0.969,
+      "term_ratio": 0.0,
+      "concept_load": 0.0
+    },
+    "stats": {
+      "chars": 444,
+      "sentences": 19,
+      "doc_refs": 0,
+      "cross_refs": 0,
+      "numbers": 10,
+      "terms": 0,
+      "advanced_terms": 0
     }
   }
 ]

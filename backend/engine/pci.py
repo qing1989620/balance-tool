@@ -42,6 +42,19 @@ DOC_NO_PATTERN = re.compile(
 )
 CROSS_REF_PATTERN = re.compile(r"(?:按照|依据|根据|参照)[^。；]{0,30}(?:规定|办法|公告|通知)")
 
+# 高级概念：复合术语，长度越长越抽象
+ADVANCED_TERMS = [
+    # L2（4-6 字）：单一但专业的复合词
+    "进项税额", "销项税额", "留抵税额", "纳税信用", "评价指标", "扣分指标",
+    "专项扣除", "综合所得", "预扣预缴", "汇算清缴", "加计抵减", "即征即退",
+    "先征后返", "免抵退税", "起评分", "非正常户", "走逃失联", "认缴出资",
+    "实缴资本", "视同销售", "混合销售", "简易计税", "一般计税", "进项转出",
+    # L3（7 字以上）：高度复合，非专业者难以解析
+    "进项构成比例", "增量留抵税额", "存量留抵税额", "纳税缴费信用",
+    "专项附加扣除", "直接判为D级", "连续无新增失信", "整体守信修复",
+    "欠缴税费渐次修复", "注册资本登记管理", "非正常原因零申报",
+]
+
 # 数值阈值：金额、比例、期限
 NUMBER_PATTERN = re.compile(
     r"\d+(?:\.\d+)?\s*(?:万元|亿元|元|%|％|个月|日|天|年|倍|户|人|份)"
@@ -58,15 +71,19 @@ REFERENCE = {
     "ref_per_k": 6.0,
     "num_per_k": 25.0,
     "term_ratio": 0.10,
+    "concept_load": 9.0,
 }
 
+# 权重：原六项按 0.85 缩放，新增 concept_load 占 0.15
+# 缩放不改变原有权重比例，只把一部分解释力让给概念维度
 WEIGHTS = {
-    "cond_per_k": 0.30,
-    "depth": 0.22,
-    "exc_per_k": 0.20,
-    "ref_per_k": 0.14,
-    "num_per_k": 0.09,
-    "term_ratio": 0.05,
+    "cond_per_k": 0.255,
+    "depth": 0.187,
+    "exc_per_k": 0.170,
+    "ref_per_k": 0.119,
+    "num_per_k": 0.077,
+    "term_ratio": 0.043,
+    "concept_load": 0.150,
 }
 
 LEVELS = [
@@ -79,7 +96,8 @@ LEVELS = [
 
 @dataclass
 class PCIResult:
-    score: float
+    score: float          # 七指标综合：结构复杂度画像
+    difficulty: float     # 单指标（条件密度）：难度预测值
     level: str
     advice: str
     metrics: dict[str, float] = field(default_factory=dict)
@@ -89,6 +107,7 @@ class PCIResult:
     def to_dict(self) -> dict[str, Any]:
         return {
             "score": round(self.score, 1),
+            "difficulty": round(self.difficulty, 1),
             "level": self.level,
             "advice": self.advice,
             "metrics": {k: round(v, 3) for k, v in self.metrics.items()},
@@ -226,6 +245,13 @@ def analyze(text: str) -> PCIResult:
     term_hits = sum(text.count(t) * len(t) for t in TERMS)
     term_ratio = term_hits / chars
 
+    # 概念抽象度：L2 计 1，L3 计 2，按千字归一
+    concept_hits = 0
+    for t in ADVANCED_TERMS:
+        weight = 2 if len(t) >= 7 else 1
+        concept_hits += text.count(t) * weight
+    concept_load = concept_hits * per_k
+
     metrics = {
         "cond_per_k": cond,
         "depth": depth,
@@ -233,9 +259,14 @@ def analyze(text: str) -> PCIResult:
         "ref_per_k": ref,
         "num_per_k": num,
         "term_ratio": term_ratio,
+        "concept_load": concept_load,
     }
     normalized = {k: _normalize(k, v) for k, v in metrics.items()}
     score = 100.0 * sum(WEIGHTS[k] * normalized[k] for k in WEIGHTS)
+
+    # 难度预测值：前向选择发现"条件密度"单指标即达 0.63 相关，
+    # 加入其余指标反而下降。因此单独输出，用于排序；score 保留作结构画像。
+    difficulty = 100.0 * normalized["cond_per_k"]
 
     level, advice = "极复杂", "必须工具化，人工解读成本过高"
     for upper, name, hint in LEVELS:
@@ -250,9 +281,10 @@ def analyze(text: str) -> PCIResult:
         "cross_refs": len(CROSS_REF_PATTERN.findall(text)),
         "numbers": len(NUMBER_PATTERN.findall(text)),
         "terms": sum(text.count(t) for t in TERMS),
+        "advanced_terms": sum(text.count(t) for t in ADVANCED_TERMS),
     }
 
     return PCIResult(
-        score=score, level=level, advice=advice,
+        score=score, difficulty=difficulty, level=level, advice=advice,
         metrics=metrics, normalized=normalized, stats=stats,
     )

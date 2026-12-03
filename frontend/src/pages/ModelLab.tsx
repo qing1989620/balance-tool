@@ -120,7 +120,8 @@ export default function ModelLab({ profile }: { profile: Profile }) {
     };
   }, [funnelKey, correlation]);
 
-  const maxScore = pci.length ? Math.max(...pci.map((r) => r.score)) : 100;
+  const ranked = useMemo(() => [...pci].sort((a, b) => b.difficulty - a.difficulty), [pci]);
+  const maxScore = ranked.length ? Math.max(...ranked.map((r) => r.difficulty)) : 100;
   const best = plan?.best ?? null;
 
   return (
@@ -149,10 +150,10 @@ export default function ModelLab({ profile }: { profile: Profile }) {
       <Reveal variant="fade-up" className="card">
         <div className="card-title">
           M1 · 政策复杂度指数
-          <small>{pci.length} 份语料 · 分数越高越该工具化</small>
+          <small>{pci.length} 份语料 · 按难度值排序</small>
         </div>
         <div className="pci-list">
-          {pci.slice(0, 10).map((row) => (
+          {ranked.slice(0, 10).map((row) => (
             <div className="pci-row" key={row.id}>
               <span className={`badge ${row.level === "复杂" ? "warn" : row.level === "易读" ? "good" : "neutral"}`}>
                 {row.level}
@@ -161,10 +162,15 @@ export default function ModelLab({ profile }: { profile: Profile }) {
               <span className="pci-bar">
                 <span
                   className="pci-fill"
-                  style={{ width: `${(row.score / maxScore) * 100}%`, opacity: 0.35 + (row.score / maxScore) * 0.65 }}
+                  style={{
+                    width: `${(row.difficulty / maxScore) * 100}%`,
+                    opacity: 0.35 + (row.difficulty / maxScore) * 0.65,
+                  }}
                 />
               </span>
-              <span className="pci-score">{row.score.toFixed(1)}</span>
+              <span className="pci-score" title={`画像分 ${row.score.toFixed(1)}`}>
+                {row.difficulty.toFixed(1)}
+              </span>
             </div>
           ))}
         </div>

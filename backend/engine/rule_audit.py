@@ -32,13 +32,19 @@ MODELLED_POLICIES = {"b-credit-12", "b-refund-7", "b-vat-law"}
 # 政策性质分类：只有"规则型"文件才应被建模
 # 报告、意见、规划类文件本身不是规则，建模它们是错误目标
 RULE_LIKE = {
+    # 税务与信用
     "b-credit-12", "b-refund-7", "b-vat-law", "c-special-deduction",
     "b-disabled-fund", "b-capital-784", "c-key-groups", "b-retire",
     "b-bonus-tax", "c-iit-law", "b-labor-2",
+    # 扩语料后新增的规则型文件
+    "f-vat-reg", "f-export-refund", "f-gov-procure", "f-elder-care",
+    "f-gov-fund", "f-equip-loan", "f-service-loan", "f-service-consumption",
+    "f-private-guarantee",
 }
 NARRATIVE = {
     "f-budget-2026", "f-equipment-2026", "f-newquality", "f-sme-loan",
     "c-flexible-hunan", "b-einvoice", "b-platform-810",
+    "f-fiscal-finance", "f-consumption", "f-sci-finance",
 }
 
 

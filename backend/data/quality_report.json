@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-03T21:46:18",
-  "documents": 18,
-  "avg_completeness": 0.653,
-  "median_clause_chars": 194.6,
+  "generated_at": "2026-12-03T22:28:11",
+  "documents": 29,
+  "avg_completeness": 0.586,
+  "median_clause_chars": 184.2,
   "low_quality": [
     {
       "id": "b-einvoice",
@@ -95,17 +95,109 @@
         "ratio",
         "period"
       ]
+    },
+    {
+      "id": "f-export-refund",
+      "title": "关于调整光伏等产品出口退税政策的公告",
+      "chars": 456,
+      "completeness": 0.5,
+      "diagnosis": "抓取不完整（正文过短）",
+      "missing": [
+        "doc_no",
+        "amount"
+      ]
+    },
+    {
+      "id": "f-gov-procure",
+      "title": "关于在政府采购中实施本国产品标准及相关政策的通知",
+      "chars": 3597,
+      "completeness": 0.5,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "doc_no",
+        "amount"
+      ]
+    },
+    {
+      "id": "f-elder-care",
+      "title": "向中度以上失能老年人发放养老服务消费补贴项目",
+      "chars": 4113,
+      "completeness": 0.5,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "doc_no",
+        "amount"
+      ]
+    },
+    {
+      "id": "f-gov-fund",
+      "title": "关于加强政府投资基金布局规划和投向指导的工作办法（试行）",
+      "chars": 369,
+      "completeness": 0.25,
+      "diagnosis": "抓取不完整（正文过短）",
+      "missing": [
+        "doc_no",
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "f-equip-loan",
+      "title": "关于优化实施设备更新贷款财政贴息政策的通知",
+      "chars": 2052,
+      "completeness": 0.25,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "doc_no",
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "f-fiscal-finance",
+      "title": "关于进一步做好财政金融协同促内需政策有关工作的通知",
+      "chars": 764,
+      "completeness": 0.5,
+      "diagnosis": "抓取不完整（正文过短）",
+      "missing": [
+        "doc_no",
+        "ratio"
+      ]
+    },
+    {
+      "id": "f-service-consumption",
+      "title": "关于加快培育服务消费新增长点工作方案的通知",
+      "chars": 2600,
+      "completeness": 0.25,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "doc_no",
+        "amount",
+        "period"
+      ]
+    },
+    {
+      "id": "f-sci-finance",
+      "title": "关于金融支持国际科技创新中心建设的指导意见",
+      "chars": 6858,
+      "completeness": 0.25,
+      "diagnosis": "纲领性或程序性文件，原文无量化要素",
+      "missing": [
+        "doc_no",
+        "amount",
+        "ratio"
+      ]
     }
   ],
   "totals": {
     "doc_no": 37,
-    "effective": 15,
-    "deadline": 10,
-    "amount": 593,
-    "ratio": 301,
-    "period": 346,
-    "subject": 41,
-    "industry": 7
+    "effective": 27,
+    "deadline": 22,
+    "amount": 736,
+    "ratio": 359,
+    "period": 514,
+    "subject": 64,
+    "industry": 10
   },
   "per_document": [
     {
@@ -374,6 +466,84 @@
       "mean_clause_chars": 212.2
     },
     {
+      "id": "f-vat-reg",
+      "title": "中华人民共和国增值税法实施条例",
+      "audience": "b",
+      "chars": 6619,
+      "quant_signals": 6,
+      "clauses": 68,
+      "elements": 25,
+      "counts": {
+        "doc_no": 0,
+        "effective": 2,
+        "deadline": 0,
+        "amount": 2,
+        "ratio": 1,
+        "period": 11,
+        "subject": 6,
+        "industry": 0
+      },
+      "core_present": [
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 97.3
+    },
+    {
+      "id": "f-private-guarantee",
+      "title": "关于实施民间投资专项担保计划的通知",
+      "audience": "b",
+      "chars": 7891,
+      "quant_signals": 23,
+      "clauses": 157,
+      "elements": 125,
+      "counts": {
+        "doc_no": 0,
+        "effective": 4,
+        "deadline": 10,
+        "amount": 12,
+        "ratio": 9,
+        "period": 71,
+        "subject": 4,
+        "industry": 1
+      },
+      "core_present": [
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 50.3
+    },
+    {
+      "id": "f-consumption",
+      "title": "2026 年消费品以旧换新 2500 亿元与消费新场景试点",
+      "audience": "b",
+      "chars": 19245,
+      "quant_signals": 160,
+      "clauses": 8,
+      "elements": 199,
+      "counts": {
+        "doc_no": 0,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 123,
+        "ratio": 37,
+        "period": 34,
+        "subject": 3,
+        "industry": 1
+      },
+      "core_present": [
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 2405.6
+    },
+    {
       "id": "b-einvoice",
       "title": "关于推广应用全面数字化电子发票的公告",
       "audience": "b",
@@ -474,6 +644,106 @@
       "mean_clause_chars": 145.2
     },
     {
+      "id": "f-export-refund",
+      "title": "关于调整光伏等产品出口退税政策的公告",
+      "audience": "b",
+      "chars": 456,
+      "quant_signals": 2,
+      "clauses": 4,
+      "elements": 17,
+      "counts": {
+        "doc_no": 0,
+        "effective": 2,
+        "deadline": 1,
+        "amount": 0,
+        "ratio": 2,
+        "period": 8,
+        "subject": 0,
+        "industry": 0
+      },
+      "core_present": [
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 114.0
+    },
+    {
+      "id": "f-gov-procure",
+      "title": "关于在政府采购中实施本国产品标准及相关政策的通知",
+      "audience": "b",
+      "chars": 3597,
+      "quant_signals": 3,
+      "clauses": 3,
+      "elements": 10,
+      "counts": {
+        "doc_no": 0,
+        "effective": 1,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 3,
+        "period": 4,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 1199.0
+    },
+    {
+      "id": "f-elder-care",
+      "title": "向中度以上失能老年人发放养老服务消费补贴项目",
+      "audience": "c",
+      "chars": 4113,
+      "quant_signals": 11,
+      "clauses": 41,
+      "elements": 18,
+      "counts": {
+        "doc_no": 0,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 5,
+        "period": 12,
+        "subject": 0,
+        "industry": 0
+      },
+      "core_present": [
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 100.3
+    },
+    {
+      "id": "f-fiscal-finance",
+      "title": "关于进一步做好财政金融协同促内需政策有关工作的通知",
+      "audience": "b",
+      "chars": 764,
+      "quant_signals": 6,
+      "clauses": 10,
+      "elements": 14,
+      "counts": {
+        "doc_no": 0,
+        "effective": 1,
+        "deadline": 0,
+        "amount": 6,
+        "ratio": 0,
+        "period": 3,
+        "subject": 3,
+        "industry": 0
+      },
+      "core_present": [
+        "amount",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 76.4
+    },
+    {
       "id": "b-labor-2",
       "title": "关于审理劳动争议案件适用法律问题的解释（二）",
       "audience": "b",
@@ -568,6 +838,102 @@
       ],
       "completeness": 0.25,
       "mean_clause_chars": 33.0
+    },
+    {
+      "id": "f-gov-fund",
+      "title": "关于加强政府投资基金布局规划和投向指导的工作办法（试行）",
+      "audience": "b",
+      "chars": 369,
+      "quant_signals": 0,
+      "clauses": 5,
+      "elements": 3,
+      "counts": {
+        "doc_no": 0,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 2,
+        "subject": 0,
+        "industry": 0
+      },
+      "core_present": [
+        "period"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 73.8
+    },
+    {
+      "id": "f-equip-loan",
+      "title": "关于优化实施设备更新贷款财政贴息政策的通知",
+      "audience": "b",
+      "chars": 2052,
+      "quant_signals": 4,
+      "clauses": 9,
+      "elements": 26,
+      "counts": {
+        "doc_no": 0,
+        "effective": 2,
+        "deadline": 1,
+        "amount": 0,
+        "ratio": 0,
+        "period": 18,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "period"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 228.0
+    },
+    {
+      "id": "f-service-consumption",
+      "title": "关于加快培育服务消费新增长点工作方案的通知",
+      "audience": "b",
+      "chars": 2600,
+      "quant_signals": 1,
+      "clauses": 12,
+      "elements": 2,
+      "counts": {
+        "doc_no": 0,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 1,
+        "period": 0,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "ratio"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 216.7
+    },
+    {
+      "id": "f-sci-finance",
+      "title": "关于金融支持国际科技创新中心建设的指导意见",
+      "audience": "b",
+      "chars": 6858,
+      "quant_signals": 0,
+      "clauses": 4,
+      "elements": 11,
+      "counts": {
+        "doc_no": 0,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 5,
+        "subject": 4,
+        "industry": 1
+      },
+      "core_present": [
+        "period"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 1714.5
     }
   ]
 }

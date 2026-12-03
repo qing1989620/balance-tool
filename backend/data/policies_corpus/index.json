@@ -178,5 +178,115 @@
     "paragraphs": 11,
     "sha256_16": "f47d10364a254011",
     "fetched_at": "2026-12-03T21:36:59"
+  },
+  {
+    "id": "f-vat-reg",
+    "title": "中华人民共和国增值税法实施条例",
+    "audience": "b",
+    "url": "https://www.gov.cn/zhengce/content/202512/content_7053149.htm",
+    "chars": 6619,
+    "paragraphs": 118,
+    "sha256_16": "1d3ef58535794233",
+    "fetched_at": "2026-12-03T22:26:45"
+  },
+  {
+    "id": "f-export-refund",
+    "title": "关于调整光伏等产品出口退税政策的公告",
+    "audience": "b",
+    "url": "https://fgk.chinatax.gov.cn/zcfgk/c102416/c5246745/content.html",
+    "chars": 461,
+    "paragraphs": 15,
+    "sha256_16": "06a5a85bde2dffc4",
+    "fetched_at": "2026-12-03T22:27:03"
+  },
+  {
+    "id": "f-gov-procure",
+    "title": "关于在政府采购中实施本国产品标准及相关政策的通知",
+    "audience": "b",
+    "url": "https://www.gov.cn/gongbao/2025/issue_12346/202510/content_7044731.html",
+    "chars": 3597,
+    "paragraphs": 57,
+    "sha256_16": "77fa96974b1c9698",
+    "fetched_at": "2026-12-03T22:27:07"
+  },
+  {
+    "id": "f-elder-care",
+    "title": "向中度以上失能老年人发放养老服务消费补贴项目",
+    "audience": "c",
+    "url": "https://www.gov.cn/zhengce/zhengceku/202507/content_7033332.htm",
+    "chars": 4113,
+    "paragraphs": 41,
+    "sha256_16": "97d71b0253249923",
+    "fetched_at": "2026-12-03T22:27:11"
+  },
+  {
+    "id": "f-private-guarantee",
+    "title": "关于实施民间投资专项担保计划的通知",
+    "audience": "b",
+    "url": "https://www.gov.cn/zhengce/202601/content_7056655.htm",
+    "chars": 7891,
+    "paragraphs": 157,
+    "sha256_16": "eea234ab0bf9d489",
+    "fetched_at": "2026-12-03T22:27:15"
+  },
+  {
+    "id": "f-gov-fund",
+    "title": "关于加强政府投资基金布局规划和投向指导的工作办法（试行）",
+    "audience": "b",
+    "url": "https://www.gov.cn/zhengce/zhengceku/202601/content_7054552.htm",
+    "chars": 369,
+    "paragraphs": 5,
+    "sha256_16": "2c2e67b72b8630cb",
+    "fetched_at": "2026-12-03T22:27:33"
+  },
+  {
+    "id": "f-equip-loan",
+    "title": "关于优化实施设备更新贷款财政贴息政策的通知",
+    "audience": "b",
+    "url": "https://jrs.mof.gov.cn/zhengcefabu/phjr/202601/t20260119_3982162.htm",
+    "chars": 2052,
+    "paragraphs": 12,
+    "sha256_16": "19457244577247ce",
+    "fetched_at": "2026-12-03T22:27:36"
+  },
+  {
+    "id": "f-fiscal-finance",
+    "title": "关于进一步做好财政金融协同促内需政策有关工作的通知",
+    "audience": "b",
+    "url": "https://jrs.mof.gov.cn/zhengcefabu/phjr/202608/t20260820_3995853.htm",
+    "chars": 764,
+    "paragraphs": 10,
+    "sha256_16": "73fd7f9fbcf460ef",
+    "fetched_at": "2026-12-03T22:27:44"
+  },
+  {
+    "id": "f-consumption",
+    "title": "2026 年消费品以旧换新 2500 亿元与消费新场景试点",
+    "audience": "b",
+    "url": "https://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/202610/t20261009_4002434.htm",
+    "chars": 19245,
+    "paragraphs": 169,
+    "sha256_16": "67b1a2fd7c50a824",
+    "fetched_at": "2026-12-03T22:27:47"
+  },
+  {
+    "id": "f-service-consumption",
+    "title": "关于加快培育服务消费新增长点工作方案的通知",
+    "audience": "b",
+    "url": "https://www.gov.cn/zhengce/content/202601/content_7056518.htm",
+    "chars": 2600,
+    "paragraphs": 21,
+    "sha256_16": "87b23485809dda6e",
+    "fetched_at": "2026-12-03T22:27:51"
+  },
+  {
+    "id": "f-sci-finance",
+    "title": "关于金融支持国际科技创新中心建设的指导意见",
+    "audience": "b",
+    "url": "https://www.gov.cn/lianbo/202610/content_7083749.htm",
+    "chars": 6858,
+    "paragraphs": 37,
+    "sha256_16": "2e68e8f792b73c40",
+    "fetched_at": "2026-12-03T22:27:57"
   }
 ]
