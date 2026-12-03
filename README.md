@@ -179,56 +179,23 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 
 这反而给出一个更深的结论：**"什么时候申请"远不如"有没有资格"重要**。错过窗口损失 950 万，选错日子只损失 1.5 万。
 
-## 部署（Vercel）
+## 部署
 
-采用**单函数**方案：Vercel 的 FastAPI 框架预设会把所有请求路由到根目录 `main.py` 的 `app`，
-前端构建产物由同一个 FastAPI 托管。一次部署同时上线前端与接口，不需要配 rewrites。
+采用**前后端分离**：
 
-```
-main.py             # Vercel 入口，暴露 app（由框架预设自动识别）
-vercel.json         # 只配置前端构建命令
-requirements.txt    # 函数依赖（含 psycopg）
-frontend/           # 构建产物在 frontend/dist，由 FastAPI 托管
-```
-
-> **不要在 `vercel.json` 的 `functions` 里写 `main.py`**。
-> Vercel 要求该字段的键必须位于 `api/` 目录内，声明根目录文件会触发
-> `unused_function` 校验失败，导致整个构建报错、线上继续跑旧版本。
-> 根目录入口交给框架预设自动识别即可。
-
-### 必须配置的环境变量
-
-| 变量 | 必填 | 说明 |
+| 部分 | 位置 | 说明 |
 |---|---|---|
-| `DATABASE_URL` | **是** | Postgres 连接串。**不能用 SQLite**——serverless 文件系统临时，重启即丢 |
-| `DEEPSEEK_API_KEY` | 否 | 不填则问答降级为规则检索，其余功能正常 |
-| `CORS_ORIGINS` | 否 | 同域部署可留空；前后端分域时填前端域名 |
+| 前端 | Vercel | 纯静态，构建 `frontend/dist` |
+| 后端 | 自有服务器 | uvicorn + nginx + systemd，SQLite 或 Postgres 均可持久 |
 
-### 数据库
+完整步骤见 **[DEPLOY.md](./DEPLOY.md)**，含服务器初始化、systemd、nginx、HTTPS、验证清单与日常运维。
 
-Vercel 本身不提供数据库，任选其一：
+关键点：
 
-- **Neon**（免费额度够用）：创建项目后复制连接串
-- **Supabase**：Project Settings → Database → Connection string
-- **Vercel Postgres**：Storage 里一键创建
-
-代码会自动把 `postgres://` 改写成 `postgresql+psycopg://` 并补 `sslmode=require`，连接串可原样粘贴。
-
-建表在函数冷启动时自动执行（`create_all`，幂等）。生产环境建议换 Alembic 迁移。
-
-### 本地与线上的差别
-
-| 环境 | 数据库 | 前端 |
-|---|---|---|
-| 本地 | SQLite `backend/data/app.db` | Vite dev server，`/api` 代理到 8000 |
-| Vercel | Postgres | `frontend/dist`，由 FastAPI 托管 |
-
-同一套代码，两套装配，业务逻辑零改动。
-
-### 路由约定
-
-接口同时挂载在 `/api/v1` 与 `/v1` 两个前缀下，兼容 Vercel 可能剥离 `/api` 的情况。
-健康检查另有 `/healthz`，不依赖数据库。
+- 前端通过 `VITE_API_BASE_URL` 指向后端域名（Vercel 环境变量，改完需 Redeploy）
+- 后端通过 `CORS_ORIGINS` 放行前端域名
+- 服务器有持久磁盘，SQLite 可以直接用；用户量上来再换 Postgres
+- **不要在 Vercel 配 Python 函数**：该项目的 Serverless Functions 始终未创建（最简函数也 404），已放弃这条路径
 
 ## 用户系统（C 端）
 
