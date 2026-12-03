@@ -1,0 +1,573 @@
+{
+  "generated_at": "2026-12-03T21:46:18",
+  "documents": 18,
+  "avg_completeness": 0.653,
+  "median_clause_chars": 194.6,
+  "low_quality": [
+    {
+      "id": "b-einvoice",
+      "title": "关于推广应用全面数字化电子发票的公告",
+      "chars": 2211,
+      "completeness": 0.5,
+      "diagnosis": "纲领性或程序性文件，原文无量化要素",
+      "missing": [
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "b-labor-2",
+      "title": "关于审理劳动争议案件适用法律问题的解释（二）",
+      "chars": 1304,
+      "completeness": 0.25,
+      "diagnosis": "纲领性或程序性文件，原文无量化要素",
+      "missing": [
+        "doc_no",
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "b-retire",
+      "title": "关于实施渐进式延迟法定退休年龄的决定",
+      "chars": 1751,
+      "completeness": 0.25,
+      "diagnosis": "纲领性或程序性文件，原文无量化要素",
+      "missing": [
+        "doc_no",
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "b-capital-784",
+      "title": "国务院关于实施公司法注册资本登记管理制度的规定",
+      "chars": 2916,
+      "completeness": 0.5,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "b-bonus-tax",
+      "title": "关于延续实施全年一次性奖金个人所得税政策的公告",
+      "chars": 1257,
+      "completeness": 0.5,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "f-newquality",
+      "title": "中共中央 国务院关于发展新质生产力的意见",
+      "chars": 9474,
+      "completeness": 0.25,
+      "diagnosis": "纲领性或程序性文件，原文无量化要素",
+      "missing": [
+        "amount",
+        "ratio",
+        "period"
+      ]
+    },
+    {
+      "id": "b-credit-12",
+      "title": "纳税缴费信用管理办法",
+      "chars": 1162,
+      "completeness": 0.5,
+      "diagnosis": "原文含量化要素但抽取不全，需补充规则",
+      "missing": [
+        "amount",
+        "ratio"
+      ]
+    },
+    {
+      "id": "c-iit-law",
+      "title": "中华人民共和国个人所得税法",
+      "chars": 363,
+      "completeness": 0.25,
+      "diagnosis": "抓取不完整（正文过短）",
+      "missing": [
+        "amount",
+        "ratio",
+        "period"
+      ]
+    }
+  ],
+  "totals": {
+    "doc_no": 37,
+    "effective": 15,
+    "deadline": 10,
+    "amount": 593,
+    "ratio": 301,
+    "period": 346,
+    "subject": 41,
+    "industry": 7
+  },
+  "per_document": [
+    {
+      "id": "b-refund-7",
+      "title": "关于完善增值税期末留抵退税政策的公告",
+      "audience": "b",
+      "chars": 3176,
+      "quant_signals": 25,
+      "clauses": 7,
+      "elements": 68,
+      "counts": {
+        "doc_no": 7,
+        "effective": 3,
+        "deadline": 0,
+        "amount": 7,
+        "ratio": 9,
+        "period": 30,
+        "subject": 1,
+        "industry": 5
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 1.0,
+      "mean_clause_chars": 453.7
+    },
+    {
+      "id": "b-vat-law",
+      "title": "中华人民共和国增值税法",
+      "audience": "b",
+      "chars": 9268,
+      "quant_signals": 10,
+      "clauses": 74,
+      "elements": 35,
+      "counts": {
+        "doc_no": 2,
+        "effective": 2,
+        "deadline": 0,
+        "amount": 2,
+        "ratio": 8,
+        "period": 10,
+        "subject": 7,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 1.0,
+      "mean_clause_chars": 125.2
+    },
+    {
+      "id": "c-special-deduction",
+      "title": "个人所得税专项附加扣除暂行办法",
+      "audience": "c",
+      "chars": 7023,
+      "quant_signals": 36,
+      "clauses": 66,
+      "elements": 48,
+      "counts": {
+        "doc_no": 2,
+        "effective": 2,
+        "deadline": 0,
+        "amount": 24,
+        "ratio": 8,
+        "period": 8,
+        "subject": 2,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 1.0,
+      "mean_clause_chars": 106.4
+    },
+    {
+      "id": "f-budget-2026",
+      "title": "关于2025年中央和地方预算执行情况与2026年中央和地方预算草案的报告",
+      "audience": "b",
+      "chars": 44362,
+      "quant_signals": 768,
+      "clauses": 6,
+      "elements": 894,
+      "counts": {
+        "doc_no": 2,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 526,
+        "ratio": 242,
+        "period": 118,
+        "subject": 3,
+        "industry": 1
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 1.0,
+      "mean_clause_chars": 7393.7
+    },
+    {
+      "id": "f-equipment-2026",
+      "title": "关于2026年实施大规模设备更新和消费品以旧换新政策的通知",
+      "audience": "b",
+      "chars": 13482,
+      "quant_signals": 48,
+      "clauses": 6,
+      "elements": 88,
+      "counts": {
+        "doc_no": 2,
+        "effective": 0,
+        "deadline": 3,
+        "amount": 21,
+        "ratio": 27,
+        "period": 27,
+        "subject": 2,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 1.0,
+      "mean_clause_chars": 2247.0
+    },
+    {
+      "id": "b-platform-810",
+      "title": "互联网平台企业涉税信息报送规定",
+      "audience": "b",
+      "chars": 3530,
+      "quant_signals": 8,
+      "clauses": 28,
+      "elements": 23,
+      "counts": {
+        "doc_no": 2,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 8,
+        "ratio": 0,
+        "period": 8,
+        "subject": 3,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 126.1
+    },
+    {
+      "id": "b-disabled-fund",
+      "title": "关于延续实施残疾人就业保障金优惠政策的公告",
+      "audience": "b",
+      "chars": 462,
+      "quant_signals": 4,
+      "clauses": 3,
+      "elements": 26,
+      "counts": {
+        "doc_no": 3,
+        "effective": 1,
+        "deadline": 1,
+        "amount": 0,
+        "ratio": 4,
+        "period": 10,
+        "subject": 3,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 154.0
+    },
+    {
+      "id": "c-key-groups",
+      "title": "关于进一步支持重点群体创业就业有关税收政策的公告",
+      "audience": "c",
+      "chars": 1571,
+      "quant_signals": 3,
+      "clauses": 6,
+      "elements": 44,
+      "counts": {
+        "doc_no": 2,
+        "effective": 1,
+        "deadline": 3,
+        "amount": 2,
+        "ratio": 0,
+        "period": 26,
+        "subject": 3,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 261.8
+    },
+    {
+      "id": "c-flexible-hunan",
+      "title": "湖南省关于进一步推进社会保险事业高质量发展的意见",
+      "audience": "c",
+      "chars": 6894,
+      "quant_signals": 5,
+      "clauses": 22,
+      "elements": 11,
+      "counts": {
+        "doc_no": 0,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 2,
+        "ratio": 3,
+        "period": 3,
+        "subject": 3,
+        "industry": 0
+      },
+      "core_present": [
+        "amount",
+        "ratio",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 313.4
+    },
+    {
+      "id": "f-sme-loan",
+      "title": "关于实施中小微企业贷款贴息政策的通知",
+      "audience": "b",
+      "chars": 2758,
+      "quant_signals": 5,
+      "clauses": 13,
+      "elements": 43,
+      "counts": {
+        "doc_no": 1,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 1,
+        "ratio": 0,
+        "period": 30,
+        "subject": 3,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "amount",
+        "period"
+      ],
+      "completeness": 0.75,
+      "mean_clause_chars": 212.2
+    },
+    {
+      "id": "b-einvoice",
+      "title": "关于推广应用全面数字化电子发票的公告",
+      "audience": "b",
+      "chars": 2211,
+      "quant_signals": 0,
+      "clauses": 12,
+      "elements": 13,
+      "counts": {
+        "doc_no": 2,
+        "effective": 1,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 6,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 184.2
+    },
+    {
+      "id": "b-capital-784",
+      "title": "国务院关于实施公司法注册资本登记管理制度的规定",
+      "audience": "b",
+      "chars": 2916,
+      "quant_signals": 2,
+      "clauses": 26,
+      "elements": 45,
+      "counts": {
+        "doc_no": 2,
+        "effective": 2,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 30,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 112.2
+    },
+    {
+      "id": "b-bonus-tax",
+      "title": "关于延续实施全年一次性奖金个人所得税政策的公告",
+      "audience": "b",
+      "chars": 1257,
+      "quant_signals": 3,
+      "clauses": 9,
+      "elements": 33,
+      "counts": {
+        "doc_no": 5,
+        "effective": 0,
+        "deadline": 3,
+        "amount": 0,
+        "ratio": 0,
+        "period": 18,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 139.7
+    },
+    {
+      "id": "b-credit-12",
+      "title": "纳税缴费信用管理办法",
+      "audience": "b",
+      "chars": 1162,
+      "quant_signals": 2,
+      "clauses": 8,
+      "elements": 16,
+      "counts": {
+        "doc_no": 1,
+        "effective": 1,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 9,
+        "subject": 4,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no",
+        "period"
+      ],
+      "completeness": 0.5,
+      "mean_clause_chars": 145.2
+    },
+    {
+      "id": "b-labor-2",
+      "title": "关于审理劳动争议案件适用法律问题的解释（二）",
+      "audience": "b",
+      "chars": 1304,
+      "quant_signals": 0,
+      "clauses": 2,
+      "elements": 9,
+      "counts": {
+        "doc_no": 0,
+        "effective": 1,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 5,
+        "subject": 1,
+        "industry": 0
+      },
+      "core_present": [
+        "period"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 652.0
+    },
+    {
+      "id": "b-retire",
+      "title": "关于实施渐进式延迟法定退休年龄的决定",
+      "audience": "b",
+      "chars": 1751,
+      "quant_signals": 0,
+      "clauses": 9,
+      "elements": 13,
+      "counts": {
+        "doc_no": 0,
+        "effective": 1,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 8,
+        "subject": 0,
+        "industry": 0
+      },
+      "core_present": [
+        "period"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 194.6
+    },
+    {
+      "id": "f-newquality",
+      "title": "中共中央 国务院关于发展新质生产力的意见",
+      "audience": "b",
+      "chars": 9474,
+      "quant_signals": 0,
+      "clauses": 8,
+      "elements": 6,
+      "counts": {
+        "doc_no": 2,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 0,
+        "subject": 3,
+        "industry": 1
+      },
+      "core_present": [
+        "doc_no"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 1184.2
+    },
+    {
+      "id": "c-iit-law",
+      "title": "中华人民共和国个人所得税法",
+      "audience": "c",
+      "chars": 363,
+      "quant_signals": 0,
+      "clauses": 11,
+      "elements": 2,
+      "counts": {
+        "doc_no": 2,
+        "effective": 0,
+        "deadline": 0,
+        "amount": 0,
+        "ratio": 0,
+        "period": 0,
+        "subject": 0,
+        "industry": 0
+      },
+      "core_present": [
+        "doc_no"
+      ],
+      "completeness": 0.25,
+      "mean_clause_chars": 33.0
+    }
+  ]
+}
