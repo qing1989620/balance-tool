@@ -157,7 +157,7 @@ export default function App() {
   if (booting) {
     return (
       <div className="boot-screen">
-        <div className="boot-mark">税</div>
+        <img src="/logo.svg" alt="税信推演" className="boot-logo" />
         <span className="loading">
           <span className="dot" />
           <span className="dot" />
@@ -188,7 +188,7 @@ export default function App() {
       <ScrollProgressBar />
       <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
         <div className="brand">
-          <div className="brand-mark">税</div>
+          <img src="/logo.svg" alt="税信推演" className="brand-logo" />
           {!collapsed && (
             <div className="brand-text">
               <strong>

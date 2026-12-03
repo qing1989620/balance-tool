@@ -23,12 +23,36 @@ ROOT = Path(__file__).resolve().parents[2]
 DB_PATH = ROOT / "data" / "app.db"
 
 
+def _sqlite_path() -> Path:
+    """选一个可写位置。
+
+    Vercel/Lambda 的文件系统除 /tmp 外都是只读的。早期版本直接在仓库里 mkdir，
+    在 serverless 上会抛 Read-only file system，而这是模块导入期异常，
+    表现为整个函数 500（FUNCTION_INVOCATION_FAILED）。
+
+    因此：本地用 backend/data（持久）；serverless 用 /tmp（临时，能跑但不持久）。
+    """
+    is_serverless = bool(os.getenv("VERCEL") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+    candidates = [Path("/tmp") / "app.db"] if is_serverless else [DB_PATH]
+    candidates.append(Path("/tmp") / "app.db")
+
+    for candidate in candidates:
+        try:
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            probe = candidate.parent / ".write_probe"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+            return candidate
+        except OSError:
+            continue
+    raise RuntimeError("找不到可写目录用于 SQLite")
+
+
 def _resolve_url() -> tuple[str, bool]:
     """返回 (连接串, 是否 SQLite)。"""
     raw = os.getenv("DATABASE_URL", "").strip()
     if not raw:
-        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-        return f"sqlite:///{DB_PATH}", True
+        return f"sqlite:///{_sqlite_path()}", True
 
     # Vercel/Neon 等常给 postgres://，SQLAlchemy 需要 postgresql+psycopg://
     if raw.startswith("postgres://"):

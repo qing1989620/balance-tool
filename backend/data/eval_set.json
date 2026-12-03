@@ -1,0 +1,170 @@
+{
+  "meta": {
+    "name": "政策问答评测集",
+    "version": "1.0",
+    "created_at": "2026-12-03",
+    "note": "每条包含问题、期望命中的关键事实（keywords）、必须出现的政策文号（citations）。评测两种模式：offline 只看检索召回，live 跑真实模型。"
+  },
+  "cases": [
+    {
+      "id": "q01",
+      "category": "credit",
+      "question": "社保欠缴会同时影响哪些事项？",
+      "keywords": ["信用", "社保", "发票", "退税"],
+      "citations": ["2025年第12号"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q02",
+      "category": "refund",
+      "question": "留抵退税对信用等级有什么要求？",
+      "keywords": ["A级", "B级", "信用"],
+      "citations": ["2025年第7号"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q03",
+      "category": "credit",
+      "question": "因留抵税额导致连续零申报，会影响评A吗？",
+      "keywords": ["不影响", "留抵", "零申报"],
+      "citations": ["2025年第12号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q04",
+      "category": "credit",
+      "question": "修复信用最快需要多久？",
+      "keywords": ["3日", "100%", "纠正"],
+      "citations": ["2025年第12号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q05",
+      "category": "credit",
+      "question": "哪些情形不能评为A级？",
+      "keywords": ["不满3年", "D级", "零申报", "账簿"],
+      "citations": ["2025年第12号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q06",
+      "category": "credit",
+      "question": "直接判为D级的情形有哪些？",
+      "keywords": ["逃税", "虚开", "骗取", "非正常户"],
+      "citations": ["2025年第12号"],
+      "difficulty": "hard"
+    },
+    {
+      "id": "q07",
+      "category": "refund",
+      "question": "制造业的留抵退税比例是多少？",
+      "keywords": ["全额", "100%", "制造业"],
+      "citations": ["2025年第7号"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q08",
+      "category": "refund",
+      "question": "房地产开发企业的留抵退税比例？",
+      "keywords": ["60%", "2019"],
+      "citations": ["2025年第7号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q09",
+      "category": "refund",
+      "question": "新增留抵税额的退税门槛是多少？",
+      "keywords": ["50万"],
+      "citations": ["2025年第7号"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q10",
+      "category": "refund",
+      "question": "留抵退税选择后可以变更吗？",
+      "keywords": ["36个月", "不得变更"],
+      "citations": ["2025年第7号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q11",
+      "category": "individual",
+      "question": "3岁以下婴幼儿照护每月可以扣多少？",
+      "keywords": ["2000", "每孩"],
+      "citations": ["专项附加扣除"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q12",
+      "category": "individual",
+      "question": "非独生子女赡养老人，一个人最多能扣多少？",
+      "keywords": ["1500", "分摊", "3000"],
+      "citations": ["专项附加扣除"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q13",
+      "category": "individual",
+      "question": "个人养老金每年最多能缴存多少？",
+      "keywords": ["12000", "3%"],
+      "citations": ["2022年第34号"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q14",
+      "category": "individual",
+      "question": "年终奖有哪些税率临界点？",
+      "keywords": ["36000", "144000", "300000"],
+      "citations": ["2023年第30号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q15",
+      "category": "employer",
+      "question": "残保金多少职工以下免征？",
+      "keywords": ["30人", "免征"],
+      "citations": ["2023年第8号"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q16",
+      "category": "employer",
+      "question": "注册资本认缴期限最晚什么时候调整？",
+      "keywords": ["2027", "6月30", "5年"],
+      "citations": ["784"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q17",
+      "category": "individual",
+      "question": "重点群体创业每年能扣减多少税？",
+      "keywords": ["20000", "24000", "3年"],
+      "citations": ["2023年第15号"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q18",
+      "category": "individual",
+      "question": "住房贷款利息每月扣除标准是多少？",
+      "keywords": ["1000", "首套"],
+      "citations": ["专项附加扣除"],
+      "difficulty": "easy"
+    },
+    {
+      "id": "q19",
+      "category": "individual",
+      "question": "大病医疗扣除的起付线和上限是多少？",
+      "keywords": ["15000", "80000"],
+      "citations": ["专项附加扣除"],
+      "difficulty": "medium"
+    },
+    {
+      "id": "q20",
+      "category": "individual",
+      "question": "什么情况下可以不办理年度汇算？",
+      "keywords": ["400", "12万", "免于"],
+      "citations": ["汇算清缴"],
+      "difficulty": "medium"
+    }
+  ]
+}

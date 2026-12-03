@@ -1,0 +1,547 @@
+{
+  "generated_at": "2026-12-03T23:19:13",
+  "cases": 20,
+  "passed": 10,
+  "pass_rate": 0.5,
+  "citation_rate": 0.8,
+  "grounded_rate": 1.0,
+  "by_category": {
+    "credit": {
+      "total": 5,
+      "passed": 3,
+      "rate": 0.6
+    },
+    "refund": {
+      "total": 5,
+      "passed": 4,
+      "rate": 0.8
+    },
+    "individual": {
+      "total": 8,
+      "passed": 3,
+      "rate": 0.375
+    },
+    "employer": {
+      "total": 2,
+      "passed": 0,
+      "rate": 0.0
+    }
+  },
+  "failures": [
+    {
+      "id": "q05",
+      "category": "credit",
+      "difficulty": "medium",
+      "question": "哪些情形不能评为A级？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "不满3年",
+        "D级",
+        "零申报",
+        "账簿"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q06",
+      "category": "credit",
+      "difficulty": "hard",
+      "question": "直接判为D级的情形有哪些？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "逃税",
+        "虚开",
+        "骗取",
+        "非正常户"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q10",
+      "category": "refund",
+      "difficulty": "medium",
+      "question": "留抵退税选择后可以变更吗？",
+      "keyword_score": 0.5,
+      "hit": [
+        "36个月"
+      ],
+      "miss": [
+        "不得变更"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q11",
+      "category": "individual",
+      "difficulty": "easy",
+      "question": "3岁以下婴幼儿照护每月可以扣多少？",
+      "keyword_score": 0.5,
+      "hit": [
+        "2000"
+      ],
+      "miss": [
+        "每孩"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q13",
+      "category": "individual",
+      "difficulty": "easy",
+      "question": "个人养老金每年最多能缴存多少？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "12000",
+        "3%"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q14",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "年终奖有哪些税率临界点？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "36000",
+        "144000",
+        "300000"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q15",
+      "category": "employer",
+      "difficulty": "easy",
+      "question": "残保金多少职工以下免征？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "30人",
+        "免征"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q16",
+      "category": "employer",
+      "difficulty": "medium",
+      "question": "注册资本认缴期限最晚什么时候调整？",
+      "keyword_score": 0.33,
+      "hit": [
+        "2027"
+      ],
+      "miss": [
+        "6月30",
+        "5年"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q17",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "重点群体创业每年能扣减多少税？",
+      "keyword_score": 0.33,
+      "hit": [
+        "20000"
+      ],
+      "miss": [
+        "24000",
+        "3年"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q20",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "什么情况下可以不办理年度汇算？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "400",
+        "12万",
+        "免于"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    }
+  ],
+  "results": [
+    {
+      "id": "q01",
+      "category": "credit",
+      "difficulty": "easy",
+      "question": "社保欠缴会同时影响哪些事项？",
+      "keyword_score": 0.75,
+      "hit": [
+        "信用",
+        "社保",
+        "退税"
+      ],
+      "miss": [
+        "发票"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q02",
+      "category": "refund",
+      "difficulty": "easy",
+      "question": "留抵退税对信用等级有什么要求？",
+      "keyword_score": 1.0,
+      "hit": [
+        "A级",
+        "B级",
+        "信用"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q03",
+      "category": "credit",
+      "difficulty": "medium",
+      "question": "因留抵税额导致连续零申报，会影响评A吗？",
+      "keyword_score": 0.67,
+      "hit": [
+        "不影响",
+        "留抵"
+      ],
+      "miss": [
+        "零申报"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q04",
+      "category": "credit",
+      "difficulty": "medium",
+      "question": "修复信用最快需要多久？",
+      "keyword_score": 1.0,
+      "hit": [
+        "3日",
+        "100%",
+        "纠正"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q05",
+      "category": "credit",
+      "difficulty": "medium",
+      "question": "哪些情形不能评为A级？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "不满3年",
+        "D级",
+        "零申报",
+        "账簿"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q06",
+      "category": "credit",
+      "difficulty": "hard",
+      "question": "直接判为D级的情形有哪些？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "逃税",
+        "虚开",
+        "骗取",
+        "非正常户"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q07",
+      "category": "refund",
+      "difficulty": "easy",
+      "question": "制造业的留抵退税比例是多少？",
+      "keyword_score": 0.67,
+      "hit": [
+        "全额",
+        "100%"
+      ],
+      "miss": [
+        "制造业"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q08",
+      "category": "refund",
+      "difficulty": "medium",
+      "question": "房地产开发企业的留抵退税比例？",
+      "keyword_score": 1.0,
+      "hit": [
+        "60%",
+        "2019"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q09",
+      "category": "refund",
+      "difficulty": "easy",
+      "question": "新增留抵税额的退税门槛是多少？",
+      "keyword_score": 1.0,
+      "hit": [
+        "50万"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q10",
+      "category": "refund",
+      "difficulty": "medium",
+      "question": "留抵退税选择后可以变更吗？",
+      "keyword_score": 0.5,
+      "hit": [
+        "36个月"
+      ],
+      "miss": [
+        "不得变更"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q11",
+      "category": "individual",
+      "difficulty": "easy",
+      "question": "3岁以下婴幼儿照护每月可以扣多少？",
+      "keyword_score": 0.5,
+      "hit": [
+        "2000"
+      ],
+      "miss": [
+        "每孩"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q12",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "非独生子女赡养老人，一个人最多能扣多少？",
+      "keyword_score": 1.0,
+      "hit": [
+        "1500",
+        "分摊",
+        "3000"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q13",
+      "category": "individual",
+      "difficulty": "easy",
+      "question": "个人养老金每年最多能缴存多少？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "12000",
+        "3%"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q14",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "年终奖有哪些税率临界点？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "36000",
+        "144000",
+        "300000"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q15",
+      "category": "employer",
+      "difficulty": "easy",
+      "question": "残保金多少职工以下免征？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "30人",
+        "免征"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q16",
+      "category": "employer",
+      "difficulty": "medium",
+      "question": "注册资本认缴期限最晚什么时候调整？",
+      "keyword_score": 0.33,
+      "hit": [
+        "2027"
+      ],
+      "miss": [
+        "6月30",
+        "5年"
+      ],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q17",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "重点群体创业每年能扣减多少税？",
+      "keyword_score": 0.33,
+      "hit": [
+        "20000"
+      ],
+      "miss": [
+        "24000",
+        "3年"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    },
+    {
+      "id": "q18",
+      "category": "individual",
+      "difficulty": "easy",
+      "question": "住房贷款利息每月扣除标准是多少？",
+      "keyword_score": 1.0,
+      "hit": [
+        "1000",
+        "首套"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q19",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "大病医疗扣除的起付线和上限是多少？",
+      "keyword_score": 1.0,
+      "hit": [
+        "15000",
+        "80000"
+      ],
+      "miss": [],
+      "citation_hit": true,
+      "grounded": true,
+      "passed": true,
+      "confidence": "low"
+    },
+    {
+      "id": "q20",
+      "category": "individual",
+      "difficulty": "medium",
+      "question": "什么情况下可以不办理年度汇算？",
+      "keyword_score": 0.0,
+      "hit": [],
+      "miss": [
+        "400",
+        "12万",
+        "免于"
+      ],
+      "citation_hit": false,
+      "grounded": true,
+      "passed": false,
+      "confidence": "low"
+    }
+  ]
+}

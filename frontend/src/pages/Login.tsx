@@ -42,7 +42,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
       <aside className="login-visual">
         <div className="login-visual-inner">
           <div className="login-brand">
-            <div className="login-brand-mark">税</div>
+            <img src="/logo.svg" alt="税信推演" className="login-brand-logo" />
             <div>
               <div className="login-brand-name">税信推演</div>
               <div className="login-brand-sub">政策适配与利益推演平台</div>

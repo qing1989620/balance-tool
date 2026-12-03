@@ -270,3 +270,75 @@ def annual_settlement(profile: dict[str, Any], declared_codes: set[str] | None =
 
 def timeline() -> list[dict[str, Any]]:
     return RULES["timeline"]
+
+
+# ---------------- 年终奖拆分 ----------------
+
+BONUS = RULES["bonus_tax"]
+
+
+def _bonus_bracket(monthly: float) -> dict:
+    for b in BONUS["monthly_brackets"]:
+        if b["upper"] is None or monthly <= b["upper"]:
+            return b
+    return BONUS["monthly_brackets"][-1]
+
+
+def bonus_split(profile: dict, bonus: float, declared_codes: set[str] | None = None) -> dict:
+    """年终奖：单独计税 vs 并入综合所得，哪个更省。"""
+    bonus = max(0.0, float(bonus))
+    if bonus <= 0:
+        return {"bonus": 0, "note": "未填写年终奖"}
+
+    check = deduction_check(profile, declared_codes)
+    taxable_base = check.taxable_after
+
+    # 方案一：单独计税（奖金 / 12 查月度表）
+    bracket = _bonus_bracket(bonus / 12)
+    tax_separate = max(0.0, bonus * bracket["rate"] - bracket["quick_deduction"])
+
+    # 方案二：并入综合所得
+    tax_all, _ = tax_liability(taxable_base + bonus)
+    tax_without, _ = tax_liability(taxable_base)
+    tax_merged = max(0.0, tax_all - tax_without)
+
+    better = "separate" if tax_separate <= tax_merged else "merged"
+    saving = abs(tax_separate - tax_merged)
+
+    # 临界点提示：多发一元可能导致税负跳档
+    near = []
+    for cp in BONUS["critical_points"]:
+        if 0 < cp - bonus <= 2000:
+            b1 = _bonus_bracket(cp / 12)
+            b2 = _bonus_bracket((cp + 1) / 12)
+            loss = (cp + 1) * b2["rate"] - b2["quick_deduction"] - (cp * b1["rate"] - b1["quick_deduction"])
+            near.append({"point": cp, "gap": round(cp - bonus, 2), "extra_tax": round(loss, 2)})
+
+    return {
+        "bonus": round(bonus, 2),
+        "monthly_equivalent": round(bonus / 12, 2),
+        "bracket_rate": bracket["rate"],
+        "tax_separate": round(tax_separate, 2),
+        "tax_merged": round(tax_merged, 2),
+        "better": better,
+        "better_label": "单独计税" if better == "separate" else "并入综合所得",
+        "saving": round(saving, 2),
+        "near_critical": near,
+        "critical_points": BONUS["critical_points"],
+        "note": BONUS["note"],
+        "policy_citations": [BONUS["clause"]],
+    }
+
+
+def key_group_match(types: list[str]) -> dict:
+    """重点群体创业扣减资格匹配。"""
+    rule = RULES["key_group"]
+    matched = [t for t in rule["types"] if t["code"] in set(types)]
+    return {
+        "eligible": bool(matched),
+        "matched": matched,
+        "annual_cap": rule["annual_cap"],
+        "max_cap": round(rule["annual_cap"] * (1 + rule["max_uplift"]), 2),
+        "note": rule["note"],
+        "policy_citations": [rule["clause"]],
+    }

@@ -24,10 +24,16 @@ STRUCTURED = ROOT / "data" / "structured"
 RULE_SOURCES = {
     "credit_rules": ["b-credit-12"],
     "refund_rules": ["b-refund-7", "b-vat-law"],
+    "individual_rules": ["c-special-deduction", "b-bonus-tax", "c-key-groups"],
+    "employer_rules": ["b-disabled-fund", "b-capital-784"],
 }
 
 # 已建模的政策清单（用于计算覆盖率）
-MODELLED_POLICIES = {"b-credit-12", "b-refund-7", "b-vat-law"}
+MODELLED_POLICIES = {
+    "b-credit-12", "b-refund-7", "b-vat-law",
+    "c-special-deduction", "b-bonus-tax", "c-key-groups",
+    "b-disabled-fund", "b-capital-784",
+}
 
 # 政策性质分类：只有"规则型"文件才应被建模
 # 报告、意见、规划类文件本身不是规则，建模它们是错误目标
@@ -51,7 +57,7 @@ NARRATIVE = {
 def _load_rules() -> dict[str, dict[str, Any]]:
     return {
         name: json.loads((RULES / f"{name}.json").read_text(encoding="utf-8"))
-        for name in ("credit_rules", "refund_rules")
+        for name in ("credit_rules", "refund_rules", "individual_rules", "employer_rules")
     }
 
 

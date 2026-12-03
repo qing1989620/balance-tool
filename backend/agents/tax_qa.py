@@ -43,7 +43,7 @@ def _fallback(hits: list[dict[str, Any]], reason: str) -> TaxAnswer:
                     clause="",
                     quote=(
                         "；".join(
-                            f"{e['name']}：{e['text']}" for e in h.get("excerpts", [])[:2]
+                            f"{e['name']}：{e['text']}" for e in h.get("excerpts", [])[:4]
                         )
                         or f"生效日期 {h['effective_from']}，核验于 {h['verified_at']}"
                     ),

@@ -65,6 +65,20 @@ _TERM_GROUPS: list[set[str]] = [
     {"发票", "开票", "数电发票"},
     {"D级", "直接判D", "严重失信"},
     {"A级", "评A", "A 级"},
+    # C 端概念：不补这些，个人扣除类问题会因领域分为 0 被过滤
+    {"婴幼儿", "子女教育", "照护", "子女"},
+    {"赡养", "老人", "独生"},
+    {"继续教育", "学历", "职业资格"},
+    {"大病医疗", "医疗", "自付"},
+    {"住房贷款", "房贷", "首套"},
+    {"住房租金", "房租", "租金"},
+    {"养老金", "个人养老金", "缴存"},
+    {"年终奖", "全年一次性奖金", "奖金"},
+    {"汇算", "汇算清缴", "年度汇算"},
+    # 用工与治理
+    {"残保金", "残疾人", "就业保障金"},
+    {"注册资本", "认缴", "实缴", "出资"},
+    {"重点群体", "创业", "扣减", "个体经营"},
 ]
 
 
@@ -83,13 +97,50 @@ def _domain_hits(query: str, text: str) -> tuple[int, int]:
 def _flatten_entries(node: Any, trail: str = "") -> list[dict[str, str]]:
     """把规则 JSON 扁平化为可引用的条目：{name, text, clause}。"""
     out: list[dict[str, str]] = []
+    if isinstance(node, str):
+        # 纯字符串列表（如直接判 D 的十条情形），每条单独成项
+        if len(node) >= 4:
+            out.append({"name": node[:14], "text": node, "clause": ""})
+        return out
     if isinstance(node, dict):
-        label = str(node.get("name") or node.get("rule") or node.get("id") or "")
+        label = str(node.get("name") or node.get("rule") or node.get("id") or trail or "")
         detail_parts = [
             str(node[k])
-            for k in ("condition", "note", "rule", "exception", "restore_ratio", "deduct", "unit")
+            for k in ("condition", "note", "rule", "exception", "deduct", "unit")
             if k in node and node[k] not in (None, "")
         ]
+        # 数值字段单独格式化：直接 str 会拼成 "2000；孩"，读起来像乱码
+        if "monthly_per_unit" in node:
+            unit = str(node.get("unit") or "")
+            suffix = f"/{unit}" if unit else ""
+            detail_parts.insert(0, f"每月 {node['monthly_per_unit']} 元{suffix}")
+        for rate_key in ("withdraw_rate", "ratio_new", "ratio_excess"):
+            if rate_key in node and isinstance(node[rate_key], (int, float)):
+                detail_parts.append(f"{float(node[rate_key]):.0%}")
+        if "months" in node and isinstance(node["months"], int):
+            detail_parts.append(f"{node['months']} 个月")
+        if "monthly_only_child" in node:
+            detail_parts.append(f"独生每月 {node['monthly_only_child']} 元")
+        if "monthly_shared_cap" in node:
+            detail_parts.append(f"非独生每人不超过 {node['monthly_shared_cap']} 元")
+        if "annual_cap" in node:
+            detail_parts.append(f"年限额 {node['annual_cap']} 元")
+        if "threshold" in node:
+            detail_parts.append(f"起付 {node['threshold']} 元")
+        if "restore_ratio" in node and node["restore_ratio"] is not None:
+            ratio = float(node["restore_ratio"])
+            detail_parts.append(f"按 {ratio:.0%} 修复")
+        if "exempt_below_employees" in node:
+            detail_parts.append(f"{node['exempt_below_employees']} 人以下免征")
+        if "deadline" in node:
+            detail_parts.append(f"截止 {node['deadline']}")
+        if "max_period_years" in node:
+            detail_parts.append(f"最长 {node['max_period_years']} 年")
+        if "pay_ratio" in node:
+            detail_parts.append(f"按应缴额 {float(node['pay_ratio']):.0%} 缴纳")
+        if "annual_income" in node:
+            pass
+
         clause = str(node.get("clause") or "")
         if label and detail_parts:
             out.append(
@@ -138,7 +189,8 @@ def tool_search_policy(deps: AgentDeps, keyword: str, limit: int = 5) -> list[di
         return []
 
     scored: list[tuple[float, dict[str, Any]]] = []
-    for name in ("credit_rules", "refund_rules"):
+    # 四个规则库都要检索：只查 credit/refund 时，C 端与用工类问题会全部落空
+    for name in ("credit_rules", "refund_rules", "individual_rules", "employer_rules"):
         rules = _load_rules(name)
         meta = rules.get("meta", {})
         text = json.dumps(rules, ensure_ascii=False)

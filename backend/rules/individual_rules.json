@@ -13,13 +13,48 @@
     "note": "每月 5000 元，年度合计 6 万元"
   },
   "tax_brackets": [
-    { "level": 1, "upper": 36000, "rate": 0.03, "quick_deduction": 0 },
-    { "level": 2, "upper": 144000, "rate": 0.10, "quick_deduction": 2520 },
-    { "level": 3, "upper": 300000, "rate": 0.20, "quick_deduction": 16920 },
-    { "level": 4, "upper": 420000, "rate": 0.25, "quick_deduction": 31920 },
-    { "level": 5, "upper": 660000, "rate": 0.30, "quick_deduction": 52920 },
-    { "level": 6, "upper": 960000, "rate": 0.35, "quick_deduction": 85920 },
-    { "level": 7, "upper": null, "rate": 0.45, "quick_deduction": 181920 }
+    {
+      "level": 1,
+      "upper": 36000,
+      "rate": 0.03,
+      "quick_deduction": 0
+    },
+    {
+      "level": 2,
+      "upper": 144000,
+      "rate": 0.1,
+      "quick_deduction": 2520
+    },
+    {
+      "level": 3,
+      "upper": 300000,
+      "rate": 0.2,
+      "quick_deduction": 16920
+    },
+    {
+      "level": 4,
+      "upper": 420000,
+      "rate": 0.25,
+      "quick_deduction": 31920
+    },
+    {
+      "level": 5,
+      "upper": 660000,
+      "rate": 0.3,
+      "quick_deduction": 52920
+    },
+    {
+      "level": 6,
+      "upper": 960000,
+      "rate": 0.35,
+      "quick_deduction": 85920
+    },
+    {
+      "level": 7,
+      "upper": null,
+      "rate": 0.45,
+      "quick_deduction": 181920
+    }
   ],
   "special_deductions": [
     {
@@ -67,7 +102,11 @@
     {
       "code": "housing_rent",
       "name": "住房租金",
-      "monthly_by_tier": { "tier1": 1500, "tier2": 1100, "tier3": 800 },
+      "monthly_by_tier": {
+        "tier1": 1500,
+        "tier2": 1100,
+        "tier3": 800
+      },
       "unit": "户",
       "clause": "暂行办法第十七条",
       "note": "按城市规模分三档；与房贷利息不可同时享受"
@@ -110,5 +149,87 @@
       "consequence": "当年未缴存不能跨年补缴，额度作废",
       "clause": "个人养老金实施办法"
     }
-  ]
+  ],
+  "bonus_tax": {
+    "monthly_brackets": [
+      {
+        "level": 1,
+        "upper": 3000,
+        "rate": 0.03,
+        "quick_deduction": 0
+      },
+      {
+        "level": 2,
+        "upper": 12000,
+        "rate": 0.1,
+        "quick_deduction": 210
+      },
+      {
+        "level": 3,
+        "upper": 25000,
+        "rate": 0.2,
+        "quick_deduction": 1410
+      },
+      {
+        "level": 4,
+        "upper": 35000,
+        "rate": 0.25,
+        "quick_deduction": 2660
+      },
+      {
+        "level": 5,
+        "upper": 55000,
+        "rate": 0.3,
+        "quick_deduction": 4410
+      },
+      {
+        "level": 6,
+        "upper": 80000,
+        "rate": 0.35,
+        "quick_deduction": 7160
+      },
+      {
+        "level": 7,
+        "upper": null,
+        "rate": 0.45,
+        "quick_deduction": 15160
+      }
+    ],
+    "clause": "财政部 税务总局公告 2023 年第 30 号",
+    "effective_to": "2027-12-31",
+    "note": "全年一次性奖金除以 12 确定税率与速算扣除数，单独计税；也可选择并入综合所得",
+    "critical_points": [
+      36000,
+      144000,
+      300000,
+      420000,
+      660000,
+      960000
+    ]
+  },
+  "key_group": {
+    "annual_cap": 20000,
+    "max_uplift": 0.2,
+    "clause": "财政部 税务总局 人社部 农业农村部公告 2023 年第 15 号",
+    "effective_to": "2027-12-31",
+    "types": [
+      {
+        "code": "graduate",
+        "name": "毕业年度内高校毕业生"
+      },
+      {
+        "code": "unemployed",
+        "name": "登记失业半年以上人员"
+      },
+      {
+        "code": "poor_family",
+        "name": "零就业家庭或低保家庭登记失业人员"
+      },
+      {
+        "code": "poverty",
+        "name": "纳入防返贫监测的脱贫人口"
+      }
+    ],
+    "note": "从事个体经营，3 年内按每户每年 2 万元为限额依次扣减；各省可上浮 20%"
+  }
 }

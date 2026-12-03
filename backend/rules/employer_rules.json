@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "rule_set": "employer",
+    "version": "2026.12.1",
+    "source": "财政部公告2023年第8号（残保金）；国务院令第784号（注册资本实缴）",
+    "source_url": "https://szs.mof.gov.cn/zt/mlqd_8464/2013yljfcs/202303/t20230327_3874898.htm",
+    "effective_from": "2023-01-01",
+    "verified_at": "2026-12-03",
+    "verified_by": "人工核验（财政部公告 + 国务院令）"
+  },
+  "disability_fund": {
+    "contribution_ratio_min": 0.015,
+    "ratio_note": "多数省份规定比例为在职职工总数的 1.5%，以属地为准",
+    "tiers": [
+      { "code": "tier_1", "condition": "安排比例 ≥1% 但未达规定比例", "pay_ratio": 0.50 },
+      { "code": "tier_2", "condition": "安排比例 <1%", "pay_ratio": 0.90 }
+    ],
+    "exempt_below_employees": 30,
+    "base_note": "缴费基数 = 上年在职职工年平均工资 × 差额人数",
+    "clause": "财政部公告 2023 年第 8 号",
+    "effective_to": "2027-12-31",
+    "note": "在职职工 30 人（含）以下免征；分档减缴政策到期后恢复全额"
+  },
+  "capital_contribution": {
+    "deadline": "2027-06-30",
+    "max_period_years": 5,
+    "clause": "国务院令第 784 号第二条",
+    "note": "2024-06-30 前设立的存量公司，剩余认缴期限自 2027-07-01 起超过 5 年的，须在 2027-06-30 前调整至 5 年内",
+    "risk_note": "出资期限、注册资本明显异常的，登记机关可要求调整；逾期未改在国家企业信用信息公示系统特别标注"
+  }
+}

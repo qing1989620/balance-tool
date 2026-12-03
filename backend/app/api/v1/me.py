@@ -45,6 +45,14 @@ class SettlementIn(BaseModel):
     prepaid_tax: float = Field(default=0, ge=0)
 
 
+class BonusIn(BaseModel):
+    bonus: float = Field(ge=0, le=10_000_000)
+
+
+class KeyGroupIn(BaseModel):
+    types: list[str] = Field(default_factory=list)
+
+
 def _get_or_create_profile(db: Session, user_id: str) -> UserProfile:
     profile = db.get(UserProfile, user_id)
     if profile is None:
@@ -185,3 +193,16 @@ def list_actions(user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> 
         {"code": r.action_code, "title": r.title, "due_date": r.due_date, "status": r.status, "note": r.note}
         for r in rows
     ]
+
+
+@router.post("/bonus")
+def bonus(
+    payload: BonusIn, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+) -> dict[str, Any]:
+    profile = _get_or_create_profile(db, user.id)
+    return individual.bonus_split(_profile_dict(profile), payload.bonus, _declared_codes(db, user.id))
+
+
+@router.post("/key-group")
+def key_group(payload: KeyGroupIn) -> dict[str, Any]:
+    return individual.key_group_match(payload.types)
