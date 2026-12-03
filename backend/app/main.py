@@ -30,6 +30,15 @@ async def lifespan(app: FastAPI):
     yield
 
 
+# serverless 环境（Vercel）不会稳定触发 lifespan，模块导入时也建一次表。
+# init_db 内部有幂等标记，重复调用开销可忽略。
+try:
+    init_db()
+except Exception:  # noqa: BLE001
+    # 数据库暂时不可用不应阻止应用启动，健康检查仍需可访问
+    pass
+
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
@@ -47,6 +56,10 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.api_prefix)
+
+# 兼容：Vercel 的 rewrite 可能把 /api 前缀剥掉，双挂载保证两条路径都能路由
+if settings.api_prefix != "/v1":
+    app.include_router(api_router, prefix="/v1", include_in_schema=False)
 
 
 @app.get("/", include_in_schema=False)

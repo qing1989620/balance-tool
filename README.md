@@ -179,6 +179,46 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 
 这反而给出一个更深的结论：**"什么时候申请"远不如"有没有资格"重要**。错过窗口损失 950 万，选错日子只损失 1.5 万。
 
+## 部署（Vercel）
+
+仓库结构已按 Vercel 适配：
+
+```
+api/index.py        # Serverless 入口，复用 backend 的 FastAPI 实例
+vercel.json         # 构建前端 + 把 /api/* 路由到函数
+requirements.txt    # 函数依赖（含 psycopg，供 Postgres）
+frontend/           # 构建产物在 frontend/dist
+```
+
+### 必须配置的环境变量
+
+| 变量 | 必填 | 说明 |
+|---|---|---|
+| `DATABASE_URL` | **是** | Postgres 连接串。**不能用 SQLite**——serverless 文件系统临时，重启即丢 |
+| `DEEPSEEK_API_KEY` | 否 | 不填则问答降级为规则检索，其余功能正常 |
+| `CORS_ORIGINS` | 否 | 同域部署可留空；前后端分域时填前端域名 |
+
+### 数据库
+
+Vercel 本身不提供数据库，任选其一：
+
+- **Neon**（免费额度够用）：创建项目后复制连接串，形如 `postgresql://user:pw@xxx.neon.tech/db`
+- **Supabase**：Project Settings → Database → Connection string
+- **Vercel Postgres**：Storage 里一键创建
+
+代码会自动把 `postgres://` 改写成 `postgresql+psycopg://` 并补 `sslmode=require`，无需手动改连接串。
+
+建表在函数冷启动时自动执行（`create_all`，幂等）。生产环境建议换 Alembic 迁移。
+
+### 本地与线上的差别
+
+| 环境 | 数据库 | 说明 |
+|---|---|---|
+| 本地 | SQLite `backend/data/app.db` | 不设 `DATABASE_URL` 即回落 |
+| Vercel | Postgres | 设 `DATABASE_URL` 即切换 |
+
+同一套代码，两套后端，不需要改任何业务逻辑。
+
 ## 用户系统（C 端）
 
 用户名 + 密码注册登录，数据按用户隔离。邮箱验证、找回密码留待后续。
