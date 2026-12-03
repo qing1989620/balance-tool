@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-03T23:19:13",
+  "generated_at": "2026-12-03T23:25:27",
   "cases": 20,
-  "passed": 10,
-  "pass_rate": 0.5,
-  "citation_rate": 0.8,
+  "passed": 11,
+  "pass_rate": 0.55,
+  "citation_rate": 0.85,
   "grounded_rate": 1.0,
   "by_category": {
     "credit": {
@@ -18,8 +18,8 @@
     },
     "individual": {
       "total": 8,
-      "passed": 3,
-      "rate": 0.375
+      "passed": 4,
+      "rate": 0.5
     },
     "employer": {
       "total": 2,
@@ -82,23 +82,6 @@
       "confidence": "low"
     },
     {
-      "id": "q11",
-      "category": "individual",
-      "difficulty": "easy",
-      "question": "3岁以下婴幼儿照护每月可以扣多少？",
-      "keyword_score": 0.5,
-      "hit": [
-        "2000"
-      ],
-      "miss": [
-        "每孩"
-      ],
-      "citation_hit": true,
-      "grounded": true,
-      "passed": false,
-      "confidence": "low"
-    },
-    {
       "id": "q13",
       "category": "individual",
       "difficulty": "easy",
@@ -136,11 +119,12 @@
       "category": "employer",
       "difficulty": "easy",
       "question": "残保金多少职工以下免征？",
-      "keyword_score": 0.0,
-      "hit": [],
-      "miss": [
-        "30人",
+      "keyword_score": 0.5,
+      "hit": [
         "免征"
+      ],
+      "miss": [
+        "30人"
       ],
       "citation_hit": true,
       "grounded": true,
@@ -195,7 +179,7 @@
         "12万",
         "免于"
       ],
-      "citation_hit": false,
+      "citation_hit": true,
       "grounded": true,
       "passed": false,
       "confidence": "low"
@@ -380,16 +364,15 @@
       "category": "individual",
       "difficulty": "easy",
       "question": "3岁以下婴幼儿照护每月可以扣多少？",
-      "keyword_score": 0.5,
+      "keyword_score": 1.0,
       "hit": [
-        "2000"
-      ],
-      "miss": [
+        "2000",
         "每孩"
       ],
+      "miss": [],
       "citation_hit": true,
       "grounded": true,
-      "passed": false,
+      "passed": true,
       "confidence": "low"
     },
     {
@@ -447,11 +430,12 @@
       "category": "employer",
       "difficulty": "easy",
       "question": "残保金多少职工以下免征？",
-      "keyword_score": 0.0,
-      "hit": [],
-      "miss": [
-        "30人",
+      "keyword_score": 0.5,
+      "hit": [
         "免征"
+      ],
+      "miss": [
+        "30人"
       ],
       "citation_hit": true,
       "grounded": true,
@@ -538,7 +522,7 @@
         "12万",
         "免于"
       ],
-      "citation_hit": false,
+      "citation_hit": true,
       "grounded": true,
       "passed": false,
       "confidence": "low"

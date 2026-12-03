@@ -97,6 +97,9 @@ def _domain_hits(query: str, text: str) -> tuple[int, int]:
 def _flatten_entries(node: Any, trail: str = "") -> list[dict[str, str]]:
     """把规则 JSON 扁平化为可引用的条目：{name, text, clause}。"""
     out: list[dict[str, str]] = []
+    if isinstance(node, (int, float)) and not isinstance(node, bool):
+        out.append({"name": f"{node}", "text": f"{node}", "clause": ""})
+        return out
     if isinstance(node, str):
         # 纯字符串列表（如直接判 D 的十条情形），每条单独成项
         if len(node) >= 4:
@@ -112,7 +115,7 @@ def _flatten_entries(node: Any, trail: str = "") -> list[dict[str, str]]:
         # 数值字段单独格式化：直接 str 会拼成 "2000；孩"，读起来像乱码
         if "monthly_per_unit" in node:
             unit = str(node.get("unit") or "")
-            suffix = f"/{unit}" if unit else ""
+            suffix = f"/每{unit}" if unit else ""
             detail_parts.insert(0, f"每月 {node['monthly_per_unit']} 元{suffix}")
         for rate_key in ("withdraw_rate", "ratio_new", "ratio_excess"):
             if rate_key in node and isinstance(node[rate_key], (int, float)):
@@ -142,6 +145,9 @@ def _flatten_entries(node: Any, trail: str = "") -> list[dict[str, str]]:
             pass
 
         clause = str(node.get("clause") or "")
+        if not detail_parts and (clause or label):
+            # 只有 name + clause 的条目（如"不可评 A 的四种情形"）不能丢
+            detail_parts = [clause] if clause else [label]
         if label and detail_parts:
             out.append(
                 {
@@ -159,7 +165,7 @@ def _flatten_entries(node: Any, trail: str = "") -> list[dict[str, str]]:
     return out
 
 
-def _excerpts(rules: dict[str, Any], keyword: str, limit: int = 4) -> list[dict[str, str]]:
+def _excerpts(rules: dict[str, Any], keyword: str, limit: int = 6) -> list[dict[str, str]]:
     """挑出与问题最相关的规则条目，供模型引用具体条件而不是文件标题。"""
     entries = _flatten_entries(rules)
     query = _ngrams(keyword)
@@ -171,11 +177,18 @@ def _excerpts(rules: dict[str, Any], keyword: str, limit: int = 4) -> list[dict[
         mentioned, matched = _domain_hits(keyword, blob)
         domain = matched / mentioned if mentioned else 0.0
         score = 0.45 * ngram + 0.55 * domain
-        if score >= 0.3:
+        if score >= 0.15:
             scored.append((score, entry))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [entry for _, entry in scored[:limit]]
+    picked = [entry for _, entry in scored[:limit]]
+    # 至少给 2 条：只有 1 条时，回答容易只覆盖一种情形而漏掉并列项
+    if len(picked) < 2:
+        for _, entry in scored[limit:]:
+            picked.append(entry)
+            if len(picked) >= 2:
+                break
+    return picked
 
 
 def tool_search_policy(deps: AgentDeps, keyword: str, limit: int = 5) -> list[dict[str, Any]]:
