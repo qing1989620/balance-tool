@@ -12,10 +12,21 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic_ai import Agent
-from pydantic_ai.models.test import TestModel
-
 from agents.deps import AgentDeps
+
+# LLM 依赖做成可选：Vercel 上装 pydantic-ai 容易失败，
+# 但 C 端全部是确定性计算，不装也能完整运行，只是问答降级为检索。
+try:
+    from pydantic_ai import Agent
+    from pydantic_ai.models.test import TestModel
+
+    PYDANTIC_AI_AVAILABLE = True
+    IMPORT_ERROR = ""
+except Exception as exc:  # noqa: BLE001
+    Agent = None  # type: ignore[assignment]
+    TestModel = None  # type: ignore[assignment]
+    PYDANTIC_AI_AVAILABLE = False
+    IMPORT_ERROR = f"{type(exc).__name__}: {exc}"
 
 
 @dataclass(frozen=True)
@@ -82,6 +93,9 @@ def build_agent(
     tools: list[Any] | None = None,
 ) -> Agent[AgentDeps, Any]:
     """统一装配入口。所有 Agent 都从这里构建，便于集中加拦截与埋点。"""
+    if not PYDANTIC_AI_AVAILABLE:
+        raise RuntimeError(f"未安装 LLM 依赖，问答降级为检索：{IMPORT_ERROR}")
+
     cfg = config or ModelConfig.from_env()
     return Agent(
         build_model(cfg),
