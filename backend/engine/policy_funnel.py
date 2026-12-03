@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Any
@@ -96,16 +97,39 @@ SCENARIOS: dict[str, FunnelScenario] = {
 }
 
 
-def simulate(scenario: FunnelScenario, samples: int = 100_000, seed: int = 42) -> dict[str, Any]:
-    """蒙特卡洛模拟：每层均匀采样，输出覆盖率分布。"""
+def _norm_cdf(z: float) -> float:
+    return 0.5 * (1 + math.erf(z / math.sqrt(2)))
+
+
+def simulate(
+    scenario: FunnelScenario,
+    samples: int = 100_000,
+    seed: int = 42,
+    correlation: float = 0.0,
+) -> dict[str, Any]:
+    """蒙特卡洛模拟：每层采样后相乘，输出覆盖率分布。
+
+    correlation > 0 时用 Gaussian copula 引入层间正相关：
+    现实中"信用好"的主体往往"行业也符合"，各层独立假设会低估分布的宽度。
+    correlation = 0 即退化为独立均匀采样。
+    """
     rng = random.Random(seed)
     layers = scenario.layers
+    rho = max(0.0, min(0.95, correlation))
+    common_scale = rho
+    idio_scale = math.sqrt(max(0.0, 1 - rho * rho))
 
     values: list[float] = []
     for _ in range(samples):
+        common = rng.gauss(0, 1) if rho > 0 else 0.0
         ratio = 1.0
         for layer in layers:
-            ratio *= rng.uniform(layer.low, layer.high)
+            if rho > 0:
+                z = common_scale * common + idio_scale * rng.gauss(0, 1)
+                u = _norm_cdf(z)
+            else:
+                u = rng.random()
+            ratio *= layer.low + u * (layer.high - layer.low)
         values.append(scenario.total * ratio)
 
     values.sort()
@@ -145,7 +169,9 @@ def simulate(scenario: FunnelScenario, samples: int = 100_000, seed: int = 42) -
             "unit": scenario.total_unit,
         },
         "coverage_p50": round(pct(0.50) / scenario.total * 100, 3),
+        "interval_width": round(pct(0.90) - pct(0.10), 2),
         "samples": samples,
+        "correlation": rho,
         "caveats": [
             "各层比例为公开统计推算或明确标注的假设，非分户实测",
             "逐层独立假设忽略了相关性，实际分布可能更窄",

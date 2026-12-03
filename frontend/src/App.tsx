@@ -8,8 +8,9 @@ import RefundCalc from "./pages/RefundCalc";
 import Decision from "./pages/Decision";
 import PolicyQA from "./pages/PolicyQA";
 import PolicyGallery from "./pages/PolicyGallery";
+import ModelLab from "./pages/ModelLab";
 
-type PageKey = "dashboard" | "gallery" | "credit" | "refund" | "decision" | "qa";
+type PageKey = "dashboard" | "gallery" | "models" | "credit" | "refund" | "decision" | "qa";
 
 const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
   {
@@ -23,6 +24,7 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
   {
     title: "分析",
     items: [
+      { key: "models", label: "模型工作台" },
       { key: "credit", label: "信用体检" },
       { key: "refund", label: "退税测算" },
     ],
@@ -33,7 +35,7 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
   },
 ];
 
-const VALID_PAGES: PageKey[] = ["dashboard", "gallery", "credit", "refund", "decision", "qa"];
+const VALID_PAGES: PageKey[] = ["dashboard", "gallery", "models", "credit", "refund", "decision", "qa"];
 
 function initialPage(): PageKey {
   const p = new URLSearchParams(window.location.search).get("page");
@@ -185,6 +187,7 @@ export default function App() {
         <div className="page-enter">
           {page === "dashboard" && <Dashboard profile={profile} onNavigate={navigate} />}
           {page === "gallery" && <PolicyGallery />}
+          {page === "models" && <ModelLab profile={profile} />}
           {page === "credit" && <CreditCheck profile={profile} onChange={setProfile} />}
           {page === "refund" && <RefundCalc profile={profile} onChange={setProfile} />}
           {page === "decision" && <Decision profile={profile} onChange={setProfile} />}

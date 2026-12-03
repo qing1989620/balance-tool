@@ -114,6 +114,71 @@ export interface Meta {
   rule_set_version: string;
 }
 
+export interface PciRow {
+  id: string;
+  title: string;
+  audience: "c" | "b";
+  chars: number;
+  score: number;
+  level: string;
+  advice: string;
+  url: string;
+}
+
+export interface ValidationResult {
+  documents: number;
+  spearman: Record<string, number>;
+  diagnosis: string;
+  limitations: string[];
+  rows: PciRow[];
+}
+
+export interface PlanPoint {
+  apply_day: number;
+  score: number;
+  grade: Grade;
+  refundable: number;
+  capital_cost: number;
+  net: number;
+  eligible: boolean;
+}
+
+export interface PlanResult {
+  available: boolean;
+  reason?: string;
+  base_score_after_repair: number;
+  base_grade_after_repair: Grade;
+  curve: PlanPoint[];
+  best: PlanPoint | null;
+  window: { start_day: number; end_day: number; days: number } | null;
+  transitions: { day: number; grade: Grade; score: number }[];
+  assumptions: string[];
+}
+
+export interface FunnelLayerResult {
+  layer: string;
+  ratio_mid: number;
+  remain: number;
+  basis: string;
+}
+
+export interface FunnelResult {
+  key: string;
+  title: string;
+  audience: "c" | "b";
+  total: number;
+  total_unit: string;
+  total_basis: string;
+  layers: { name: string; low: number; high: number; basis: string }[];
+  funnel: FunnelLayerResult[];
+  estimate: { p10: number; p50: number; p90: number; unit: string };
+  coverage_p50: number;
+  interval_width: number;
+  correlation: number;
+  samples: number;
+  caveats: string[];
+}
+
 export interface Citation {
   doc_no: string;
   clause: string;

@@ -6,7 +6,16 @@
  * - 独立部署时设为 https://your-api.example.com
  */
 
-import type { FullResult, Meta, Profile, TaxAnswer } from "./types";
+import type {
+  FullResult,
+  FunnelResult,
+  Meta,
+  PciRow,
+  PlanResult,
+  Profile,
+  TaxAnswer,
+  ValidationResult,
+} from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const PREFIX = "/api/v1";
@@ -43,6 +52,17 @@ export const api = {
   refund: (profile: Profile) => post<unknown>("/refund/evaluate", profile),
 
   ask: (question: string) => post<TaxAnswer>("/qa/ask", { question }),
+
+  // ---- 模型 ----
+  pci: () => request<PciRow[]>("/analysis/pci"),
+  validation: () => request<ValidationResult>("/analysis/validation"),
+  plan: (profile: Profile, payDay = 0, horizon = 180) =>
+    request<PlanResult>(`/analysis/plan?pay_day=${payDay}&horizon_days=${horizon}`, {
+      method: "POST",
+      body: JSON.stringify(profile),
+    }),
+  funnel: (key: string, correlation = 0) =>
+    request<FunnelResult>(`/analysis/funnel/${key}?samples=20000&correlation=${correlation}`),
 };
 
 export const runFull = api.full;

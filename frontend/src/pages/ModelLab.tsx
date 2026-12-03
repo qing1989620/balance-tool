@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useState } from "react";
+import { api } from "../api";
+import type { FunnelResult, PciRow, PlanPoint, PlanResult, Profile, ValidationResult } from "../types";
+import { Metric, yuan } from "../components/Field";
+import { gradeBadgeClass } from "../components/GradeRing";
+import { Reveal, SplitText, Stagger } from "../motion";
+
+const FUNNELS = [
+  { key: "refund", label: "留抵退税" },
+  { key: "pension", label: "个人养老金" },
+  { key: "startup", label: "创业扣减" },
+];
+
+/**
+ * 相对损失曲线。
+ *
+ * 直接画净收益没信息量：退税额 950 万、资金成本几千元，差两个数量级，曲线必然平。
+ * 改成画"相比最优日多损失多少"，等待的代价才可见。
+ */
+function LossCurve({ data, best }: { data: PlanPoint[]; best: PlanPoint | null }) {
+  const w = 660;
+  const h = 210;
+  const pad = 34;
+
+  const geom = useMemo(() => {
+    if (data.length < 2 || !best) return null;
+    const losses = data.map((d) => Math.max(0, best.net - d.net));
+    const maxLoss = Math.max(...losses, 1);
+    const minX = data[0].apply_day;
+    const maxX = data[data.length - 1].apply_day;
+    const px = (v: number) => pad + ((v - minX) / (maxX - minX || 1)) * (w - pad * 2);
+    const py = (v: number) => h - pad - (v / maxLoss) * (h - pad * 2);
+    return { px, py, minX, maxX, maxLoss, losses };
+  }, [data, best]);
+
+  if (!geom) return null;
+  const { px, py, losses } = geom;
+
+  const line = data.map((d, i) => `${px(d.apply_day).toFixed(1)},${py(losses[i]).toFixed(1)}`).join(" ");
+  const bestX = px(best!.apply_day);
+  const lastLoss = losses[losses.length - 1];
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="curve-svg" role="img" aria-label="相对最优日的损失">
+      <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="var(--line)" strokeWidth="1" />
+      <text x={pad} y={pad + 2} fontSize="10" fill="var(--ink-3)">单位：元（相对最优日的差额）</text>
+      <text x={pad} y={h - pad + 13} fontSize="10" fill="var(--ink-3)">0</text>
+
+      <polyline points={line} fill="none" stroke="hsl(20 70% 55%)" strokeWidth="1.8" strokeLinejoin="round" />
+
+      <line x1={bestX} y1={pad} x2={bestX} y2={h - pad} stroke="hsl(176 14% 55%)" strokeDasharray="3 3" strokeWidth="1" />
+      <circle cx={bestX} cy={h - pad} r="4" fill="hsl(176 14% 48%)" />
+      <text x={bestX + 6} y={h - pad - 8} fontSize="10" fill="hsl(176 14% 38%)">
+        最优：第 {best!.apply_day} 天
+      </text>
+      <text x={w - pad} y={py(lastLoss) - 8} fontSize="10" fill="hsl(20 70% 45%)" textAnchor="end">
+        累计 {Math.round(lastLoss).toLocaleString()} 元
+      </text>
+
+      <text x={pad} y={h - 12} fontSize="10" fill="var(--ink-3)">{geom.minX} 天</text>
+      <text x={w - pad} y={h - 12} fontSize="10" fill="var(--ink-3)" textAnchor="end">{geom.maxX} 天</text>
+    </svg>
+  );
+}
+
+export default function ModelLab({ profile }: { profile: Profile }) {
+  const [pci, setPci] = useState<PciRow[]>([]);
+  const [validation, setValidation] = useState<ValidationResult | null>(null);
+  const [plan, setPlan] = useState<PlanResult | null>(null);
+  const [funnel, setFunnel] = useState<FunnelResult | null>(null);
+  const [funnelKey, setFunnelKey] = useState("refund");
+  const [correlation, setCorrelation] = useState(0);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    Promise.all([api.pci(), api.validation(), api.plan(profile)])
+      .then(([p, v, pl]) => {
+        if (!alive) return;
+        setPci(p);
+        setValidation(v);
+        setPlan(pl);
+      })
+      .catch((e) => alive && setError(String(e)))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [profile]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .funnel(funnelKey, correlation)
+      .then((f) => alive && setFunnel(f))
+      .catch((e) => alive && setError(String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [funnelKey, correlation]);
+
+  const maxScore = pci.length ? Math.max(...pci.map((r) => r.score)) : 100;
+  const best = plan?.best ?? null;
+
+  return (
+    <>
+      <div className="page-head">
+        <SplitText as="h1" text="模型工作台" step={54} />
+        <Reveal variant="blur" delay={180} as="p">
+          三个模型不是论文里的公式，而是跑在真实数据上的可交互界面：政策复杂度排序、时点收益曲线、触达漏斗。
+          全部数值来自确定性计算，不调用模型。
+        </Reveal>
+      </div>
+
+      {error ? <div className="callout bad">接口异常：{error}</div> : null}
+
+      {loading && !pci.length ? (
+        <div className="card">
+          <span className="loading">
+            <span className="dot" />
+            <span className="dot" />
+            <span className="dot" />
+            正在加载模型结果
+          </span>
+        </div>
+      ) : null}
+
+      <Reveal variant="fade-up" className="card">
+        <div className="card-title">
+          M1 · 政策复杂度指数
+          <small>{pci.length} 份语料 · 分数越高越该工具化</small>
+        </div>
+        <div className="pci-list">
+          {pci.slice(0, 10).map((row) => (
+            <div className="pci-row" key={row.id}>
+              <span className={`badge ${row.level === "复杂" ? "warn" : row.level === "易读" ? "good" : "neutral"}`}>
+                {row.level}
+              </span>
+              <span className="pci-title" title={row.title}>{row.title}</span>
+              <span className="pci-bar">
+                <span
+                  className="pci-fill"
+                  style={{ width: `${(row.score / maxScore) * 100}%`, opacity: 0.35 + (row.score / maxScore) * 0.65 }}
+                />
+              </span>
+              <span className="pci-score">{row.score.toFixed(1)}</span>
+            </div>
+          ))}
+        </div>
+
+        {validation ? (
+          <div className="pci-validation">
+            <div className="pci-validation-title">效度诊断（与 Halstead 度量交叉验证）</div>
+            <div className="grid grid-3" style={{ marginBottom: 12 }}>
+              <Metric
+                label="与字数相关"
+                value={validation.spearman.pci_vs_chars.toFixed(2)}
+                sub="越接近 0 越好，说明长度没干扰"
+                tone={Math.abs(validation.spearman.pci_vs_chars) < 0.3 ? "good" : "bad"}
+              />
+              <Metric
+                label="与 Halstead 体积"
+                value={validation.spearman.pci_vs_halstead_v.toFixed(2)}
+                sub="体积受长度影响，参考价值低"
+              />
+              <Metric
+                label="与 Halstead 密度"
+                value={validation.spearman.pci_vs_halstead_v_per_k.toFixed(2)}
+                sub="去除长度效应后的中等相关"
+                tone="warn"
+              />
+            </div>
+            <div className="callout warn">{validation.diagnosis}</div>
+          </div>
+        ) : null}
+      </Reveal>
+
+      <Reveal variant="fade-up" className="card">
+        <div className="card-title">
+          M2 · 时点决策曲线
+          <small>相比最优申请日，每多等一天要亏多少</small>
+        </div>
+        {plan?.available ? (
+          <>
+            <LossCurve data={plan.curve} best={best} />
+            <div className="grid grid-3" style={{ marginTop: 14 }}>
+              <Metric label="补缴后等级" value={plan.base_grade_after_repair} sub={`${plan.base_score_after_repair} 分`} />
+              <Metric
+                label="最优申请日"
+                value={best ? `第 ${best.apply_day} 天` : "—"}
+                sub={best ? `净 ${yuan(best.net)} 元` : ""}
+                tone="good"
+              />
+              <Metric
+                label="可行窗口"
+                value={plan.window ? `${plan.window.days} 天` : "无"}
+                sub={plan.window ? `第 ${plan.window.start_day}–${plan.window.end_day} 天` : "始终不满足资格"}
+                tone={plan.window ? undefined : "bad"}
+              />
+            </div>
+            {plan.transitions.length > 1 ? (
+              <div className="callout" style={{ marginTop: 12 }}>
+                等级跃迁：
+                {plan.transitions.map((t) => (
+                  <span key={t.day} style={{ marginRight: 10 }}>
+                    第 {t.day} 天 {t.grade}（{t.score} 分）
+                  </span>
+                ))}
+                {best ? <span className={gradeBadgeClass(best.grade)} style={{ marginLeft: 6 }}>申请时为 {best.grade}</span> : null}
+              </div>
+            ) : (
+              <div className="callout good" style={{ marginTop: 12 }}>
+                补缴后即达 {plan.base_grade_after_repair} 级，最优策略是修复完成就申请——继续等待只增加资金占用，退税额不变。
+              </div>
+            )}
+            <div className="muted" style={{ marginTop: 10 }}>
+              假设：{plan.assumptions[0]}；{plan.assumptions[2]}
+            </div>
+          </>
+        ) : (
+          <div className="empty">{plan?.reason ?? "暂无数据"}</div>
+        )}
+      </Reveal>
+
+      <Reveal variant="fade-up" className="card">
+        <div className="card-title">
+          M3 · 政策触达漏斗
+          <small>理论应享 vs 实际可达</small>
+        </div>
+
+        <div className="gallery-bar" style={{ marginBottom: 14 }}>
+          <div className="gallery-filters">
+            {FUNNELS.map((f) => (
+              <button
+                key={f.key}
+                className={`gallery-chip${funnelKey === f.key ? " on" : ""}`}
+                onClick={() => setFunnelKey(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="funnel-corr">
+            <span>层间相关性</span>
+            <div className="gallery-filters">
+              {[0, 0.3, 0.6].map((v) => (
+                <button
+                  key={v}
+                  className={`gallery-chip${correlation === v ? " on" : ""}`}
+                  onClick={() => setCorrelation(v)}
+                  style={{ height: 28, padding: "0 10px", fontSize: 12 }}
+                >
+                  {v.toFixed(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {funnel ? (
+          <>
+            <div className="funnel-head">
+              <span>{funnel.title}</span>
+              <span className="muted">
+                基数 {funnel.total} {funnel.total_unit}
+              </span>
+            </div>
+            <div className="funnel-layers">
+              {funnel.funnel.map((layer, i) => {
+                const prev = i === 0 ? funnel.total : funnel.funnel[i - 1].remain;
+                const width = (layer.remain / funnel.total) * 100;
+                return (
+                  <div className="funnel-row" key={layer.layer}>
+                    <span className="funnel-label">{layer.layer}</span>
+                    <span className="funnel-bar">
+                      <span className="funnel-fill" style={{ width: `${Math.max(0.6, width)}%` }} />
+                    </span>
+                    <span className="funnel-num">
+                      {layer.remain.toFixed(1)}
+                      <small>（留存 {((layer.remain / prev) * 100).toFixed(0)}%）</small>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-4" style={{ marginTop: 18 }}>
+              <Metric label="P10" value={funnel.estimate.p10} sub={funnel.estimate.unit} />
+              <Metric label="P50" value={funnel.estimate.p50} sub={funnel.estimate.unit} tone="good" />
+              <Metric label="P90" value={funnel.estimate.p90} sub={funnel.estimate.unit} />
+              <Metric
+                label="中位覆盖率"
+                value={`${funnel.coverage_p50}%`}
+                sub={`区间宽度 ${funnel.interval_width}`}
+                tone={funnel.coverage_p50 < 5 ? "bad" : "warn"}
+              />
+            </div>
+
+            <div className="callout warn" style={{ marginTop: 12 }}>
+              相关性设为 {correlation.toFixed(1)} 时，中位数几乎不变，但 P10–P90 区间宽度为 {funnel.interval_width}。
+              {correlation > 0
+                ? "引入正相关后区间变宽——说明假设各层独立会低估不确定性。"
+                : "各层独立假设会低估不确定性，拖动上方滑杆可见。"}
+            </div>
+          </>
+        ) : (
+          <div className="empty">加载中…</div>
+        )}
+      </Reveal>
+
+      <Stagger step={80} variant="fade-up" className="grid grid-3">
+        <div className="card">
+          <div className="metric-label">模型定位</div>
+          <div className="metric-sub" style={{ marginTop: 6, lineHeight: 1.75 }}>
+            M1 决定做哪条政策，M2 决定做成什么形态，M3 决定做完是否有效。三者共用同一套规则表示。
+          </div>
+        </div>
+        <div className="card">
+          <div className="metric-label">与文献的差距</div>
+          <div className="metric-sub" style={{ marginTop: 6, lineHeight: 1.75 }}>
+            TCI 用全球专家问卷、M3 类研究用微观模拟 + probit。我们受数据约束，用可自动计算的代理指标替代，代价是精度。
+          </div>
+        </div>
+        <div className="card">
+          <div className="metric-label">下一步验证</div>
+          <div className="metric-sub" style={{ marginTop: 6, lineHeight: 1.75 }}>
+            找 5 人对 20 份政策独立打难度分，算与 PCI 的 Spearman。低于 0.6 说明指标选错，需要重构。
+          </div>
+        </div>
+      </Stagger>
+    </>
+  );
+}

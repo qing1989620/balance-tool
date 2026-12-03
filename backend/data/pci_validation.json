@@ -1,0 +1,180 @@
+{
+  "documents": 18,
+  "spearman": {
+    "pci_vs_chars": -0.164,
+    "pci_vs_halstead_v": 0.191,
+    "pci_vs_halstead_d": 0.23,
+    "pci_vs_halstead_v_per_k": 0.583,
+    "chars_vs_halstead_v": 0.756
+  },
+  "rows": [
+    {
+      "id": "b-refund-7",
+      "title": "关于完善增值税期末留抵退税政策的公告",
+      "chars": 3176,
+      "pci": 63.36063838880608,
+      "halstead_v": 1246.4,
+      "halstead_d": 48.5,
+      "halstead_v_per_k": 392.4
+    },
+    {
+      "id": "b-vat-law",
+      "title": "中华人民共和国增值税法",
+      "chars": 9311,
+      "pci": 61.97135498811932,
+      "halstead_v": 2279.9,
+      "halstead_d": 73.07,
+      "halstead_v_per_k": 244.9
+    },
+    {
+      "id": "b-capital-784",
+      "title": "国务院关于实施公司法注册资本登记管理制度的规定",
+      "chars": 2945,
+      "pci": 58.10189887987044,
+      "halstead_v": 550.4,
+      "halstead_d": 24.18,
+      "halstead_v_per_k": 186.9
+    },
+    {
+      "id": "b-bonus-tax",
+      "title": "关于延续实施全年一次性奖金个人所得税政策的公告",
+      "chars": 1286,
+      "pci": 53.332912466134616,
+      "halstead_v": 210.9,
+      "halstead_d": 11.25,
+      "halstead_v_per_k": 164.0
+    },
+    {
+      "id": "b-einvoice",
+      "title": "关于推广应用全面数字化电子发票的公告",
+      "chars": 2211,
+      "pci": 52.83973972430719,
+      "halstead_v": 136.7,
+      "halstead_d": 7.44,
+      "halstead_v_per_k": 61.8
+    },
+    {
+      "id": "b-retire",
+      "title": "关于实施渐进式延迟法定退休年龄的决定",
+      "chars": 1765,
+      "pci": 52.25511535870964,
+      "halstead_v": 118.4,
+      "halstead_d": 6.4,
+      "halstead_v_per_k": 67.1
+    },
+    {
+      "id": "b-disabled-fund",
+      "title": "关于延续实施残疾人就业保障金优惠政策的公告",
+      "chars": 528,
+      "pci": 51.03419766760299,
+      "halstead_v": 91.7,
+      "halstead_d": 1.25,
+      "halstead_v_per_k": 173.7
+    },
+    {
+      "id": "b-platform-810",
+      "title": "互联网平台企业涉税信息报送规定",
+      "chars": 3559,
+      "pci": 50.2398403058402,
+      "halstead_v": 613.1,
+      "halstead_d": 19.64,
+      "halstead_v_per_k": 172.3
+    },
+    {
+      "id": "b-credit-12",
+      "title": "纳税缴费信用管理办法",
+      "chars": 1162,
+      "pci": 47.06681385373859,
+      "halstead_v": 216.6,
+      "halstead_d": 4.31,
+      "halstead_v_per_k": 186.4
+    },
+    {
+      "id": "c-key-groups",
+      "title": "关于进一步支持重点群体创业就业有关税收政策的公告",
+      "chars": 1571,
+      "pci": 44.65711607186081,
+      "halstead_v": 272.3,
+      "halstead_d": 10.29,
+      "halstead_v_per_k": 173.3
+    },
+    {
+      "id": "c-special-deduction",
+      "title": "个人所得税专项附加扣除暂行办法",
+      "chars": 7052,
+      "pci": 43.2963431513266,
+      "halstead_v": 1734.5,
+      "halstead_d": 27.56,
+      "halstead_v_per_k": 246.0
+    },
+    {
+      "id": "f-sme-loan",
+      "title": "关于实施中小微企业贷款贴息政策的通知",
+      "chars": 2795,
+      "pci": 41.587075742016665,
+      "halstead_v": 276.7,
+      "halstead_d": 7.19,
+      "halstead_v_per_k": 99.0
+    },
+    {
+      "id": "b-labor-2",
+      "title": "关于审理劳动争议案件适用法律问题的解释（二）",
+      "chars": 1304,
+      "pci": 35.202231775274015,
+      "halstead_v": 76.1,
+      "halstead_d": 6.88,
+      "halstead_v_per_k": 58.4
+    },
+    {
+      "id": "f-equipment-2026",
+      "title": "关于2026年实施大规模设备更新和消费品以旧换新政策的通知",
+      "chars": 13511,
+      "pci": 35.10780490413987,
+      "halstead_v": 846.1,
+      "halstead_d": 14.85,
+      "halstead_v_per_k": 62.6
+    },
+    {
+      "id": "c-flexible-hunan",
+      "title": "湖南省关于进一步推进社会保险事业高质量发展的意见",
+      "chars": 6894,
+      "pci": 28.429417743700085,
+      "halstead_v": 259.1,
+      "halstead_d": 12.36,
+      "halstead_v_per_k": 37.6
+    },
+    {
+      "id": "f-budget-2026",
+      "title": "关于2025年中央和地方预算执行情况与2026年中央和地方预算草案的报告",
+      "chars": 44391,
+      "pci": 28.418198648500265,
+      "halstead_v": 8502.0,
+      "halstead_d": 7.86,
+      "halstead_v_per_k": 191.5
+    },
+    {
+      "id": "f-newquality",
+      "title": "中共中央 国务院关于发展新质生产力的意见",
+      "chars": 9503,
+      "pci": 26.315283791717263,
+      "halstead_v": 162.5,
+      "halstead_d": 100.0,
+      "halstead_v_per_k": 17.1
+    },
+    {
+      "id": "c-iit-law",
+      "title": "中华人民共和国个人所得税法",
+      "chars": 392,
+      "pci": 23.938375262581573,
+      "halstead_v": 0.0,
+      "halstead_d": 0.0,
+      "halstead_v_per_k": 0.0
+    }
+  ],
+  "diagnosis": "Halstead 体积与字数高度相关（测的是体量），PCI 与字数基本无关（已做长度归一化）。去除长度效应后，PCI 与 Halstead 密度指标呈中等正相关，说明两者捕捉到部分重叠的信号，但 PCI 额外包含结构维度（嵌套、例外、跨文引用），因此不完全一致是预期内的。",
+  "limitations": [
+    "样本仅 18 份，Spearman 的置信区间很宽，不能作为强结论",
+    "Halstead 的 operator/operand 划分源自编程语言，对中文政策文本并非天然适配",
+    "真正的效度检验应是与人工难度评分的相关，当前尚未开展"
+  ]
+}

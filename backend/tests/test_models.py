@@ -72,3 +72,36 @@ class TestFunnel:
         """留抵退税的覆盖率应当是个位数百分比——这是鸿沟的核心证据。"""
         result = policy_funnel.simulate(policy_funnel.SCENARIOS["refund"], samples=20000)
         assert result["coverage_p50"] < 10
+
+
+class TestHalstead:
+    def test_returns_positive_metrics(self):
+        result = pci.halstead(SAMPLE_COMPLEX)
+        assert result["volume"] > 0
+        assert result["difficulty"] > 0
+        assert result["vocabulary"] > 0
+
+    def test_short_text_safe(self):
+        result = pci.halstead("无")
+        assert result["volume"] == 0.0
+
+    def test_spearman_perfect_positive(self):
+        assert pci.spearman([1, 2, 3, 4, 5], [10, 20, 30, 40, 50]) == pytest.approx(1.0)
+
+    def test_spearman_perfect_negative(self):
+        assert pci.spearman([1, 2, 3, 4, 5], [50, 40, 30, 20, 10]) == pytest.approx(-1.0)
+
+
+class TestFunnelCorrelation:
+    def test_correlation_widens_interval(self):
+        scenario = policy_funnel.SCENARIOS["refund"]
+        independent = policy_funnel.simulate(scenario, samples=20000, correlation=0.0)
+        correlated = policy_funnel.simulate(scenario, samples=20000, correlation=0.6)
+        assert correlated["interval_width"] > independent["interval_width"]
+
+    def test_median_stable_under_correlation(self):
+        scenario = policy_funnel.SCENARIOS["refund"]
+        a = policy_funnel.simulate(scenario, samples=20000, correlation=0.0)
+        b = policy_funnel.simulate(scenario, samples=20000, correlation=0.6)
+        rel = abs(a["estimate"]["p50"] - b["estimate"]["p50"]) / a["estimate"]["p50"]
+        assert rel < 0.1, "正相关不应显著改变中位数"

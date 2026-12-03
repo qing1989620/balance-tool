@@ -160,6 +160,22 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 | 用工合规测算 | 社保、残保金的隐性成本 | 成本增量 + 风险点 |
 | 实缴倒计时 | 2027-06-30 认缴期 | 缺口 + 减资/实缴方案 |
 
+## 模型工作台（已接入平台）
+
+`?page=models` 是三个模型的可交互界面，不是静态图：
+
+| 区块 | 内容 | 数据来源 |
+|---|---|---|
+| M1 | 18 份政策 PCI 排名 + 效度诊断 | `GET /analysis/pci`、`/analysis/validation` |
+| M2 | 相对最优日的损失曲线、等级跃迁、可行窗口 | `POST /analysis/plan` |
+| M3 | 三层漏斗 + P10/P50/P90 + 相关性切换 | `GET /analysis/funnel/{key}?correlation=` |
+
+### 一个刻意改过的可视化
+
+M2 最初画"净收益随申请日变化"，结果是一条水平线——退税额 950 万、资金成本几千元，差两个数量级，图没信息量。改成画**相对最优日的损失**后才有意义：等 180 天累计损失 14,548 元，占退税额 0.15%。
+
+这反而给出一个更深的结论：**"什么时候申请"远不如"有没有资格"重要**。错过窗口损失 950 万，选错日子只损失 1.5 万。
+
 ## 数据管道
 
 数据全部来自公开网页，不接税企直连。链路：**采集 → 预处理 → 建模**。
@@ -190,6 +206,23 @@ backend/data/quality_report.json   质量诊断
 
 详细方法见 `docs/数据管道.md`。
 
+## 效度诊断（含一个负面结果）
+
+用 Halstead 度量做交叉验证，结果不理想但诊断出了原因：
+
+| 对比 | Spearman |
+|---|---|
+| PCI vs Halstead 体积 V | +0.19 |
+| 字数 vs Halstead 体积 V | **+0.76**（V 测的是体量） |
+| PCI vs 字数 | **-0.16**（PCI 已做长度归一化） |
+| **PCI vs Halstead 密度 V/千字** | **+0.58** |
+
+去除长度效应后中等相关。0.58 不足以宣称"互相验证通过"，但说明 PCI 不是随便编的。真正的效度检验是与人工难度评分的相关——**这一步还没做**。
+
+M3 的独立性假设也做了改进：加入 Gaussian copula 后，中位数几乎不变，但 P10–P90 区间宽度增加 30%，说明原来**低估了不确定性**。
+
+完整自评（含与 TCI / PDMP / 微观模拟的差距）见 `docs/模型评估.md`。
+
 ## 三个可计算的模型
 
 痛点不能只停留在业务描述。项目把五类痛点翻译成三个可计算的问题，并已在真实语料上跑出结果。
@@ -214,6 +247,7 @@ backend/data/policies_corpus/      # 18 份政策原文 + 抓取元信息
 backend/data/pci_report.json       # PCI 排名结果
 scripts/crawl_policies.py          # 增量抓取（间隔 1.5s，记录哈希）
 scripts/analyze_pci.py             # 生成排名报告
+scripts/validate_pci.py            # 效度诊断（Halstead 交叉验证）
 ```
 
 API：`GET /api/v1/analysis/pci`、`POST /api/v1/analysis/plan`、`GET /api/v1/analysis/funnel/{key}`

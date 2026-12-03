@@ -133,6 +133,85 @@ def _normalize(key: str, value: float) -> float:
     return max(0.0, min(1.0, raw))
 
 
+# ---- Halstead 对照度量 ----
+# 把法规文本当"程序"：操作符是条件/情态/否定词，操作数是数字与主体。
+# 用于交叉验证 PCI —— 两种独立方法结论一致时，指数才可信。
+
+HALSTEAD_OPERATORS = [
+    "应当", "不得", "可以", "如果", "若", "且", "并且", "或者", "其中",
+    "除", "不", "符合", "按照", "依据", "限于",
+]
+
+HALSTEAD_OPERANDS = [
+    "纳税人", "企业", "个体工商户", "自然人", "缴费人", "扣缴义务人",
+    "销售额", "进项", "销项", "留抵", "信用", "税额", "税率", "期限",
+]
+
+
+def halstead(text: str) -> dict[str, float]:
+    """计算 Halstead 体积 V 与难度 D。
+
+    V = N * log2(n)，衡量信息量；D = (n1/2) * (N2/n2)，衡量理解难度。
+    """
+    op_counts: dict[str, int] = {}
+    for op in HALSTEAD_OPERATORS:
+        c = text.count(op)
+        if c:
+            op_counts[op] = c
+
+    operand_counts: dict[str, int] = {}
+    for word in HALSTEAD_OPERANDS:
+        c = text.count(word)
+        if c:
+            operand_counts[word] = c
+    for num in NUMBER_PATTERN.findall(text):
+        operand_counts[num] = operand_counts.get(num, 0) + 1
+
+    n1 = len(op_counts)
+    n2 = len(operand_counts)
+    N1 = sum(op_counts.values())
+    N2 = sum(operand_counts.values())
+    vocab = n1 + n2
+    length = N1 + N2
+    if vocab <= 1 or n2 == 0:
+        return {"vocabulary": vocab, "length": length, "volume": 0.0, "difficulty": 0.0}
+
+    volume = length * math.log2(vocab)
+    difficulty = (n1 / 2) * (N2 / max(1, n2))
+    return {
+        "vocabulary": float(vocab),
+        "length": float(length),
+        "volume": round(volume, 1),
+        "difficulty": round(difficulty, 2),
+    }
+
+
+def _rank(values: list[float]) -> list[float]:
+    """平均秩，用于 Spearman。"""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        avg = (i + j) / 2 + 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = avg
+        i = j + 1
+    return ranks
+
+
+def spearman(x: list[float], y: list[float]) -> float:
+    """Spearman 秩相关。用于检验 PCI 与 Halstead 是否测到同一个东西。"""
+    n = len(x)
+    if n < 3 or n != len(y):
+        return 0.0
+    rx, ry = _rank(x), _rank(y)
+    d2 = sum((a - b) ** 2 for a, b in zip(rx, ry))
+    return round(1 - 6 * d2 / (n * (n * n - 1)), 3)
+
+
 def analyze(text: str) -> PCIResult:
     """计算单份政策的复杂度指数。"""
     clean = re.sub(r"\s+", "", text)

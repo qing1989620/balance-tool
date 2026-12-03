@@ -64,8 +64,26 @@ def funnel_scenarios() -> list[dict[str, str]]:
 
 
 @router.get("/funnel/{key}")
-def funnel_detail(key: str, samples: int = 100_000) -> dict[str, Any]:
+def funnel_detail(
+    key: str,
+    samples: int = 100_000,
+    correlation: float = 0.0,
+) -> dict[str, Any]:
+    """correlation > 0 时用 Gaussian copula 放宽"各层独立"假设。"""
     scenario = policy_funnel.SCENARIOS.get(key)
     if scenario is None:
         raise HTTPException(status_code=404, detail=f"未知场景：{key}")
-    return policy_funnel.simulate(scenario, samples=min(max(samples, 1000), 300_000))
+    return policy_funnel.simulate(
+        scenario,
+        samples=min(max(samples, 1000), 300_000),
+        correlation=max(0.0, min(0.9, correlation)),
+    )
+
+
+@router.get("/validation")
+def pci_validation() -> dict[str, Any]:
+    """PCI 效度诊断结果（由 scripts/validate_pci.py 生成）。"""
+    path = _DATA / "pci_validation.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="尚未生成效度报告，请先运行 scripts/validate_pci.py")
+    return json.loads(path.read_text(encoding="utf-8"))
