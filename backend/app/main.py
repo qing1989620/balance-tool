@@ -62,11 +62,26 @@ if settings.api_prefix != "/v1":
     app.include_router(api_router, prefix="/v1", include_in_schema=False)
 
 
-@app.get("/", include_in_schema=False)
-def root() -> dict[str, str]:
-    return {
-        "service": settings.app_name,
-        "version": settings.app_version,
-        "docs": "/docs",
-        "api": settings.api_prefix,
-    }
+@app.get("/healthz", include_in_schema=False)
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+# 线上（Vercel 单函数）由同一个 FastAPI 托管前端构建产物。
+# 本地开发时 frontend/dist 可能不存在，此时不挂载，前端走 Vite dev server。
+_static_dir = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _static_dir.is_dir():
+    # 挂载时必须放在最后：StaticFiles 会吞掉所有未匹配路径
+    from fastapi.staticfiles import StaticFiles  # noqa: PLC0415
+
+    app.mount("/", StaticFiles(directory=str(_static_dir), html=True), name="spa")
+else:
+
+    @app.get("/", include_in_schema=False)
+    def root_dev() -> dict[str, str]:
+        return {
+            "service": settings.app_name,
+            "version": settings.app_version,
+            "docs": "/docs",
+            "api": settings.api_prefix,
+        }

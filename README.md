@@ -181,13 +181,14 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 
 ## 部署（Vercel）
 
-仓库结构已按 Vercel 适配：
+采用**单函数**方案：Vercel 的 FastAPI 框架预设会把所有请求路由到根目录 `main.py` 的 `app`，
+前端构建产物由同一个 FastAPI 托管。一次部署同时上线前端与接口，不需要配 rewrites。
 
 ```
-api/index.py        # Serverless 入口，复用 backend 的 FastAPI 实例
-vercel.json         # 构建前端 + 把 /api/* 路由到函数
-requirements.txt    # 函数依赖（含 psycopg，供 Postgres）
-frontend/           # 构建产物在 frontend/dist
+main.py             # Vercel 入口，暴露 app
+vercel.json         # 构建命令 + 函数配置
+requirements.txt    # 函数依赖（含 psycopg）
+frontend/           # 构建产物在 frontend/dist，由 FastAPI 托管
 ```
 
 ### 必须配置的环境变量
@@ -202,22 +203,27 @@ frontend/           # 构建产物在 frontend/dist
 
 Vercel 本身不提供数据库，任选其一：
 
-- **Neon**（免费额度够用）：创建项目后复制连接串，形如 `postgresql://user:pw@xxx.neon.tech/db`
+- **Neon**（免费额度够用）：创建项目后复制连接串
 - **Supabase**：Project Settings → Database → Connection string
 - **Vercel Postgres**：Storage 里一键创建
 
-代码会自动把 `postgres://` 改写成 `postgresql+psycopg://` 并补 `sslmode=require`，无需手动改连接串。
+代码会自动把 `postgres://` 改写成 `postgresql+psycopg://` 并补 `sslmode=require`，连接串可原样粘贴。
 
 建表在函数冷启动时自动执行（`create_all`，幂等）。生产环境建议换 Alembic 迁移。
 
 ### 本地与线上的差别
 
-| 环境 | 数据库 | 说明 |
+| 环境 | 数据库 | 前端 |
 |---|---|---|
-| 本地 | SQLite `backend/data/app.db` | 不设 `DATABASE_URL` 即回落 |
-| Vercel | Postgres | 设 `DATABASE_URL` 即切换 |
+| 本地 | SQLite `backend/data/app.db` | Vite dev server，`/api` 代理到 8000 |
+| Vercel | Postgres | `frontend/dist`，由 FastAPI 托管 |
 
-同一套代码，两套后端，不需要改任何业务逻辑。
+同一套代码，两套装配，业务逻辑零改动。
+
+### 路由约定
+
+接口同时挂载在 `/api/v1` 与 `/v1` 两个前缀下，兼容 Vercel 可能剥离 `/api` 的情况。
+健康检查另有 `/healthz`，不依赖数据库。
 
 ## 用户系统（C 端）
 
