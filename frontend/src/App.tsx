@@ -117,14 +117,22 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [user, setUser] = useState<{ id: string; username: string; display_name: string } | null>(null);
+  const [booting, setBooting] = useState(true);
 
   useEffect(() => {
     api.meta().then(setMeta).catch(() => setMeta(null));
   }, []);
 
   useEffect(() => {
-    if (!getToken()) return;
-    api.me().then(setUser).catch(() => setToken(""));
+    if (!getToken()) {
+      setBooting(false);
+      return;
+    }
+    api
+      .me()
+      .then(setUser)
+      .catch(() => setToken(""))
+      .finally(() => setBooting(false));
   }, []);
 
   const doLogout = async () => {
@@ -145,6 +153,35 @@ export default function App() {
     window.history.replaceState(null, "", url);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  if (booting) {
+    return (
+      <div className="boot-screen">
+        <div className="boot-mark">税</div>
+        <span className="loading">
+          <span className="dot" />
+          <span className="dot" />
+          <span className="dot" />
+          正在验证登录状态
+        </span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="gate">
+        <Login
+          onDone={() => {
+            api
+              .me()
+              .then(setUser)
+              .catch(() => setToken(""));
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="shell">
@@ -239,8 +276,8 @@ export default function App() {
           {page === "refund" && <RefundCalc profile={profile} onChange={setProfile} />}
           {page === "decision" && <Decision profile={profile} onChange={setProfile} />}
           {page === "qa" && <PolicyQA />}
-          {page === "login" && <Login onDone={() => { api.me().then(setUser).catch(() => setToken("")); navigate("cportal"); }} />}
-          {page === "cportal" && (user ? <CPortal displayName={user.display_name} /> : <Login onDone={() => { api.me().then(setUser).catch(() => setToken("")); navigate("cportal"); }} />)}
+          {page === "login" && <CPortal displayName={user.display_name} />}
+          {page === "cportal" && <CPortal displayName={user.display_name} />}
         </div>
       </main>
     </div>

@@ -964,3 +964,97 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
 .timeline-meta { font-size: 11.5px; color: hsl(var(--color-accent-ink)); margin-top: 2px; }
 .timeline-row.upcoming .timeline-meta { color: var(--ink-3); }
 .timeline-note { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; line-height: 1.6; }
+
+/* ---------- 登录分栏 ---------- */
+.gate { min-height: 100vh; background: hsl(var(--color-bg)); }
+.boot-screen {
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px;
+  background: hsl(var(--color-bg));
+}
+.boot-mark {
+  width: 44px; height: 44px; border-radius: 14px;
+  display: grid; place-items: center;
+  background: hsl(var(--color-primary)); color: #fff;
+  font-size: 18px; font-weight: 600;
+}
+
+.login-split { display: flex; min-height: 100vh; }
+
+.login-visual {
+  flex: 1 1 56%;
+  position: relative;
+  background-image: url("/login-bg.png");
+  background-size: cover;
+  background-position: center bottom;
+  overflow: hidden;
+}
+/* 上方压一层米色渐变，保证文字可读 */
+.login-visual::before {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(253,250,245,.94) 0%, rgba(253,250,245,.72) 38%, rgba(253,250,245,.12) 70%, rgba(253,250,245,0) 100%);
+}
+/* 底部再压一层米色，托住数字与脚注，同时盖住图片水印 */
+.login-visual::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: 0; height: 240px;
+  background: linear-gradient(0deg, rgba(253,250,245,.96) 0%, rgba(253,250,245,.82) 45%, rgba(253,250,245,0) 100%);
+  pointer-events: none;
+}
+.login-visual-inner {
+  position: relative; z-index: 1;
+  height: 100%; padding: 44px 52px;
+  display: flex; flex-direction: column;
+}
+.login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
+.login-brand-mark {
+  width: 38px; height: 38px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: hsl(var(--color-primary)); color: #fff;
+  font-size: 16px; font-weight: 600;
+}
+.login-brand-name { font-size: 17px; font-weight: 700; color: #2b2825; letter-spacing: .01em; }
+.login-brand-sub { font-size: 11px; color: #6b7a74; letter-spacing: .04em; }
+
+.login-claim {
+  font-size: 46px; line-height: 1.18; font-weight: 700;
+  letter-spacing: -.02em; color: #1f2a26; margin: 0 0 18px;
+}
+.login-claim-sub {
+  font-size: 15px; line-height: 1.85; color: #4c5a54; margin: 0 0 40px;
+}
+
+.login-facts { display: flex; gap: 40px; margin-top: auto; margin-bottom: 18px; }
+.login-facts > div { display: flex; flex-direction: column; gap: 2px; }
+.login-facts strong {
+  font-family: var(--mono); font-size: 26px; font-weight: 650;
+  color: #1f5a4a; letter-spacing: -.02em;
+}
+.login-facts span { font-size: 11.5px; color: #5a6a64; }
+
+.login-visual-foot {
+  font-size: 11px; color: #6b7a74; letter-spacing: .02em;
+  padding-top: 14px; border-top: 1px solid rgba(60, 80, 72, .14);
+}
+
+.login-panel {
+  flex: 1 1 44%;
+  display: grid; place-items: center;
+  padding: 40px 32px;
+  background: hsl(var(--color-surface));
+}
+.login-panel .login-card {
+  width: min(380px, 100%);
+  border: none; box-shadow: none; padding: 0; background: transparent;
+}
+
+@media (max-width: 900px) {
+  .login-split { flex-direction: column; }
+  .login-visual { flex: 0 0 220px; }
+  .login-visual-inner { padding: 24px; }
+  .login-claim { font-size: 30px; margin-bottom: 10px; }
+  .login-claim-sub, .login-facts, .login-visual-foot { display: none; }
+  .login-brand { margin-bottom: 0; }
+  .login-panel { padding: 28px 20px 40px; }
+}
