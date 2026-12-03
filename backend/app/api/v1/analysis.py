@@ -87,3 +87,28 @@ def pci_validation() -> dict[str, Any]:
     if not path.exists():
         raise HTTPException(status_code=404, detail="尚未生成效度报告，请先运行 scripts/validate_pci.py")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@router.get("/ratings")
+def llm_ratings() -> dict[str, Any]:
+    """5 位独立评分者的打分与一致性（由 scripts/llm_rate_policies.py 生成）。"""
+    path = _DATA / "llm_ratings.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="尚未生成评分结果")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@router.get("/audit")
+def rule_audit() -> dict[str, Any]:
+    """规则库覆盖率审计：哪些政策已建模，哪些还只是文本。"""
+    from engine import rule_audit as audit_engine  # noqa: PLC0415
+
+    return audit_engine.audit()
+
+
+@router.get("/graph")
+def policy_graph() -> dict[str, Any]:
+    """政策知识图谱（文件级）。"""
+    from engine import policy_graph as graph_engine  # noqa: PLC0415
+
+    return graph_engine.build()

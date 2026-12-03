@@ -169,6 +169,9 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 | M1 | 18 份政策 PCI 排名 + 效度诊断 | `GET /analysis/pci`、`/analysis/validation` |
 | M2 | 相对最优日的损失曲线、等级跃迁、可行窗口 | `POST /analysis/plan` |
 | M3 | 三层漏斗 + P10/P50/P90 + 相关性切换 | `GET /analysis/funnel/{key}?correlation=` |
+| 效度 | 5 位独立评分者对照 + 一致性 | `GET /analysis/ratings` |
+| 审计 | 规则库覆盖率与未建模清单 | `GET /analysis/audit` |
+| 图谱 | 政策引用网络（文件级） | `GET /analysis/graph` |
 
 ### 一个刻意改过的可视化
 
@@ -217,7 +220,29 @@ backend/data/quality_report.json   质量诊断
 | PCI vs 字数 | **-0.16**（PCI 已做长度归一化） |
 | **PCI vs Halstead 密度 V/千字** | **+0.58** |
 
-去除长度效应后中等相关。0.58 不足以宣称"互相验证通过"，但说明 PCI 不是随便编的。真正的效度检验是与人工难度评分的相关——**这一步还没做**。
+去除长度效应后中等相关。
+
+**后来补了人工评分对照**：5 个专业视角（税务师、会计、税务干部、法学研究者、企业主）独立给 18 份政策打分，结果——
+
+| 指标 | 数值 |
+|---|---|
+| 评分者间一致性 | 0.604 |
+| **PCI vs 人工均分** | **0.515** |
+| 平均分歧 | 1.67 分 |
+
+**0.515 未达 0.6 门槛，按自定标准属于"未通过"。** 原因是 PCI 只测结构复杂度，不测概念抽象度：预算报告结构简单但内容专业，个税法条文简洁但概念密集。改进方向是加术语抽象度指标，而不是调权重。
+
+## 规则库审计
+
+| 指标 | 数值 |
+|---|---|
+| 语料 | 18 份（规则型 11、叙述型 7） |
+| 规则型覆盖 | **3 / 11（27.3%）** |
+| 量化要素建模率 | **31 / 443（7.0%）** |
+
+未建模的规则型文件：专项附加扣除、残保金、注册资本、重点群体、延迟退休、年终奖、劳动争议。
+
+所以准确说法不是"建成了政策库"，而是"完成了覆盖 27% 规则型文件的政策库原型"。
 
 M3 的独立性假设也做了改进：加入 Gaussian copula 后，中位数几乎不变，但 P10–P90 区间宽度增加 30%，说明原来**低估了不确定性**。
 
@@ -248,6 +273,7 @@ backend/data/pci_report.json       # PCI 排名结果
 scripts/crawl_policies.py          # 增量抓取（间隔 1.5s，记录哈希）
 scripts/analyze_pci.py             # 生成排名报告
 scripts/validate_pci.py            # 效度诊断（Halstead 交叉验证）
+scripts/llm_rate_policies.py       # 5 位评分者人工对照（LLM-as-annotator）
 ```
 
 API：`GET /api/v1/analysis/pci`、`POST /api/v1/analysis/plan`、`GET /api/v1/analysis/funnel/{key}`

@@ -7,13 +7,16 @@
  */
 
 import type {
+  AuditResult,
   FullResult,
+  GraphResult,
   FunnelResult,
   Meta,
   PciRow,
   PlanResult,
   Profile,
   TaxAnswer,
+  RatingsResult,
   ValidationResult,
 } from "./types";
 
@@ -61,6 +64,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify(profile),
     }),
+  ratings: () => request<RatingsResult>("/analysis/ratings"),
+  audit: () => request<AuditResult>("/analysis/audit"),
+  graph: () => request<GraphResult>("/analysis/graph"),
   funnel: (key: string, correlation = 0) =>
     request<FunnelResult>(`/analysis/funnel/${key}?samples=20000&correlation=${correlation}`),
 };

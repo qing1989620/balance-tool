@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import type { FunnelResult, PciRow, PlanPoint, PlanResult, Profile, ValidationResult } from "../types";
+import type {
+  AuditResult,
+  FunnelResult,
+  GraphResult,
+  PciRow,
+  PlanPoint,
+  PlanResult,
+  Profile,
+  RatingsResult,
+  ValidationResult,
+} from "../types";
 import { Metric, yuan } from "../components/Field";
 import { gradeBadgeClass } from "../components/GradeRing";
 import { Reveal, SplitText, Stagger } from "../motion";
@@ -68,6 +78,9 @@ export default function ModelLab({ profile }: { profile: Profile }) {
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [funnel, setFunnel] = useState<FunnelResult | null>(null);
+  const [ratings, setRatings] = useState<RatingsResult | null>(null);
+  const [audit, setAudit] = useState<AuditResult | null>(null);
+  const [graph, setGraph] = useState<GraphResult | null>(null);
   const [funnelKey, setFunnelKey] = useState("refund");
   const [correlation, setCorrelation] = useState(0);
   const [error, setError] = useState("");
@@ -76,12 +89,18 @@ export default function ModelLab({ profile }: { profile: Profile }) {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    Promise.all([api.pci(), api.validation(), api.plan(profile)])
-      .then(([p, v, pl]) => {
+    Promise.all([
+      api.pci(), api.validation(), api.plan(profile),
+      api.ratings(), api.audit(), api.graph(),
+    ])
+      .then(([p, v, pl, rt, au, gr]) => {
         if (!alive) return;
         setPci(p);
         setValidation(v);
         setPlan(pl);
+        setRatings(rt);
+        setAudit(au);
+        setGraph(gr);
       })
       .catch((e) => alive && setError(String(e)))
       .finally(() => alive && setLoading(false));
@@ -303,6 +322,126 @@ export default function ModelLab({ profile }: { profile: Profile }) {
               {correlation > 0
                 ? "引入正相关后区间变宽——说明假设各层独立会低估不确定性。"
                 : "各层独立假设会低估不确定性，拖动上方滑杆可见。"}
+            </div>
+          </>
+        ) : (
+          <div className="empty">加载中…</div>
+        )}
+      </Reveal>
+
+      <Reveal variant="fade-up" className="card">
+        <div className="card-title">
+          效度：5 位独立评分者对照
+          <small>{ratings ? `${ratings.persons.length} 个专业视角 · ${ratings.rated_documents} 份政策` : "加载中"}</small>
+        </div>
+        {ratings ? (
+          <>
+            <div className="grid grid-3">
+              <Metric
+                label="评分者一致性"
+                value={ratings.inter_rater_agreement.toFixed(2)}
+                sub="两两 Spearman 均值"
+                tone={ratings.inter_rater_agreement > 0.5 ? "good" : "warn"}
+              />
+              <Metric
+                label="PCI vs 人工评分"
+                value={ratings.spearman_pci_vs_llm.toFixed(2)}
+                sub="低于 0.6 即未通过"
+                tone={ratings.spearman_pci_vs_llm >= 0.6 ? "good" : "bad"}
+              />
+              <Metric label="平均分歧" value={`${ratings.spread_mean.toFixed(1)} 分`} sub="同一文件 5 人打分极差" />
+            </div>
+            <div className="callout warn" style={{ marginTop: 14 }}>
+              <strong>结论：</strong>{ratings.verdict}
+              <div style={{ marginTop: 6 }}>
+                按项目自定标准（低于 0.6 需重构），当前未通过。最可能的原因是 PCI 只测结构复杂度，
+                不测概念抽象度——预算报告结构简单但内容专业，个税法条文简洁但概念密集。
+              </div>
+            </div>
+            <div className="pci-list" style={{ marginTop: 14, maxHeight: 240, overflowY: "auto" }}>
+              {ratings.rows.slice(0, 8).map((r) => (
+                <div className="pci-row" key={r.id} style={{ gridTemplateColumns: "minmax(0,1fr) 60px 60px 46px" }}>
+                  <span className="pci-title">{r.title}</span>
+                  <span className="pci-score">{r.pci.toFixed(0)}</span>
+                  <span className="pci-score">{r.llm_mean.toFixed(1)}</span>
+                  <span className="muted">±{r.llm_spread}</span>
+                </div>
+              ))}
+            </div>
+            <div className="muted" style={{ marginTop: 6 }}>左列 PCI，中列人工均分，右列分歧</div>
+          </>
+        ) : (
+          <div className="empty">加载中…</div>
+        )}
+      </Reveal>
+
+      <Reveal variant="fade-up" className="card">
+        <div className="card-title">
+          规则库审计：建模覆盖了多少
+          <small>{audit ? `规则型 ${audit.coverage.rule_like} 份 / 语料 ${audit.coverage.total_policies} 份` : "加载中"}</small>
+        </div>
+        {audit ? (
+          <>
+            <div className="grid grid-4">
+              <Metric
+                label="规则型覆盖"
+                value={`${audit.coverage.modelled}/${audit.coverage.rule_like}`}
+                sub={`${audit.coverage.coverage_rate}%`}
+                tone={audit.coverage.coverage_rate >= 50 ? "good" : "bad"}
+              />
+              <Metric
+                label="要素建模率"
+                value={`${audit.elements.modelled_share}%`}
+                sub={`${audit.elements.modelled_quant} / ${audit.elements.modelled_quant + audit.elements.unmodelled_quant} 条`}
+                tone={audit.elements.modelled_share >= 50 ? "good" : "bad"}
+              />
+              <Metric label="未建模政策" value={audit.coverage.rule_like - audit.coverage.modelled} sub="规则型文件中" />
+              <Metric label="叙述型文件" value={audit.coverage.narrative} sub="报告/意见，不应建模" />
+            </div>
+            <div className="callout bad" style={{ marginTop: 14 }}>
+              当前只覆盖 3 份政策，专项附加扣除、残保金、注册资本、重点群体等 7 份规则型文件尚未建模。
+              「政策库」离「可计算」还有明显距离。
+            </div>
+            <div className="divider" />
+            <div className="muted" style={{ marginBottom: 6 }}>规则集版本</div>
+            <div className="trace">
+              {audit.rule_sets.map((rs) => (
+                <div className="trace-row" key={rs.rule_set}>
+                  <span>{rs.rule_set} v{rs.version}</span>
+                  <span>生效 {rs.effective_from} · 核验 {rs.verified_at}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="empty">加载中…</div>
+        )}
+      </Reveal>
+
+      <Reveal variant="fade-up" className="card">
+        <div className="card-title">
+          政策知识图谱
+          <small>{graph ? `${graph.stats.nodes} 节点 · ${graph.stats.edges} 条边` : "加载中"}</small>
+        </div>
+        {graph ? (
+          <>
+            <div className="callout">
+              文件级图谱，边分三类：引用（cites）、废止（supersedes）、细化（refines）。
+              当前检测到 {graph.stats.edges} 条边——这个数字偏少，原因是 18 份语料主题分散
+              （增值税、个税、社保、注册资本各自独立），本来就没什么交叉引用。
+              要让图谱产生价值，需要围绕单一主题（如留抵退税）采集 10 份以上关联文件。
+            </div>
+            <div className="trace" style={{ marginTop: 12 }}>
+              {graph.edges.length ? (
+                graph.edges.map((e, i) => (
+                  <div className="trace-row" key={i}>
+                    <span>{e.source} → {e.target}</span>
+                    <span>{e.kind} · {e.confidence} · {e.evidence.slice(0, 24)}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="empty" style={{ padding: 16 }}>未检测到边</div>
+              )}
             </div>
           </>
         ) : (

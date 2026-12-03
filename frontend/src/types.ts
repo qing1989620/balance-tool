@@ -179,6 +179,32 @@ export interface FunnelResult {
   caveats: string[];
 }
 
+export interface RatingsResult {
+  rated_documents: number;
+  persons: string[];
+  inter_rater_agreement: number;
+  spearman_pci_vs_llm: number;
+  spread_mean: number;
+  verdict: string;
+  rows: { id: string; title: string; pci: number; llm_mean: number; llm_spread: number }[];
+}
+
+export interface AuditResult {
+  coverage: {
+    total_policies: number; rule_like: number; narrative: number;
+    modelled: number; coverage_rate: number;
+  };
+  elements: { modelled_quant: number; unmodelled_quant: number; modelled_share: number };
+  rule_sets: { rule_set: string; version: string; effective_from: string; verified_at: string }[];
+  limitations: string[];
+}
+
+export interface GraphResult {
+  stats: { nodes: number; edges: number; cites: number; supersedes: number; refines: number };
+  edges: { source: string; target: string; kind: string; confidence: number; evidence: string }[];
+  most_cited: { title: string; in_degree: number }[];
+}
+
 export interface Citation {
   doc_no: string;
   clause: string;
