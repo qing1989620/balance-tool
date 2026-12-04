@@ -11,3 +11,14 @@ runtime/tasks/*.json
 frontend/node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
+
+# 论文全文体积大（69MB），只保留清单与分析，PDF 不进仓库
+papers/pdf/
+docs/*.pdf
+build/__pycache__/
+
+# 论文全文体积大（69MB），只保留清单与分析，PDF 不进仓库
+papers/pdf/
+docs/*.pdf
+build/__pycache__/
+papers/analysis/*.json

@@ -328,3 +328,7 @@ export const emptyProfile = (): Profile => ({
   enjoyed_immediate_refund: false,
   social_insurance_arrears: 500000,
 });
+
+
+/** 经济学曲线接口的通用返回：不同曲线字段不同，统一用可索引对象承接。 */
+export type EconResult = Record<string, any>;

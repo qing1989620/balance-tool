@@ -23,6 +23,7 @@ import type {
   TaxAnswer,
   RatingsResult,
   ValidationResult,
+  EconResult,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -117,6 +118,21 @@ export const api = {
 
   funnel: (key: string, correlation = 0) =>
     request<FunnelResult>(`/analysis/funnel/${key}?samples=20000&correlation=${correlation}`),
+
+  // ---- 经济学曲线（文献机制落地） ----
+  laffer: (elasticity = 0.79, base = 1_000_000, current_tax_rate = 0.13) =>
+    request<EconResult>(
+      `/econ/laffer?elasticity=${elasticity}&base=${base}&current_tax_rate=${current_tax_rate}`
+    ),
+  complianceCycle: (body: Record<string, number>) =>
+    post<EconResult>("/econ/compliance-cycle", body),
+  adoption: (group = "medium", t0 = 60, k = 0.045, horizon = 180) =>
+    request<EconResult>(`/econ/adoption?group=${group}&t0=${t0}&k=${k}&horizon=${horizon}`),
+  salience: (s = 0.6) => request<EconResult>(`/econ/salience?s=${s}`),
+  refundPV: (body: Record<string, number | boolean>) =>
+    post<EconResult>("/econ/refund-pv", body),
+  fiscalDrag: (body: Record<string, number>) => post<EconResult>("/econ/fiscal-drag", body),
+  complexityFee: (body: Record<string, number>) => post<EconResult>("/econ/complexity-fee", body),
 };
 
 export const runFull = api.full;

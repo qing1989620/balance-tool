@@ -1065,3 +1065,50 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
 .boot-logo { width: 52px; height: 52px; border-radius: 15px; display: block; }
 .login-brand-logo { width: 40px; height: 40px; border-radius: 12px; display: block; }
 .sidebar.collapsed .brand-logo { width: 38px; height: 38px; }
+
+/* ---- 经济学工作台：分段控件与文献标注 ---- */
+.seg-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.seg-btn {
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.seg-btn:hover { border-color: var(--accent); }
+.seg-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.econ-big {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  margin: 18px 0 8px;
+}
+.econ-source {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.econ-source summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  user-select: none;
+}
+.econ-source ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.econ-source li { margin: 3px 0; }
