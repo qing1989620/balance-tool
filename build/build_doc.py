@@ -26,7 +26,7 @@ import sec_sys
 
 META = {
     "doc_no": "TCA-TECH-2026-001",
-    "version": "v1.1",
+    "version": "v1.2",
     "author": "项目技术组",
     "date": "2026 年 12 月",
 }
@@ -46,7 +46,7 @@ def _assemble(resolve: dict | None, frozen_log: list | None, toc_entries: list):
     doc = K.new_document()
     K.add_header_footer(
         doc,
-        "政策适配与利益推演平台 · 项目原理文档",
+        "税无遗策 · 项目原理文档",
         f"{META['version']}　内部",
     )
     sec_front.build(doc, META)
