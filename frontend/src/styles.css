@@ -176,11 +176,8 @@ input, select { font-family: inherit; }
   font-weight: 500;
   box-shadow: var(--shadow-xs);
 }
-.nav-dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: currentColor; opacity: .28; flex: 0 0 6px;
-}
-.nav-item.active .nav-dot { background: hsl(var(--color-primary)); opacity: 1; }
+.nav-initial { display: none; font-size: 13px; font-weight: 500; }
+.nav-label { display: inline; }
 
 .side-foot {
   margin-top: auto; font-size: 11.5px; color: var(--ink-3);
@@ -232,7 +229,10 @@ input, select { font-family: inherit; }
 .sidebar.collapsed .nav-item {
   justify-content: center; padding: 0; width: 44px; height: 44px; margin: 0 auto;
 }
-.sidebar.collapsed .nav-dot { width: 7px; height: 7px; }
+.sidebar.collapsed .nav-initial { display: inline; }
+.sidebar.collapsed .nav-label { display: none; }
+.sidebar.collapsed .nav-group-title { display: none; }
+.sidebar.collapsed .brand-text { display: none; }
 
 .collapse-btn {
   width: 34px; height: 34px; flex: 0 0 34px;
@@ -878,8 +878,12 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
     justify-content: flex-start; padding: 0 12px; margin: 0;
     font-size: 14px;
   }
-  .sidebar .nav-dot,
-  .sidebar.collapsed .nav-dot { display: block; }
+  .sidebar .nav-initial,
+  .sidebar.collapsed .nav-initial { display: none; }
+  .sidebar .nav-label,
+  .sidebar.collapsed .nav-label { display: inline; }
+  .sidebar.collapsed .nav-group-title { display: block; }
+  .sidebar.collapsed .brand-text { display: flex; }
   .side-foot { display: flex; width: 100%; }
 
   .main { width: 100%; max-width: 100vw; padding: 74px 16px 64px; overflow-x: hidden; }
@@ -1516,3 +1520,26 @@ a.btn-ghost {
   .login-claim { font-size: 26px; }
   .login-brand { margin-bottom: 10px; }
 }
+
+/* ---------- 折叠态的用户区：只留头像与一个"退出" ---------- */
+.sidebar.collapsed .side-user {
+  margin-top: auto;
+  padding: 10px 0 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.sidebar.collapsed .user-line { margin: 0; justify-content: center; }
+.sidebar.collapsed .user-name { display: none; }
+.sidebar.collapsed .user-action {
+  width: 44px;
+  height: 28px;
+  font-size: 0;
+  padding: 0;
+}
+.sidebar.collapsed .user-action::after {
+  content: "退出";
+  font-size: 10.5px;
+}
+.sidebar.collapsed .side-foot { display: none; }

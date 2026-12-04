@@ -247,14 +247,12 @@ export default function App() {
       <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
         <div className="brand">
           <img src="/logo.svg" alt="税信推演" className="brand-logo" />
-          {!collapsed && (
-            <div className="brand-text">
-              <strong>
-                <ShimmerText>税信推演</ShimmerText>
-              </strong>
-              <span>AI 决策工作台</span>
-            </div>
-          )}
+          <div className="brand-text">
+            <strong>
+              <ShimmerText>税信推演</ShimmerText>
+            </strong>
+            <span>AI 决策工作台</span>
+          </div>
           <button
             className="collapse-btn"
             onClick={() => setCollapsed((v) => !v)}
@@ -268,7 +266,7 @@ export default function App() {
         <nav className="nav">
           {NAV_GROUPS.map((group) => (
             <div key={group.title}>
-              {!collapsed && <div className="nav-group-title">{group.title}</div>}
+              <div className="nav-group-title">{group.title}</div>
               <Stagger step={40} variant="fade">
                 {group.items.map((n) => (
                   <button
@@ -277,8 +275,8 @@ export default function App() {
                     onClick={() => navigate(n.key === "cportal" && !user ? "login" : n.key)}
                     title={collapsed ? n.label : undefined}
                   >
-                    <span className="nav-dot" />
-                    {!collapsed && <span>{n.label}</span>}
+                    <span className="nav-initial">{n.label.slice(0, 1)}</span>
+                    <span className="nav-label">{n.label}</span>
                   </button>
                 ))}
               </Stagger>
