@@ -1,4 +1,4 @@
-"""装配整份技术文档并输出 .docx。
+"""装配《项目原理文档》并输出 .docx。
 
 三遍构建，解决两个一致性问题：
 
@@ -19,18 +19,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docxkit as K
 import sec_back
 import sec_data
+import sec_econ
 import sec_front
 import sec_model
 import sec_sys
 
 META = {
     "doc_no": "TCA-TECH-2026-001",
-    "version": "v1.0",
+    "version": "v1.1",
     "author": "项目技术组",
     "date": "2026 年 12 月",
 }
 
-OUT = Path(__file__).resolve().parent.parent / "docs" / "技术文档.docx"
+OUT = Path(__file__).resolve().parent.parent / "docs" / "项目原理文档.docx"
 TMP_DOCX = Path(__file__).resolve().parent / "_pass1.docx"
 SOFFICE = r"C:\Program Files\LibreOffice\program\soffice.exe"
 
@@ -45,12 +46,13 @@ def _assemble(resolve: dict | None, frozen_log: list | None, toc_entries: list):
     doc = K.new_document()
     K.add_header_footer(
         doc,
-        "政策适配与利益推演平台 · 技术文档",
+        "政策适配与利益推演平台 · 项目原理文档",
         f"{META['version']}　内部",
     )
     sec_front.build(doc, META)
     sec_data.build(doc)
     sec_model.build(doc)
+    sec_econ.build(doc)
     sec_sys.build(doc)
     sec_back.build(doc)
     return doc

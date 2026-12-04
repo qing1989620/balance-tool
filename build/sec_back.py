@@ -19,18 +19,18 @@ def build(doc):
 
 
 # =====================================================================
-# 第 12 章　创新点
+# 第 15 章　创新点
 # =====================================================================
 
 def _chapter12(doc):
-    K.start_chapter("12")
-    K.h(doc, 1, "第 12 章　创新点")
+    K.start_chapter("15")
+    K.h(doc, 1, "第 15 章　创新点")
 
     K.p(doc, "这一章逐条说明创新在哪，每条都写三件事：**怎么做**、**与现有工作的区别**、**怎么验证**。"
              "第三件最重要——不能验证的创新点，等于没有。")
 
     # 1
-    K.h(doc, 2, "12.1　跨规则耦合的决策建模")
+    K.h(doc, 2, "15.1　跨规则耦合的决策建模")
     K.p(doc, "**做法。** 把「信用评价规则」与「留抵退税规则」统一建模为带时点的约束系统，"
              "显式表达四个共享状态变量：信用等级、零申报原因、欠缴金额、申请月份。"
              "第 5 章的式{{eligibility}}到{{argmax}}就是这个约束系统的完整形式。")
@@ -41,17 +41,17 @@ def _chapter12(doc):
              "拿任意一组输入，手算与接口返回值必须完全一致；不一致就是 bug。")
 
     # 2
-    K.h(doc, 2, "12.2　模型不参与数值计算的双引擎架构")
+    K.h(doc, 2, "15.2　模型不参与数值计算的双引擎架构")
     K.p(doc, "**做法。** 确定性引擎负责全部数值，LLM 只做意图理解与结果解释；"
-             "输出 schema 强制标注数值来源；校验不一致即判无效并降级（见 7.5 节的三层保证）。")
+             "输出 schema 强制标注数值来源；校验不一致即判无效并降级（见 10.5 节的三层保证）。")
     K.p(doc, "**与现有工作的区别。** 多数「AI 财税」把计算交给模型，幻觉风险直达结果层。"
              "本方案把幻觉限制在「表述层」，数值层完全可控。这个差别在演示时不容易看出来，"
              "但在出错时是致命的——一个把 1,380 万说成 1,830 万的系统，用户没有任何手段发现。")
     K.p(doc, "**怎么验证。** 两条硬证据：`engine/` 目录零 LLM 依赖（`grep` 可证）；"
-             "没有 API Key 也能完整跑通全部计算。第三条是第 11 章的接地率 100%。")
+             "没有 API Key 也能完整跑通全部计算。第三条是第 14 章的接地率 100%。")
 
     # 3
-    K.h(doc, 2, "12.3　政策复杂度指数（PCI）")
+    K.h(doc, 2, "15.3　政策复杂度指数（PCI）")
     K.p(doc, "**做法。** 七维度量（条件、嵌套、例外、跨文引用、阈值、术语、概念抽象度），"
              "对数压缩后按固定参照归一化，加权合成 0–100；另输出单指标难度值用于排序。")
     K.p(doc, "**与现有工作的区别。** 现有工作两条路：Tax Complexity Index 靠全球专家问卷，"
@@ -65,7 +65,7 @@ def _chapter12(doc):
            "这个负面结果已如实记录在 `docs/模型评估.md`，可供复核。")
 
     # 4
-    K.h(doc, 2, "12.4　时点决策的精确最优解")
+    K.h(doc, 2, "15.4　时点决策的精确最优解")
     K.p(doc, "**做法。** 状态空间有限（$\\approx1.09\\times10^{6}$），直接枚举求全局最优停时，不用强化学习。")
     K.p(doc, "**与现有工作的区别。** 现有产品只比较「补缴 / 不补缴」两个离散选项。"
              "本模型给出的是**连续时点上的最优申请日**，且能算出临界点之前每天亏多少。")
@@ -74,7 +74,7 @@ def _chapter12(doc):
              "因为退税额只卡等级门槛，等待不增加退税额，只增加资金占用。")
 
     # 5
-    K.h(doc, 2, "12.5　政策触达的区间估计")
+    K.h(doc, 2, "15.5　政策触达的区间估计")
     K.p(doc, "**做法。** 分层漏斗 + 蒙特卡洛（10 万次）+ Gaussian copula，报告 $P_{10}$/$P_{50}$/$P_{90}$ 而非单点。")
     K.p(doc, "**与现有工作的区别。** 政策研究多给「覆盖率约 X%」的点估计，不给不确定性。"
              "本方案明确报告区间，并量化了「独立性假设会低估约 30% 不确定性」这一方法缺陷。")
@@ -82,7 +82,7 @@ def _chapter12(doc):
              "$\\rho$ 从 0 调到 0.6，区间宽度从 94.4 增至 123.0，中位数几乎不动——两个结论都稳健。")
 
     # 6
-    K.h(doc, 2, "12.6　中文政策的数值归一化")
+    K.h(doc, 2, "15.6　中文政策的数值归一化")
     K.p(doc, "**做法。** `cn_to_num` 处理「百分之十三」「十万」「两千」「十三点五」等形式，保留金额原单位；"
              "配合全角转半角，保证后续正则能命中。")
     K.p(doc, "**与现有工作的区别。** 通用 NLP 工具不做这一步。不做的话，中文政策里一半的数值要素会漏掉——"
@@ -91,7 +91,7 @@ def _chapter12(doc):
              "七个典型输入的输出见 3.5 节的表。")
 
     # 7
-    K.h(doc, 2, "12.7　双端共用一套底座")
+    K.h(doc, 2, "15.7　双端共用一套底座")
     K.p(doc, "**做法。** C 端与 B 端共用规则库、引擎骨架、trace 机制，差异只在输入字段与输出颗粒度。")
     K.p(doc, "**与现有工作的区别。** 多数产品要么只做企业、要么只做个人，两套系统两套维护。"
              "共用底座让规则更新的边际成本减半。")
@@ -99,7 +99,7 @@ def _chapter12(doc):
              "两端共用同一个 `credit_plan` 求解器，只是状态维度不同。")
 
     # 层级判断
-    K.h(doc, 2, "12.8　创新的层级：应用创新，不是算法创新")
+    K.h(doc, 2, "15.8　创新的层级：应用创新，不是算法创新")
     K.p(doc, "这一节是自我约束。申报书里如果写「提出了某某算法」，会被评委问穿；"
              "写清楚是应用创新，反而站得住。")
     K.table(doc, ["维度", "自评", "理由"], [
@@ -108,13 +108,14 @@ def _chapter12(doc):
         ["数据工作", "中等", "爬取 + 中文数值归一化 + 要素抽取是实打实的工程，但不是学术贡献"],
         ["验证充分性", "中等", "有 Halstead 交叉验证与人工评分对照，但样本仅 29 份"],
         ["工程落地", "较好", "模型已接入平台，可交互、可复现，不是 PPT 模型"],
+        ["理论接入", "中等", "把六条成熟经济学曲线接进可复算引擎，并逐条标注可外推边界；属于工程整合，不是理论创新"],
     ], widths=[3.0, 2.0, 10.8], caption_text="创新的层级自评")
 
     K.p(doc, "**一句话口径：这是「应用创新」，不是「算法创新」。**"
              "如果要用一句话概括贡献，应当说：「首次把三类政策可计算性问题统一到同一套规则表示上，"
              "并给出可运行的原型」，而不是「提出了某某指数」。")
 
-    K.h(doc, 2, "12.9　文献对标")
+    K.h(doc, 2, "15.9　文献对标")
     K.table(doc, ["模型", "对标工作", "做法差异", "我们的差距"], [
         ["M1", "Tax Complexity Index（Hoppe et al., 2023）",
          "问卷 vs 自动计算", "无专家网络，无法做同等效度检验；未区分「法规复杂」与「流程复杂」"],
@@ -131,12 +132,12 @@ def _chapter12(doc):
 
 
 # =====================================================================
-# 第 13 章　局限
+# 第 16 章　局限
 # =====================================================================
 
 def _chapter13(doc):
-    K.start_chapter("13")
-    K.h(doc, 1, "第 13 章　局限、风险与未完成")
+    K.start_chapter("16")
+    K.h(doc, 1, "第 16 章　局限、风险与未完成")
 
     K.p(doc, "这一章不藏。十条缺点逐条列出，每条给现状、影响、修法与优先级。"
              "写这一章的目的不是自我批评，而是让接手的人知道**从哪里继续**。")
@@ -154,7 +155,7 @@ def _chapter13(doc):
         ["10", "部分参数是假设值", "漏斗各层比例、进项构成比例默认值", "结果精度受限，需标注为估计", "中"],
     ], widths=[0.8, 3.2, 4.4, 5.2, 1.8], caption_text="十项缺点与优先级")
 
-    K.h(doc, 2, "13.1　三个必须说清的负面结果")
+    K.h(doc, 2, "16.1　三个必须说清的负面结果")
     K.p(doc, "比起「做了什么」，「什么没做成」更能说明研究的诚实度。三个负面结果如下。")
 
     K.h(doc, 3, "13.1.1　七指标合成本不如单指标")
@@ -177,7 +178,7 @@ def _chapter13(doc):
     K.p(doc, "这个结果有两面：方法和结论。方法上，原区间不可信；结论上，中位数几乎不动，"
              "所以「覆盖率约 2.8%」这个核心判断是稳健的。两面都要说。")
 
-    K.h(doc, 2, "13.2　边界声明")
+    K.h(doc, 2, "16.2　边界声明")
     K.p(doc, "项目有一条自定的边界，写在这里以免被误解为能力不足：")
     K.bullets(doc, [
         "**不接触任何真实涉税数据。** 所有输入由用户手工填写或使用默认示例，"
@@ -189,7 +190,7 @@ def _chapter13(doc):
         "**语料只取公开页面。** 不绕过访问控制、不模拟登录、不使用代理池。",
     ])
 
-    K.h(doc, 2, "13.3　已知的方法局限")
+    K.h(doc, 2, "16.3　已知的方法局限")
     K.p(doc, "除了十条缺点，还有三条方法层面的局限，它们不是「没做完」，而是「这一版就是这么设计的」。")
     K.table(doc, ["局限", "具体表现", "如果要改"], [
         ["M2 是确定性模型", "修复审核时长按固定 3 天，实际是一个分布",
@@ -198,9 +199,11 @@ def _chapter13(doc):
          "接入统计年鉴的分行业分规模户数，用真实比例替代区间假设"],
         ["要素抽取只抽数字", "抽不到「条件逻辑」，只能抽阈值",
          "引入 BERT 类模型做「资格条件—动作」对抽取（文献已有可行路径）"],
+        ["经济学参数未本地校准", "ETI、现值实现率、扩散速度均为国外先验",
+         "用本地申报数据估计 ETI；用 A/B 实验校准显著性与扩散系数"],
     ], widths=[3.0, 6.4, 6.4], caption_text="三条方法层面的局限")
 
-    K.h(doc, 2, "13.4　风险与缓解")
+    K.h(doc, 2, "16.4　风险与缓解")
     K.table(doc, ["风险", "可能性", "影响", "缓解措施"], [
         ["政策修订导致规则失效", "高", "高", "规则带 `clause` 与版本字段；建立月度核对机制"],
         ["模型输出误导用户", "中", "高", "数值全部来自引擎；接地率 100%；低置信提示转人工"],
@@ -217,14 +220,14 @@ def _chapter13(doc):
 
 
 # =====================================================================
-# 第 14 章　部署与复现
+# 第 17 章　部署与复现
 # =====================================================================
 
 def _chapter14(doc):
-    K.start_chapter("14")
-    K.h(doc, 1, "第 14 章　部署与复现")
+    K.start_chapter("17")
+    K.h(doc, 1, "第 17 章　部署与复现")
 
-    K.h(doc, 2, "14.1　本地复现")
+    K.h(doc, 2, "17.1　本地复现")
     K.code(doc, """# 1) 后端
 cd backend
 pip install -r requirements.txt
@@ -237,7 +240,7 @@ npm install
 npm run dev                     # http://127.0.0.1:5173
 
 # 3) 测试
-cd backend && python -m pytest -q          # 59 项，约 0.6 秒
+cd backend && python -m pytest -q          # 72 项，约 0.6 秒
 
 # 4) 重建数据（可选，需要联网抓取）
 python scripts/crawl_policies.py           # 抓取 29 份政策
@@ -249,41 +252,67 @@ python scripts/llm_rate_policies.py        # 人工评分对照（消耗 token�
 # 5) 看模型
 open http://127.0.0.1:5173/?page=models""", caption_text="从零复现的完整命令")
 
-    K.h(doc, 2, "14.2　前后端分离部署")
-    K.p(doc, "前端部署在 Vercel（静态托管），后端部署在自有服务器。两边的配置如下。")
-    K.h(doc, 3, "14.2.1　后端（自有服务器）")
-    K.code(doc, """# /etc/systemd/system/tax-api.service
-[Unit]
-Description=Tax Policy API
-After=network.target
+    K.h(doc, 2, "17.2　现行部署拓扑：Vercel 前端 + 阿里云后端")
+    K.p(doc, "当前线上形态是「前端托管在 Vercel、后端跑在自有 ECS」，两者通过 API 路径连通。"
+             "关键设计是**同源反代**：浏览器只访问前端域名下的 `/api/*`，由 Vercel 边缘转发到后端 IP。")
+    K.code(doc, """浏览器  https://www.fruitscope.cn/api/v1/*
+   │
+   ├─ Vercel 静态托管（frontend/dist）
+   │     rewrites: /api/:path* → http://<后端IP>/api/:path*
+   │
+   └─ 阿里云 ECS（Ubuntu 26.04）
+         nginx :80  →  proxy_pass 127.0.0.1:8000
+         systemd: tax-api.service → uvicorn（1 worker）
+         数据: /opt/tax-data/app.db（SQLite，属主 www-data）""",
+           caption_text="现行部署拓扑")
 
+    K.p(doc, "这样选有三个直接原因：不触发 HTTPS→HTTP 的混合内容拦截；不需要维护 CORS 白名单；"
+             "转发的目标 Host 是 IP，不受「域名未备案不得解析到大陆服务器」的限制。"
+             "代价是流量多绕一跳，且依赖 Vercel 的边缘转发。")
+
+    K.h(doc, 3, "17.2.1　前端：Vercel 只托管静态与转发")
+    K.p(doc, "根目录与 `frontend/` 各放一份 `vercel.json`，兼容「Root Directory 设为仓库根」"
+             "与「设为 frontend」两种项目配置。核心只有两条：先转发 API，再回退到 SPA 入口。")
+    K.code(doc, """{
+  "installCommand": "npm --prefix frontend ci --no-audit --no-fund",
+  "buildCommand": "npm --prefix frontend run build",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "http://<后端IP>/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}""", caption_text="仓库根 vercel.json")
+
+    K.h(doc, 3, "17.2.2　后端：systemd 常驻 + nginx 反代")
+    K.code(doc, """# /etc/systemd/system/tax-api.service
 [Service]
 User=www-data
 WorkingDirectory=/opt/tax-credit-agent/backend
-Environment="DATABASE_URL=sqlite:////opt/tax-data/app.db"
-Environment="CORS_ORIGINS=https://www.fruitscope.cn"
-Environment="DEEPSEEK_API_KEY=sk-****"
-ExecStart=/opt/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
-Restart=always
+EnvironmentFile=/opt/tax-credit-agent/backend/.env
+ExecStart=/opt/venv/bin/python -m uvicorn app.main:app \
+          --host 127.0.0.1 --port 8000 --workers 1
+Restart=always""", caption_text="后端服务单元")
 
-[Install]
-WantedBy=multi-user.target""", caption_text="systemd 单元文件")
+    K.p(doc, "nginx 只做一件事：把 `/api/` 转到 8000，`proxy_read_timeout` 放到 90 秒，"
+             "因为政策问答要等模型返回。服务器带宽 3 Mbps，静态资源全部走 Vercel CDN，"
+             "后端只承担接口流量。")
 
-    K.p(doc, "Nginx 侧只需一段反代，把 `/api/` 转到 127.0.0.1:8000：")
-    K.code(doc, """location /api/ {
-    proxy_pass http://127.0.0.1:8000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_read_timeout 60s;      # 解释接口走模型，需要放宽
-}""", caption_text="Nginx 反代配置")
+    K.h(doc, 3, "17.2.3　两个部署期踩过的坑")
+    K.p(doc, "**坑一：`requirements.txt` 漏了 `sqlalchemy`。** 本地因为环境里早已装过，"
+             "一直没暴露；换到全新服务器，服务启动即 `ModuleNotFoundError`。"
+             "已补进依赖文件，并把「全新机器跑一遍」写进上线检查清单。")
+    K.p(doc, "**坑二：`.env` 权限 600 root，服务以 www-data 运行读不到。**"
+             "表现是 `PermissionError` 直接退出，systemd 反复重启。"
+             "修法是把属主改为 `www-data` 并保持 600；注意 systemd 读 `EnvironmentFile` 用的是 root，"
+             "所以只有应用自己 `load_dotenv` 时才会撞上这个坑。")
 
-    K.h(doc, 3, "14.2.2　前端（Vercel）")
-    K.p(doc, "Vercel 侧只有两项配置：构建命令 `npm run build`，输出目录 `dist`；"
-             "环境变量 `VITE_API_BASE_URL=https://api.fruitscope.cn/api/v1`。")
-    K.p(doc, "**注意 `VITE_` 前缀的变量在构建时被内联进产物**，改了必须重新构建，"
-             "不是改完立即生效。这一点在切换后端域名时最容易忘。")
+    K.h(doc, 3, "17.2.4　备案与安全组")
+    K.p(doc, "服务器位于中国大陆地域，因此有两件平台外的事必须做："
+             "安全组放行入方向 TCP 80/443；域名若要解析到该服务器，必须先完成 ICP 备案，"
+             "否则访问会被拦截。当前采用「Vercel 转发到 IP」的方案，正是为了在备案完成前也能跑通；"
+             "备案完成后可把转发目标换成 `api.<域名>` 并签 Let's Encrypt 证书，去掉绕行。")
 
-    K.h(doc, 2, "14.3　serverless 踩坑记录")
+    K.h(doc, 2, "17.3　serverless 踩坑记录")
     K.p(doc, "项目最初尝试把全栈部署在 Vercel，失败。这段经历值得记录，因为它解释了"
              "「为什么最终选择自有服务器」这个架构决定。")
     K.table(doc, ["层", "问题", "表现", "结论"], [
@@ -302,7 +331,7 @@ WantedBy=multi-user.target""", caption_text="systemd 单元文件")
              "这排除了「代码写错」的可能，指向「项目根本未启用 Serverless Functions」。"
              "与其继续在平台配置上耗时间，不如换一台能完全控制的机器。")
 
-    K.h(doc, 2, "14.4　环境变量清单")
+    K.h(doc, 2, "17.4　环境变量清单")
     K.table(doc, ["变量", "作用", "缺失后果", "是否必需"], [
         ["`DEEPSEEK_API_KEY`", "模型调用", "降级为离线模式，问答不可用但计算正常", "否"],
         ["`DATABASE_URL`", "数据库连接", "回落到 SQLite（serverless 下为 `/tmp`，会丢数据）", "生产必需"],
@@ -310,12 +339,13 @@ WantedBy=multi-user.target""", caption_text="systemd 单元文件")
         ["`VITE_API_BASE_URL`", "前端接口地址（构建期内联）", "回落到同源 `/api/v1`", "分离部署必需"],
         ["`APP_ENV`", "环境标识", "默认 development，错误信息更详细", "否"],
         ["`LLM_PROVIDER`", "`test` / `deepseek` / `openai`", "默认 deepseek", "否"],
+        ["`ALLOW_PRIVATE_NETWORK`", "放行浏览器私有网络访问（PNA）", "默认 false；仅本地联调时置 true", "否"],
     ], widths=[4.0, 4.6, 5.4, 2.4], caption_text="环境变量")
 
-    K.h(doc, 2, "14.5　上线检查清单")
+    K.h(doc, 2, "17.5　上线检查清单")
     K.numbered(doc, [
         "`/api/v1/health` 返回 200，`/api/v1/meta` 里的 `llm_ready` 与预期一致。",
-        "`pytest -q` 59 项全过。",
+        "`pytest -q` 72 项全过。",
         "注册 → 登录 → 刷新页面仍保持登录 → 登出 → 再访问被拦回登录页。",
         "用两个账号分别填不同档案，确认互相看不到对方数据。",
         "`/decision/full` 返回的数字与 5.7 节复算表一致。",
@@ -354,9 +384,22 @@ EQ_NAMES: dict[str, list[str]] = {
         "单次抽样覆盖率", "分位数", "区间宽度", "Gaussian copula",
         "正态分布函数转均匀",
     ],
-    "7": ["输出数值校验", "工具放行判定", "日调用成本对比"],
-    "8": ["口令哈希（scrypt）", "口令常量时间比较"],
-    "11": ["关键词命中率", "通过率", "接地率"],
+    "7": [
+        "应纳税所得弹性定义", "税基与收入函数", "拉弗曲线峰值", "遵从的期望效用",
+        "遵从的一阶条件", "复制者动态（纳税人）", "复制者动态（征管方）",
+        "执法内点基准", "周期中心特征值", "政策采纳 S 曲线", "分组扩散速度",
+        "显著性到知晓概率", "税收优惠现值实现率", "有效税率与财政拖累", "复杂度费",
+    ],
+    "8": ["供应链税收楔子"],
+    "9": [],
+    "10": ["输出数值校验", "工具放行判定", "日调用成本对比"],
+    "11": ["口令哈希（scrypt）", "口令常量时间比较"],
+    "12": [],
+    "13": [],
+    "14": ["关键词命中率", "通过率", "接地率"],
+    "15": [],
+    "16": [],
+    "17": [],
 }
 
 
@@ -416,13 +459,21 @@ def _appendix(doc):
         "4": "第 4 章　规则库",
         "5": "第 5 章　计算引擎",
         "6": "第 6 章　三个模型",
-        "7": "第 7 章　Agent 框架",
-        "8": "第 8 章　用户系统",
-        "11": "第 11 章　测试与评测",
+        "7": "第 7 章　经济学基础",
+        "8": "第 8 章　社会关系刻画",
+        "9": "第 9 章　平台的存在理由",
+        "10": "第 10 章　Agent 框架",
+        "11": "第 11 章　用户系统",
+        "12": "第 12 章　API 设计",
+        "13": "第 13 章　前端工程",
+        "14": "第 14 章　测试与评测",
+        "15": "第 15 章　创新点",
+        "16": "第 16 章　局限",
+        "17": "第 17 章　部署与复现",
     }
 
     rows: list[list[str]] = []
-    for ch in ["3", "4", "5", "6", "7", "8", "11"]:
+    for ch in sorted(EQ_NAMES, key=int):
         numbers = by_ch.get(ch, [])
         names = EQ_NAMES.get(ch, [])
         if len(numbers) != len(names):
@@ -439,17 +490,17 @@ def _appendix(doc):
     K.start_chapter("C")
     K.h(doc, 1, "附录 C　关键文件索引")
     K.table(doc, ["想知道什么", "看哪个文件"], [
-        ["项目怎么跑", "`README.md`、第 14 章"],
+        ["项目怎么跑", "`README.md`、第 17 章"],
         ["数据怎么来", "`scripts/crawl_policies.py`、`backend/pipelines/`、第 3 章"],
         ["规则长什么样", "`backend/rules/*.json`、第 4 章"],
         ["模型怎么建", "`backend/engine/{pci,credit_plan,policy_funnel}.py`、第 6 章"],
-        ["模型水平如何", "`backend/data/{pci_validation,llm_ratings}.json`、第 13 章"],
-        ["Agent 怎么组织", "`backend/agents/`、`backend/runtime/`、第 7 章"],
-        ["用户系统怎么隔离", "`backend/app/models/user.py`、`backend/app/api/auth_deps.py`、第 8 章"],
-        ["接口有哪些", "http://127.0.0.1:8000/docs、第 9 章"],
-        ["前端动效怎么实现", "`frontend/src/motion/`、第 10 章"],
-        ["测试怎么写的", "`backend/tests/`、第 11 章"],
-        ["哪里还没做完", "第 13 章、`docs/技术点盘点.md`"],
+        ["模型水平如何", "`backend/data/{pci_validation,llm_ratings}.json`、第 16 章"],
+        ["Agent 怎么组织", "`backend/agents/`、`backend/runtime/`、第 10 章"],
+        ["用户系统怎么隔离", "`backend/app/models/user.py`、`backend/app/api/auth_deps.py`、第 11 章"],
+        ["接口有哪些", "http://127.0.0.1:8000/docs、第 12 章"],
+        ["前端动效怎么实现", "`frontend/src/motion/`、第 13 章"],
+        ["测试怎么写的", "`backend/tests/`、第 14 章"],
+        ["哪里还没做完", "第 16 章、`docs/技术点盘点.md`"],
     ], widths=[6.0, 9.8], caption_text="文件索引")
 
     K.page_break(doc)

@@ -810,40 +810,88 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
 }
 
 /* ---------- 窄屏：侧栏转为顶部横条 ---------- */
-@media (max-width: 900px) {
-  .shell { flex-direction: column; }
-  .sidebar {
-    width: 100%; max-width: 100vw; min-width: 0;
-    flex: 0 0 auto; height: auto;
-    position: sticky; top: 0; z-index: 40;
-    flex-direction: row; align-items: center; gap: 12px;
-    padding: 10px 12px;
-    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
-    overflow-x: auto; overflow-y: hidden;
-    box-shadow: var(--shadow-xs);
-  }
-  .main { width: 100%; max-width: 100vw; }
-  .sidebar .brand { padding: 0; flex: 0 0 auto; }
-  .brand-text span { display: none; }
-  .sidebar .nav { flex-direction: row; gap: 4px; width: auto; flex: 1 1 auto; }
-  .sidebar .nav > div,
-  .sidebar .stagger { display: contents; }
-  .sidebar .nav-item {
-    width: auto; min-height: 36px; padding: 0 12px;
-    white-space: nowrap; font-size: 13px;
-  }
-  .sidebar .nav-dot { display: none; }
-  .nav-group-title { display: none; }
-  .collapse-btn { display: none; }
-  .side-foot { display: none; }
+/* ---------- 移动端：顶栏 + 抽屉 ---------- */
+.mobile-bar { display: none; }
+.nav-backdrop { display: none; }
 
-  .main { padding: 18px 14px 60px; overflow-x: hidden; }
+@media (max-width: 900px) {
+  html, body { overflow-x: hidden; }
+  .shell { flex-direction: column; overflow-x: clip; }
+
+  .mobile-bar {
+    position: fixed; inset: 0 0 auto 0; height: 56px; z-index: 60;
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 14px;
+    background: hsl(var(--sidebar-bg));
+    border-bottom: 1px solid hsl(var(--color-border-soft));
+  }
+  .mobile-menu {
+    width: 38px; height: 38px; margin-left: -6px;
+    display: grid; gap: 4px; place-content: center;
+    background: transparent; border: 0; border-radius: 10px;
+  }
+  .mobile-menu:active { background: hsl(var(--color-bg-subtle)); }
+  .mobile-menu span {
+    display: block; width: 18px; height: 1.6px;
+    background: var(--ink-2); border-radius: 2px;
+  }
+  .mobile-logo { width: 22px; height: 22px; }
+  .mobile-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+
+  .sidebar,
+  .sidebar.collapsed {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 70;
+    width: 272px; max-width: 84vw; height: 100%;
+    flex: 0 0 auto; flex-direction: column;
+    align-items: stretch; gap: 16px;
+    padding: 18px 14px 20px;
+    border-radius: 0;
+    overflow-y: auto; overflow-x: hidden;
+    transform: translateX(-102%);
+    transition: transform 260ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.4);
+  }
+  .shell.nav-open .sidebar { transform: translateX(0); }
+
+  .nav-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 65;
+    background: rgba(18, 32, 27, 0.38);
+    opacity: 0; pointer-events: none;
+    transition: opacity 220ms ease;
+  }
+  .shell.nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
+
+  /* 抽屉里恢复完整导航：折叠态在手机上不生效 */
+  .sidebar.collapsed .brand,
+  .sidebar .brand { flex-direction: row; gap: 10px; padding: 0 6px 6px; }
+  .sidebar.collapsed .brand-text span,
+  .brand-text span { display: block; }
+  .collapse-btn { display: none; }
+  .sidebar .nav,
+  .sidebar.collapsed .nav { flex-direction: column; gap: 2px; width: 100%; align-items: stretch; }
+  .sidebar .nav > div,
+  .sidebar .stagger { display: block; width: 100%; }
+  .nav-group-title { display: block; }
+  .sidebar .nav-item,
+  .sidebar.collapsed .nav-item {
+    width: 100%; height: auto; min-height: 44px;
+    justify-content: flex-start; padding: 0 12px; margin: 0;
+    font-size: 14px;
+  }
+  .sidebar .nav-dot,
+  .sidebar.collapsed .nav-dot { display: block; }
+  .side-foot { display: flex; width: 100%; }
+
+  .main { width: 100%; max-width: 100vw; padding: 74px 16px 64px; overflow-x: hidden; }
+  .page-head { margin-bottom: 20px; }
   .page-head h1 { font-size: 24px; line-height: 32px; }
   .grade-hero { flex-wrap: wrap; }
   .form-grid { grid-template-columns: 1fr; }
   .path-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .card { padding: 16px; border-radius: var(--radius-xl); }
+  .card { padding: 16px; border-radius: 18px; }
 }
+
+
 
 @media (max-width: 640px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: minmax(0, 1fr); }
@@ -1427,4 +1475,44 @@ a.btn-ghost {
   justify-content: center;
   gap: 6px;
   text-decoration: none;
+}
+
+/* ---------- 窄屏覆盖（必须放在最后：基础样式在下方定义） ---------- */
+@media (max-width: 720px) {
+  /* 轮播在窄屏只留一张，彻底去掉绝对定位与透视 */
+  .stack-hero { max-width: 100%; margin: 0 0 22px; }
+  .stack-stage { height: auto; perspective: none; }
+  .stack-card,
+  .stack-card.is-active {
+    position: relative;
+    left: auto; top: auto;
+    width: 100%;
+    transform: none !important;
+    z-index: auto !important;
+    box-shadow: 0 10px 28px -18px rgba(20, 40, 34, 0.45);
+  }
+  .stack-card.is-dim { display: none; }
+  .stack-shot { height: 152px; }
+  .stack-body { padding: 12px 14px 14px; }
+  .stack-controls { margin-top: 12px; }
+
+  .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .gate-card { padding: 22px 18px 18px; }
+  .gate-facts { grid-template-columns: 1fr; gap: 10px; padding: 14px 0; }
+  .gate-actions .btn { width: 100%; }
+
+  /* 表格横向滚动，避免撑破页面 */
+  table.tbl { display: block; width: 100%; overflow-x: auto; white-space: nowrap; }
+}
+
+/* ---------- 登录页兜底：任何情况下不撑破视口 ---------- */
+@media (max-width: 900px) {
+  .login-split { max-width: 100vw; overflow-x: hidden; }
+  .login-panel { width: 100%; max-width: 100vw; padding: 26px 18px 40px; }
+  .login-panel .login-card { width: 100%; max-width: 380px; }
+  .login-head h1 { font-size: 22px; }
+  .login-visual { min-height: 200px; }
+  .login-visual-inner { padding: 22px 18px; }
+  .login-claim { font-size: 26px; }
+  .login-brand { margin-bottom: 10px; }
 }

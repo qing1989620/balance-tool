@@ -120,6 +120,7 @@ export default function App() {
   const [page, setPage] = useState<PageKey>(initialPage);
   const [profile, setProfile] = useState<Profile>(emptyProfile());
   const [collapsed, setCollapsed] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [user, setUser] = useState<{ id: string; username: string; display_name: string } | null>(null);
   const [booting, setBooting] = useState(true);
@@ -175,6 +176,7 @@ export default function App() {
 
   const navigate = (next: PageKey, params?: Record<string, string>) => {
     setPage(next);
+    setNavOpen(false);
     const url = new URL(window.location.href);
     url.searchParams.set("page", next);
     if (params) {
@@ -217,9 +219,31 @@ export default function App() {
     );
   }
 
+  const currentLabel =
+    page === "policy"
+      ? "政策解读"
+      : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.key === page)?.label ?? "税信推演";
+
   return (
-    <div className="shell">
+    <div className={`shell${navOpen ? " nav-open" : ""}`}>
       <ScrollProgressBar />
+
+      {/* 移动端顶栏：桌面端由 CSS 隐藏 */}
+      <header className="mobile-bar">
+        <button
+          className="mobile-menu"
+          onClick={() => setNavOpen((v) => !v)}
+          aria-label={navOpen ? "关闭菜单" : "打开菜单"}
+          aria-expanded={navOpen}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        <img src="/logo.svg" alt="" className="mobile-logo" />
+        <span className="mobile-title">{currentLabel}</span>
+      </header>
+      <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
         <div className="brand">
           <img src="/logo.svg" alt="税信推演" className="brand-logo" />

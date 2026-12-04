@@ -296,7 +296,24 @@ def bullets(doc: Document, items: list[str], *, style: str = "List Bullet",
 
 
 def numbered(doc: Document, items: list[str], *, size: float = 10.5):
-    return bullets(doc, items, style="List Number", size=size)
+    """有序列表。
+
+    不用 Word 的 List Number 样式：它会在全文范围内续号，
+    上一章末尾排到 12，下一章的第一条就变成 13。这里显式写序号，
+    每条独立，跨章节也不会串。
+    """
+    out = []
+    for i, item in enumerate(items, 1):
+        para = doc.add_paragraph()
+        pf = para.paragraph_format
+        pf.space_after = Pt(2)
+        pf.left_indent = Cm(1.0)
+        pf.first_line_indent = Cm(-1.0)
+        pf.line_spacing = 1.4
+        pf.tab_stops.add_tab_stop(Cm(1.0))
+        add_rich(para, f"{i}.\t{item}", size=size)
+        out.append(para)
+    return out
 
 
 def caption(doc: Document, text: str, *, above: bool = False):

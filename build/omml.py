@@ -259,7 +259,7 @@ class _Conv:
                 end = ""
             beg = SYMBOL.get(beg.lstrip("\\"), beg.lstrip("\\"))
             end = SYMBOL.get(end.lstrip("\\"), end.lstrip("\\"))
-            return (
+            return self.attach_scripts(
                 f'<m:d><m:dPr><m:begChr m:val="{_esc(beg)}"/>'
                 f'<m:endChr m:val="{_esc(end)}"/></m:dPr>'
                 f"<m:e>{body}</m:e></m:d>"
