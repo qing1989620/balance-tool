@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api";
-import { demoProfile, emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
+import { emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
 import { ScrollProgressBar, ShimmerText, Stagger } from "./motion";
 import Dashboard from "./pages/Dashboard";
 import CreditCheck from "./pages/CreditCheck";
@@ -282,13 +282,6 @@ export default function App() {
 
         {!collapsed && (
           <div className="side-foot">
-            <div className="org-card">
-              <div className="org-avatar">演</div>
-              <div className="org-meta">
-                <div className="org-name">演示代账机构</div>
-                <div className="org-role">复核员 · 单租户</div>
-              </div>
-            </div>
             <div className={`llm-state${meta?.llm.ready ? " on" : ""}`}>
               <span className="llm-dot" />
               {meta?.llm.ready ? `${meta.llm.model} 已连接` : "离线模式 · 未接模型"}
@@ -315,7 +308,7 @@ export default function App() {
           )}
           {page === "dashboard" &&
             (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
+              <ProfileGate onFill={() => navigate("decision")} />
             ) : (
               <Dashboard profile={profile} onNavigate={navigate} />
             ))}
@@ -324,13 +317,13 @@ export default function App() {
           {page === "econ" && <EconLab />}
           {page === "credit" &&
             (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
+              <ProfileGate onFill={() => navigate("decision")} />
             ) : (
               <CreditCheck profile={profile} onChange={setProfile} />
             ))}
           {page === "refund" &&
             (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
+              <ProfileGate onFill={() => navigate("decision")} />
             ) : (
               <RefundCalc profile={profile} onChange={setProfile} />
             ))}

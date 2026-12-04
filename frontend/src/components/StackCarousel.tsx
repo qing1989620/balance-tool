@@ -56,18 +56,16 @@ export default function StackCarousel({ onOpen }: { onOpen: (id: string) => void
           if (abs > 1) return null;
 
           const style: CSSProperties = {
-            transform: `translate(-50%, -50%) translateX(${off * 46}%) rotateY(${off * -15}deg) scale(${
-              1 - abs * 0.12
+            transform: `translate(-50%, -50%) translateX(${off * 46}%) rotateY(${off * -14}deg) scale(${
+              1 - abs * 0.11
             })`,
-            opacity: off === 0 ? 1 : 0.72,
             zIndex: 30 - abs * 10,
-            filter: off === 0 ? "none" : "saturate(.82) brightness(.93)",
           };
 
           return (
             <article
               key={policy.id}
-              className={`stack-card${off === 0 ? " is-active" : ""}`}
+              className={`stack-card${off === 0 ? " is-active" : " is-dim"}`}
               style={style}
               onClick={() => (off === 0 ? onOpen(policy.id) : setIndex(i))}
               role="button"

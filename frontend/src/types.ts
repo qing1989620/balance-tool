@@ -326,33 +326,6 @@ export const emptyProfile = (): Profile => ({
   social_insurance_arrears: 0,
 });
 
-/**
- * 演示档案：只在用户主动点「载入示例数据」时使用。
- * 默认档案必须是全空，否则新用户一进来看到的是别人家的数字。
- */
-export const demoProfile = (): Profile => ({
-  name: "示例制造企业",
-  industry: "制造业",
-  established_years: 8,
-  start_score_tier: "S2",
-  deductions: [
-    { item_id: "D03", months: 3, times: 0 },
-    { item_id: "D01", months: 2, times: 0 },
-    { item_id: "D02", months: 2, times: 0 },
-  ],
-  zero_declaration_months: 0,
-  zero_declaration_reason: "留抵",
-  has_direct_d: false,
-  can_account_accurately: true,
-  excess_input_credit: 10000000,
-  new_excess_credit: 10000000,
-  input_ratio: 1,
-  has_fraud_record: false,
-  tax_penalty_times: 0,
-  enjoyed_immediate_refund: false,
-  social_insurance_arrears: 500000,
-});
-
 /** 用户是否已经填过任何能影响结果的信息。 */
 export function isProfileFilled(p: Profile): boolean {
   return Boolean(

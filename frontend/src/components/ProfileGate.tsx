@@ -2,18 +2,12 @@
  * 建档引导页。
  *
  * 新账号的档案是全空的，此时任何测算都没有意义——如果直接渲染，
- * 用户看到的是「别人的数字」。所以业务页面前加一道门：
- * 要么去填写，要么显式载入示例数据（并明确标注这是示例）。
+ * 用户看到的是「别人的数字」。所以业务页面前加一道门：先填写，才出结果。
+ * 平台不提供示例数据，避免把虚构数字当成推演结论。
  */
 import { Reveal } from "../motion";
 
-export default function ProfileGate({
-  onFill,
-  onDemo,
-}: {
-  onFill: () => void;
-  onDemo: () => void;
-}) {
+export default function ProfileGate({ onFill }: { onFill: () => void }) {
   return (
     <div className="gate-page">
       <Reveal>
@@ -45,14 +39,7 @@ export default function ProfileGate({
             <button className="btn" onClick={onFill}>
               去填写企业信息
             </button>
-            <button className="btn btn-ghost" onClick={onDemo}>
-              载入示例数据看看效果
-            </button>
           </div>
-
-          <p className="gate-note">
-            示例数据是虚构的「示例制造企业」，仅用于演示，可随时清空重填。
-          </p>
         </div>
       </Reveal>
     </div>
