@@ -42,10 +42,10 @@ export default function ProfileGate({
           </div>
 
           <div className="gate-actions">
-            <button className="btn-primary" onClick={onFill}>
+            <button className="btn" onClick={onFill}>
               去填写企业信息
             </button>
-            <button className="btn-ghost" onClick={onDemo}>
+            <button className="btn btn-ghost" onClick={onDemo}>
               载入示例数据看看效果
             </button>
           </div>

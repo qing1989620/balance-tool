@@ -22,3 +22,4 @@ papers/pdf/
 docs/*.pdf
 build/__pycache__/
 papers/analysis/*.json
+scripts/_raw/

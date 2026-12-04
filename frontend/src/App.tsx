@@ -13,10 +13,12 @@ import EconLab from "./pages/EconLab";
 import Login from "./pages/Login";
 import CPortal from "./pages/CPortal";
 import ProfileGate from "./components/ProfileGate";
+import StackCarousel from "./components/StackCarousel";
+import PolicyDetail from "./pages/PolicyDetail";
 
 type PageKey =
   | "dashboard" | "gallery" | "models" | "credit" | "refund" | "decision" | "qa"
-  | "cportal" | "login" | "econ";
+  | "cportal" | "login" | "econ" | "policy";
 
 const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
   {
@@ -49,7 +51,7 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
 ];
 
 const VALID_PAGES: PageKey[] = [
-  "dashboard", "gallery", "models", "econ", "credit", "refund", "decision", "qa", "cportal", "login",
+  "dashboard", "gallery", "models", "econ", "policy", "credit", "refund", "decision", "qa", "cportal", "login",
 ];
 
 function initialPage(): PageKey {
@@ -171,13 +173,20 @@ export default function App() {
     navigate("dashboard");
   };
 
-  const navigate = (next: PageKey) => {
+  const navigate = (next: PageKey, params?: Record<string, string>) => {
     setPage(next);
     const url = new URL(window.location.href);
     url.searchParams.set("page", next);
+    if (params) {
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    } else {
+      url.searchParams.delete("id");
+    }
     window.history.replaceState(null, "", url);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const policyId = new URLSearchParams(window.location.search).get("id") ?? "";
 
   if (booting) {
     return (
@@ -294,6 +303,16 @@ export default function App() {
 
       <main className="main" key={page}>
         <div className="page-enter">
+          {page === "dashboard" && (
+            <StackCarousel onOpen={(id) => navigate("policy", { id })} />
+          )}
+          {page === "policy" && (
+            <PolicyDetail
+              id={policyId}
+              onBack={() => navigate("gallery")}
+              onNavigate={(p) => navigate(p)}
+            />
+          )}
           {page === "dashboard" &&
             (needProfile ? (
               <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
