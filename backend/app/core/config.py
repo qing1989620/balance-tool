@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # 前端地址白名单，逗号分隔。局域网演示时把 http://192.168.x.x:5173 加进来
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # 允许公网页面访问本机/局域网后端（Chrome 私有网络访问限制的放行开关）。
+    # 仅本地演示时打开，生产环境必须保持 false。
+    allow_private_network: bool = False
+
     # LLM：成本优先，默认 deepseek-flash
     # 同时兼容 TAX_AGENT_*（agents/base.py 使用）与 LLM_* 两套命名
     llm_provider: str = Field(

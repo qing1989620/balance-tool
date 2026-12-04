@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import inspect
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -47,13 +48,20 @@ app = FastAPI(
     redoc_url=None,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["*"],
-)
+# Chrome 的私有网络访问（PNA）限制：公网页面请求 127.0.0.1 时，
+# 浏览器会发带 Access-Control-Request-Private-Network 的预检，服务端需显式允许。
+# Starlette 1.x 已内置该参数；旧版本没有则忽略（此时只能用隧道方案）。
+_cors_kwargs: dict = {
+    "allow_origins": settings.cors_origin_list,
+    "allow_credentials": True,
+    "allow_methods": ["GET", "POST", "OPTIONS"],
+    "allow_headers": ["*"],
+}
+if "allow_private_network" in inspect.signature(CORSMiddleware.__init__).parameters:
+    _cors_kwargs["allow_private_network"] = settings.allow_private_network
+
+app.add_middleware(CORSMiddleware, **_cors_kwargs)
+
 
 app.include_router(api_router, prefix=settings.api_prefix)
 
