@@ -29,13 +29,13 @@ def _cover(doc, meta):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(4)
-    r = p.add_run("政策适配与利益推演平台")
-    K._set_run_font(r, cn=K.HEAD_FONT, en=K.HEAD_FONT, size=30, bold=True, color=ACCENT)
+    r = p.add_run("税 无 遗 策")
+    K._set_run_font(r, cn=K.HEAD_FONT, en=K.HEAD_FONT, size=34, bold=True, color=ACCENT)
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(46)
-    r = p.add_run("C 端个人税务权益 · B 端机构信用与退税决策")
+    r = p.add_run("政策适配与利益推演平台 · 取「算无遗策」之意")
     K._set_run_font(r, cn=K.HEAD_FONT, en=K.HEAD_FONT, size=12, color=MUTED)
 
     # 细横线
@@ -95,7 +95,7 @@ def _doc_info(doc, meta):
              "凡是文档里出现的数字，都能在代码或数据文件里找到出处；凡是没做到的部分，也在第 16 章显式列出。")
 
     K.table(doc, ["项", "内容"], [
-        ["项目名称", "政策适配与利益推演平台"],
+        ["项目名称", "税无遗策（政策适配与利益推演平台）"],
         ["技术定位", "把政策文本转成可计算规则，把规则转成可复算推演，模型只负责把结果讲成人话"],
         ["代码规模", "后端 5,312 行 Python（含测试 444 行）；前端 5,700 行 TS/TSX/CSS；脚本 816 行"],
         ["接口数量", "43 个 REST 端点，统一前缀 `/api/v1`，其中 7 个为经济学曲线接口"],
@@ -134,6 +134,7 @@ def _revisions(doc):
         ["v0.9", "2026-12-03", "补入实测数据、负面结果与局限清单"],
         ["v1.0", "2026-12-04", "重写为完整技术文档，公式全部落到实现级，配公式索引"],
         ["v1.1", "2026-12-05", "增补第 7—9 章经济学原理；同步经济学曲线、政策轮播、部署实况"],
+        ["v1.2", "2026-12-05", "平台定名「税无遗策」；移动端改为顶栏加抽屉导航"],
     ], widths=[2.0, 3.2, 10.6], caption_text="版本历史")
     K.page_break(doc)
 
@@ -195,6 +196,8 @@ def _chapter1(doc):
     K.h(doc, 1, "第 1 章　项目定位与技术主张")
 
     K.h(doc, 2, "1.1　一句话定位")
+    K.p(doc, "平台取名**税无遗策**，取「算无遗策」之意：政策里的每一分钱、每一个时点，"
+             "都应当被算到，而不是靠经验估个大概。")
     K.p(doc, "这个平台做的事可以压成一句：**把政策文本变成可计算的规则，把规则变成可复算的推演，"
              "再让模型只负责把结果讲成人话。**")
     K.p(doc, "这句话里有两个刻意的取舍，值得展开。")

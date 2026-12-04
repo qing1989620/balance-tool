@@ -22,7 +22,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    app_name: str = "税信推演 API"
+    app_name: str = "税无遗策 API"
     app_version: str = "0.2.0"
     api_prefix: str = "/api/v1"
     debug: bool = False

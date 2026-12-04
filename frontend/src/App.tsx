@@ -193,7 +193,7 @@ export default function App() {
   if (booting) {
     return (
       <div className="boot-screen">
-        <img src="/logo.svg" alt="税信推演" className="boot-logo" />
+        <img src="/logo.svg" alt="税无遗策" className="boot-logo" />
         <span className="loading">
           <span className="dot" />
           <span className="dot" />
@@ -222,7 +222,7 @@ export default function App() {
   const currentLabel =
     page === "policy"
       ? "政策解读"
-      : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.key === page)?.label ?? "税信推演";
+      : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.key === page)?.label ?? "税无遗策";
 
   return (
     <div className={`shell${navOpen ? " nav-open" : ""}`}>
@@ -246,12 +246,12 @@ export default function App() {
       <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
         <div className="brand">
-          <img src="/logo.svg" alt="税信推演" className="brand-logo" />
+          <img src="/logo.svg" alt="税无遗策" className="brand-logo" />
           <div className="brand-text">
             <strong>
-              <ShimmerText>税信推演</ShimmerText>
+              <ShimmerText>税无遗策</ShimmerText>
             </strong>
-            <span>AI 决策工作台</span>
+            <span>政策适配与利益推演</span>
           </div>
           <button
             className="collapse-btn"
