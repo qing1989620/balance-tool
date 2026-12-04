@@ -228,3 +228,50 @@ pg_dump -U tax taxdb | gzip > /backup/tax-$(date +%F).sql.gz
 备选：Railway / Render 直接部署后端（配置已备好，`Procfile` 和 `railway.json` 都在仓库里）。免费额度够演示，缺点是冷启动慢、长期成本高。
 
 自有服务器更可控，推荐前者。
+
+---
+
+## 四、本次实际部署记录（2026-12-05）
+
+### 服务器
+| 项 | 值 |
+|---|---|
+| 实例 | 阿里云 ECS `i-2zedhkvx7q99ag7onrsu`，华北2（北京） |
+| 规格 | 2 vCPU / 2 GiB / 40 G 系统盘 / 3 Mbps |
+| 系统 | Ubuntu 26.04 LTS，Python 3.14.4 |
+| 公网 IP | 47.95.158.86 |
+
+### 目录与服务
+| 用途 | 路径 / 名称 |
+|---|---|
+| 代码 | `/opt/tax-credit-agent`（git clone，跟 main 分支） |
+| 虚拟环境 | `/opt/venv` |
+| 数据（SQLite） | `/opt/tax-data/app.db`，属主 `www-data` |
+| 环境变量 | `/opt/tax-credit-agent/backend/.env`，`600 www-data` |
+| 后端服务 | `tax-api.service` → `127.0.0.1:8000`，1 worker |
+| 反向代理 | nginx `:80`，`/api/` → `127.0.0.1:8000` |
+| 一键更新 | `/opt/deploy.sh` |
+
+两个部署期踩过的坑：
+1. `requirements.txt` 漏了 `sqlalchemy`，全新机器启动即失败（已修）。
+2. `.env` 若为 `600 root`，以 `www-data` 运行的服务读不到，报 `PermissionError`（已 `chown www-data`）。
+
+### 前端与 API 的连接方式
+Vercel 侧用 **同源反向代理**，浏览器只访问 `https://www.fruitscope.cn/api/*`：
+
+```json
+"rewrites": [
+  { "source": "/api/:path*", "destination": "http://47.95.158.86/api/:path*" },
+  { "source": "/(.*)", "destination": "/index.html" }
+]
+```
+
+这样做的三个好处：不触发 HTTPS→HTTP 混合内容拦截、不需要 CORS 白名单、
+目标 Host 是 IP 因而不受域名备案拦截影响。代价是流量绕一次 Vercel，适合当前阶段。
+
+### 待办
+1. **阿里云安全组放行入方向 TCP 80 / 443**（当前 80 不通，Vercel 代理会超时）。
+2. 域名备案完成后，把 `api.fruitscope.cn` A 记录指向 47.95.158.86，
+   用 `certbot --nginx -d api.fruitscope.cn` 签证书，再把 Vercel 的 destination 换成
+   `https://api.fruitscope.cn/api/:path*`，去掉绕行。
+3. root 口令曾在聊天中明文出现，部署完成后应立即更换，并建议改用密钥登录。
