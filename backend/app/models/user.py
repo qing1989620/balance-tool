@@ -57,6 +57,7 @@ class UserProfile(Base):
     social_insurance: Mapped[float] = mapped_column(Float, default=0.0)    # 三险一金个人缴纳
     city_tier: Mapped[str] = mapped_column(String(8), default="tier1")    # 房租扣除档
     has_housing_loan: Mapped[bool] = mapped_column(Boolean, default=False)
+    has_housing_rent: Mapped[bool] = mapped_column(Boolean, default=False)  # 是否实际有住房租金支出
     children_count: Mapped[int] = mapped_column(Integer, default=0)       # 3 岁以下
     student_count: Mapped[int] = mapped_column(Integer, default=0)        # 3 岁至博士
     elderly_count: Mapped[int] = mapped_column(Integer, default=0)        # 60 岁以上

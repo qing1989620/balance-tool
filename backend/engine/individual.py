@@ -148,6 +148,10 @@ def _compute_items(profile: dict[str, Any], declared_codes: set[str]) -> list[De
         ))
 
     has_loan = bool(profile.get("has_housing_loan"))
+    # 关键：不能用「没有房贷」反推「一定在租房」。
+    # 新用户什么都没填时，替他假设租房会凭空多出 1.8 万扣除额，
+    # 属于把平台的假设当成用户的事实。必须由用户显式勾选。
+    has_rent = bool(profile.get("has_housing_rent", False))
     tier = str(profile.get("city_tier", "tier1"))
     rent_rule = DEDUCTIONS["housing_rent"]
     rent_monthly = rent_rule["monthly_by_tier"].get(tier, 1500)
@@ -159,12 +163,13 @@ def _compute_items(profile: dict[str, Any], declared_codes: set[str]) -> list[De
             annual=rule["monthly_per_unit"] * 12, basis="首套住房贷款", declared="housing_loan" in declared_codes,
             note=rule["note"] + "；与住房租金不可同时享受",
         ))
-    else:
+    elif has_rent:
         items.append(DeductionItem(
             code="housing_rent", name=rent_rule["name"], monthly=rent_monthly,
             annual=rent_monthly * 12, basis=f"{tier} 档租金标准",
             declared="housing_rent" in declared_codes, note=rent_rule["note"],
         ))
+    # 两者都没勾：不列住房项，等用户自己声明
 
     return items
 

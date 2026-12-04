@@ -211,6 +211,7 @@ export interface CProfile {
   social_insurance: number;
   city_tier: "tier1" | "tier2" | "tier3";
   has_housing_loan: boolean;
+  has_housing_rent: boolean;
   children_count: number;
   student_count: number;
   elderly_count: number;
@@ -307,6 +308,29 @@ export const DEDUCTION_LABELS: Record<string, string> = {
 };
 
 export const emptyProfile = (): Profile => ({
+  name: "",
+  industry: "其他",
+  established_years: 0,
+  start_score_tier: "S1",
+  deductions: [],
+  zero_declaration_months: 0,
+  zero_declaration_reason: "留抵",
+  has_direct_d: false,
+  can_account_accurately: true,
+  excess_input_credit: 0,
+  new_excess_credit: 0,
+  input_ratio: 1,
+  has_fraud_record: false,
+  tax_penalty_times: 0,
+  enjoyed_immediate_refund: false,
+  social_insurance_arrears: 0,
+});
+
+/**
+ * 演示档案：只在用户主动点「载入示例数据」时使用。
+ * 默认档案必须是全空，否则新用户一进来看到的是别人家的数字。
+ */
+export const demoProfile = (): Profile => ({
   name: "示例制造企业",
   industry: "制造业",
   established_years: 8,
@@ -328,6 +352,23 @@ export const emptyProfile = (): Profile => ({
   enjoyed_immediate_refund: false,
   social_insurance_arrears: 500000,
 });
+
+/** 用户是否已经填过任何能影响结果的信息。 */
+export function isProfileFilled(p: Profile): boolean {
+  return Boolean(
+    p.name.trim() ||
+      p.established_years > 0 ||
+      p.deductions.length > 0 ||
+      p.new_excess_credit > 0 ||
+      p.excess_input_credit > 0 ||
+      p.social_insurance_arrears > 0 ||
+      p.zero_declaration_months > 0 ||
+      p.has_direct_d ||
+      p.has_fraud_record ||
+      p.tax_penalty_times > 0 ||
+      p.enjoyed_immediate_refund
+  );
+}
 
 
 /** 经济学曲线接口的通用返回：不同曲线字段不同，统一用可索引对象承接。 */

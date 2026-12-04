@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from engine import cashflow, credit, refund
+from engine import cashflow, credit, individual, refund
 from engine.models import CreditGrade, DeductionInput, EnterpriseProfile, Industry
 
 
@@ -127,3 +127,27 @@ class TestDecision:
         decision = cashflow.simulate(make_profile())
         for path in decision.paths:
             assert path.net_cash == pytest.approx(path.refund - path.cost)
+
+
+def test_empty_profile_has_no_housing_deduction():
+    """新用户什么都没填时，不能凭空多出住房租金扣除。"""
+    check = individual.deduction_check({})
+    codes = {i.code for i in check.items}
+    assert "housing_rent" not in codes
+    assert "housing_loan" not in codes
+    assert check.total_annual == 0
+
+
+def test_housing_rent_requires_explicit_flag():
+    """只有显式声明租房，才计入住房租金。"""
+    check = individual.deduction_check({"has_housing_rent": True, "city_tier": "tier1"})
+    rent = next(i for i in check.items if i.code == "housing_rent")
+    assert rent.annual == 1500 * 12
+
+
+def test_housing_loan_takes_priority_over_rent():
+    """房贷与租金互斥，同时勾选时以贷款为准。"""
+    check = individual.deduction_check({"has_housing_loan": True, "has_housing_rent": True})
+    codes = {i.code for i in check.items}
+    assert "housing_loan" in codes
+    assert "housing_rent" not in codes

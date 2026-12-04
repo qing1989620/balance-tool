@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api";
-import { emptyProfile, type Meta, type Profile } from "./types";
+import { demoProfile, emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
 import { ScrollProgressBar, ShimmerText, Stagger } from "./motion";
 import Dashboard from "./pages/Dashboard";
 import CreditCheck from "./pages/CreditCheck";
@@ -12,6 +12,7 @@ import ModelLab from "./pages/ModelLab";
 import EconLab from "./pages/EconLab";
 import Login from "./pages/Login";
 import CPortal from "./pages/CPortal";
+import ProfileGate from "./components/ProfileGate";
 
 type PageKey =
   | "dashboard" | "gallery" | "models" | "credit" | "refund" | "decision" | "qa"
@@ -121,6 +122,26 @@ export default function App() {
   const [user, setUser] = useState<{ id: string; username: string; display_name: string } | null>(null);
   const [booting, setBooting] = useState(true);
 
+  // 档案按用户隔离存在本地：刷新不丢，换账号不串
+  useEffect(() => {
+    if (!user) return;
+    const raw = localStorage.getItem(`tca_profile_${user.id}`);
+    if (!raw) {
+      setProfile(emptyProfile());
+      return;
+    }
+    try {
+      setProfile({ ...emptyProfile(), ...(JSON.parse(raw) as Profile) });
+    } catch {
+      setProfile(emptyProfile());
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    localStorage.setItem(`tca_profile_${user.id}`, JSON.stringify(profile));
+  }, [profile, user?.id]);
+
   useEffect(() => {
     api.meta().then(setMeta).catch(() => setMeta(null));
   }, []);
@@ -136,6 +157,8 @@ export default function App() {
       .catch(() => setToken(""))
       .finally(() => setBooting(false));
   }, []);
+
+  const needProfile = !isProfileFilled(profile);
 
   const doLogout = async () => {
     try {
@@ -271,12 +294,27 @@ export default function App() {
 
       <main className="main" key={page}>
         <div className="page-enter">
-          {page === "dashboard" && <Dashboard profile={profile} onNavigate={navigate} />}
+          {page === "dashboard" &&
+            (needProfile ? (
+              <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
+            ) : (
+              <Dashboard profile={profile} onNavigate={navigate} />
+            ))}
           {page === "gallery" && <PolicyGallery />}
           {page === "models" && <ModelLab profile={profile} />}
           {page === "econ" && <EconLab />}
-          {page === "credit" && <CreditCheck profile={profile} onChange={setProfile} />}
-          {page === "refund" && <RefundCalc profile={profile} onChange={setProfile} />}
+          {page === "credit" &&
+            (needProfile ? (
+              <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
+            ) : (
+              <CreditCheck profile={profile} onChange={setProfile} />
+            ))}
+          {page === "refund" &&
+            (needProfile ? (
+              <ProfileGate onFill={() => navigate("decision")} onDemo={() => setProfile(demoProfile())} />
+            ) : (
+              <RefundCalc profile={profile} onChange={setProfile} />
+            ))}
           {page === "decision" && <Decision profile={profile} onChange={setProfile} />}
           {page === "qa" && <PolicyQA />}
           {page === "login" && <CPortal displayName={user.display_name} />}

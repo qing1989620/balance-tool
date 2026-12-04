@@ -14,6 +14,7 @@ const EMPTY: CProfile = {
   social_insurance: 0,
   city_tier: "tier1",
   has_housing_loan: false,
+  has_housing_rent: false,
   children_count: 0,
   student_count: 0,
   elderly_count: 0,
@@ -205,6 +206,14 @@ export default function CPortal({ displayName }: { displayName: string }) {
                 onChange={(e) => setProfile({ ...profile, has_housing_loan: e.target.checked })}
               />
               有首套住房贷款（勾选后不能同时享受房租）
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={profile.has_housing_rent}
+                onChange={(e) => setProfile({ ...profile, has_housing_rent: e.target.checked })}
+              />
+              实际支付住房租金（未勾选则不计入，避免替你假设）
             </label>
             <label className="check">
               <input

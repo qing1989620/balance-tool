@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isProfileFilled } from "../types";
 import { runFull } from "../api";
 import type { FullResult, Profile } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
@@ -34,6 +35,11 @@ export default function Decision({
   const [error, setError] = useState("");
 
   const run = async () => {
+    if (!isProfileFilled(profile)) {
+      setError("请至少填写行业、经营年限和新增留抵税额，空档案推演出来没有意义。");
+      setData(null);
+      return;
+    }
     setLoading(true);
     setError("");
     try {

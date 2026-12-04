@@ -116,4 +116,25 @@ def init_db() -> None:
     from app.models import user  # noqa: F401, PLC0415
 
     Base.metadata.create_all(bind=engine)
+    _migrate_lightweight()
     _initialized = True
+
+
+def _migrate_lightweight() -> None:
+    """给已存在的表补新增列。
+
+    create_all 不会修改已有表结构，因此新增字段必须显式 ALTER。
+    只处理列清单里登记过的项，避免"自动迁移"带来的不可控行为。
+    """
+    if engine.dialect.name != "sqlite":
+        return
+    from sqlalchemy import text  # noqa: PLC0415
+
+    pending = [
+        ("user_profiles", "has_housing_rent", "BOOLEAN DEFAULT 0 NOT NULL"),
+    ]
+    with engine.begin() as conn:
+        for table, column, ddl in pending:
+            cols = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
+            if cols and column not in cols:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))

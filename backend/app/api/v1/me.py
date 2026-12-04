@@ -28,6 +28,7 @@ class ProfileIn(BaseModel):
     social_insurance: float = Field(default=0, ge=0, le=10_000_000)
     city_tier: str = Field(default="tier1", pattern="^(tier1|tier2|tier3)$")
     has_housing_loan: bool = False
+    has_housing_rent: bool = False
     children_count: int = Field(default=0, ge=0, le=10)
     student_count: int = Field(default=0, ge=0, le=10)
     elderly_count: int = Field(default=0, ge=0, le=10)
@@ -69,6 +70,7 @@ def _profile_dict(profile: UserProfile) -> dict[str, Any]:
         "social_insurance": profile.social_insurance,
         "city_tier": profile.city_tier,
         "has_housing_loan": profile.has_housing_loan,
+        "has_housing_rent": profile.has_housing_rent,
         "children_count": profile.children_count,
         "student_count": profile.student_count,
         "elderly_count": profile.elderly_count,
