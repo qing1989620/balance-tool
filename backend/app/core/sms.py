@@ -58,8 +58,12 @@ def send(phone: str, code: str) -> dict[str, object]:
     if driver == "mock":
         logger.warning("[SMS-MOCK] phone=%s code=%s（仅本地/演示可用）", phone, code)
         payload: dict[str, object] = {"provider": "mock"}
-        if settings.sms_dev_mode:
+        # 双重条件：dev_mode 之外还要求 DEBUG=true。
+        # 生产误开一个开关就把验证码回给调用方，等于谁都能登别人的号。
+        if settings.sms_dev_mode and settings.debug:
             payload["dev_code"] = code
+        elif settings.sms_dev_mode:
+            logger.error("[SMS-MOCK] SMS_DEV_MODE 在非 DEBUG 环境被忽略：验证码只写日志，不随响应返回")
         return payload
 
     if driver == "http":
