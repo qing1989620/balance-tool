@@ -5,9 +5,9 @@
  * 1. 不自动写入档案 —— 识别错一个数字，后面所有测算都跟着错，必须由人确认。
  * 2. 保留原文与行内片段 —— 用户能一眼看出"这个数是从哪来的"。
  */
-import { useRef, useState } from "react";
-import { errText, ocrExtract } from "../api";
-import type { OcrFieldSuggestion, OcrResult } from "../types";
+import { useEffect, useRef, useState } from "react";
+import { errText, ocrExtract, ocrStatus } from "../api";
+import type { OcrFieldSuggestion, OcrResult, OcrStatus } from "../types";
 
 export default function OcrImport({
   onApply,
@@ -23,6 +23,20 @@ export default function OcrImport({
   const [applied, setApplied] = useState<string[]>([]);
   const [showText, setShowText] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [status, setStatus] = useState<OcrStatus | null>(null);
+
+  // 进来先问一次通不通。未开通就直接禁用上传 —— 让人选完图再被 503 打回很糟。
+  useEffect(() => {
+    let alive = true;
+    ocrStatus()
+      .then((s) => alive && setStatus(s))
+      .catch(() => alive && setStatus(null));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const blocked = status !== null && !status.enabled;
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -59,7 +73,8 @@ export default function OcrImport({
         <button
           className="btn-ghost"
           onClick={() => inputRef.current?.click()}
-          disabled={loading}
+          disabled={loading || blocked}
+          title={blocked ? "文字识别服务未开通" : undefined}
         >
           {loading ? "识别中…" : "上传图片"}
         </button>
@@ -72,6 +87,12 @@ export default function OcrImport({
         />
       </div>
 
+      {blocked ? (
+        <div className="ocr-hint">
+          文字识别服务尚未开通（当前通道：{status?.provider || "none"}）。请先手动填写，
+          或联系管理员在后台配置 OCR 通道。
+        </div>
+      ) : null}
       {disabledHint ? <div className="ocr-hint">{disabledHint}</div> : null}
       {fileName ? <div className="ocr-file">已选择：{fileName}</div> : null}
       {error ? <div className="callout warn" style={{ marginTop: 8 }}>{error}</div> : null}

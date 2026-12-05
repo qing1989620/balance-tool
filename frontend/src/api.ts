@@ -14,6 +14,7 @@ import type {
   KnowledgeGraph,
   MaterialsCheck,
   OcrResult,
+  OcrStatus,
   PolicyChanges,
   ReportAggregate,
   PensionResult,
@@ -292,6 +293,10 @@ export const api = {
 };
 
   /** 扫描录入：multipart 上传，不能复用 request()（它会强制 JSON Content-Type） */
+export async function ocrStatus(): Promise<OcrStatus> {
+  return request<OcrStatus>("/ocr/status");
+}
+
 export async function ocrExtract(file: File): Promise<OcrResult> {
   const form = new FormData();
   form.append("file", file);

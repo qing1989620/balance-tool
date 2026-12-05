@@ -80,7 +80,8 @@ class Settings(BaseSettings):
 
     # 文字识别（扫描录入）。
     # 默认 none：接口存在但明确报未开通，避免用户传了图片却拿到空结果。
-    ocr_provider: str = "none"          # none | mock | baidu | http
+    # 故意不提供 mock 驱动：识别结果会变成档案里的数字建议，不能有虚构票据。
+    ocr_provider: str = "none"          # none | baidu | http
     ocr_baidu_api_key: str = ""
     ocr_baidu_secret_key: str = ""
     ocr_http_url: str = ""

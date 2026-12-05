@@ -523,6 +523,13 @@ export interface ReportAggregate {
 }
 
 /** ---------- 扫描录入 ---------- */
+export interface OcrStatus {
+  enabled: boolean;
+  provider: string;
+  max_bytes: number;
+  note: string;
+}
+
 export interface OcrFieldSuggestion {
   field: string;
   label: string;

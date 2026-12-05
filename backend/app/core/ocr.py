@@ -5,12 +5,16 @@
 
 驱动（OCR_PROVIDER）：
 - none    未开通，接口明确报"未开通"，不静默返回空串
-- mock    本地/演示：返回一段固定的样例文本，便于把上传→解析→确认的链路走通
 - baidu   百度智能云 OCR（通用文字识别·高精度版），OAuth token 缓存
 - http    通用网关：POST base64 图片，期望回 {"text": "..."}
 
 为什么默认百度：token 是 OAuth client_credentials，一次取到可复用 29 天，
 签名逻辑比 TC3-HMAC-SHA256 简单得多，出错面小。换成腾讯云只需加一个分支。
+
+为什么没有 mock 驱动：识别结果会直接变成用户档案里的数字建议，一条假票据
+就能让整套测算建立在虚构数据上。演示要用示例，走 frontend 的 DemoModal
+（标注"演示示例"且不写档案）；测试要固定输入，走 tests/fixtures 下的夹具文本。
+生产可达路径里不允许出现任何虚构票据。
 """
 
 from __future__ import annotations
@@ -37,37 +41,28 @@ class OcrError(RuntimeError):
     """识别失败。message 面向用户，中文。"""
 
 
+# 已下线的驱动名。老配置里若还留着，按"未开通"处理并提示，
+# 而不是悄悄降级成一个看起来能用的假识别通道。
+_RETIRED = {"mock"}
+
+
 def provider() -> str:
-    return (settings.ocr_provider or "").strip().lower() or "none"
+    name = (settings.ocr_provider or "").strip().lower() or "none"
+    if name in _RETIRED:
+        logger.warning(
+            "[OCR] OCR_PROVIDER=%s 已下线（不提供任何虚构识别结果），按未开通处理", name
+        )
+        return "none"
+    return name
 
 
 def enabled() -> bool:
     return provider() not in {"", "none"}
 
 
-MOCK_TEXT = """增值税纳税申报表（一般纳税人适用）
-纳税人名称：某某制造有限公司
-税款所属期：2026年11月
-营业收入 28,650,000.00
-销项税额 3,724,500.00
-进项税额 4,180,300.00
-期末留抵税额 1,260,000.00
-从业人数 86
-社保费欠缴金额 42,000.00
-"""
-
-
 def extract_text(image_bytes: bytes, filename: str = "") -> dict[str, object]:
     """识别图片里的文字。返回 {text, provider, lines}。"""
     driver = provider()
-
-    if driver == "mock":
-        logger.info("[OCR-MOCK] 收到图片 %s bytes=%d，返回样例文本", filename, len(image_bytes))
-        return {
-            "text": MOCK_TEXT,
-            "provider": "mock",
-            "lines": len([l for l in MOCK_TEXT.splitlines() if l.strip()]),
-        }
 
     if not image_bytes:
         raise OcrError("图片是空的，请重新上传")

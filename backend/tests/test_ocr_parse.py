@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 from engine import ocr_parse
 
@@ -67,11 +68,31 @@ def test_no_number_means_no_suggestion() -> None:
     assert r["suggest_count"] == 0
 
 
-def test_mock_document_end_to_end() -> None:
-    from app.core.ocr import MOCK_TEXT
+def test_sample_ticket_end_to_end() -> None:
+    """整张示例票据的端到端解析。
 
-    r = ocr_parse.parse(MOCK_TEXT, today=date(2026, 12, 6))
+    示例文本放在 tests/fixtures 下，只作为测试夹具存在 —— 生产代码里
+    没有任何"假票据"常量，避免上线后被当成真实识别结果。
+    """
+    sample = (Path(__file__).parent / "fixtures" / "ocr_sample_ticket.txt").read_text("utf-8")
+
+    r = ocr_parse.parse(sample, today=date(2026, 12, 6))
     fields = {f["field"]: f["value"] for f in r["fields"]}
     assert fields["excess_input_credit"] == 1_260_000.0
     assert fields["social_insurance_arrears"] == 42_000.0
     assert fields["name"].startswith("某某制造")
+
+
+def test_mock_driver_retired() -> None:
+    """旧配置里的 OCR_PROVIDER=mock 必须按"未开通"处理，不能返回任何虚构文本。"""
+    from app.core import ocr
+    from app.core.config import settings
+
+    original = settings.ocr_provider
+    try:
+        settings.ocr_provider = "mock"
+        assert ocr.provider() == "none"
+        assert ocr.enabled() is False
+        assert not hasattr(ocr, "MOCK_TEXT")
+    finally:
+        settings.ocr_provider = original
