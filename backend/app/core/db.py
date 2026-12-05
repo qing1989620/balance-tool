@@ -54,6 +54,12 @@ def _resolve_url() -> tuple[str, bool]:
     if not raw:
         return f"sqlite:///{_sqlite_path()}", True
 
+    # 显式给了 sqlite:// 的连接串也必须走 SQLite 分支。
+    # 否则会漏掉 WAL 与外键 PRAGMA，还会被下面塞一个 pysqlite 不认识的 sslmode
+    # （线上实测报 SAWarning，日志噪声之外更麻烦的是并发写没走 WAL）。
+    if raw.startswith("sqlite"):
+        return raw, True
+
     # Vercel/Neon 等常给 postgres://，SQLAlchemy 需要 postgresql+psycopg://
     if raw.startswith("postgres://"):
         raw = raw.replace("postgres://", "postgresql+psycopg://", 1)
