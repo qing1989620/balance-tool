@@ -12,7 +12,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,6 +23,50 @@ from typing import Any
 DATA = Path(__file__).resolve().parent.parent / "data"
 CORPUS_INDEX = DATA / "policies_corpus" / "index.json"
 BASELINE = DATA / "policy_baseline.json"
+# 自动检测的"上次结果"。刻意与基线分开：
+# 基线是人工核验过的口径依据，自动检测只是"跟上次比有没有动"，两者不能混。
+STATE = DATA / "policy_watch_state.json"
+
+_UA = "Mozilla/5.0 (compatible; tax-credit-agent policy-watch)"
+
+# 正文抽取：够用的启发式。指纹只用于自我比对，
+# 不要求与采集脚本一致（那需要完全相同的解析链，反而更脆）。
+_STRIP_BLOCKS = re.compile(r"<(script|style|noscript)[^>]*>.*?</\1>", re.S | re.I)
+_TAGS = re.compile(r"<[^>]+>")
+_SPACES = re.compile(r"[ \t\r\f\v\u3000]+")
+_BLANKS = re.compile(r"\n{2,}")
+
+
+def fetch_signature(url: str, timeout: int = 20) -> dict[str, Any]:
+    """抓一个页面，返回正文指纹。失败抛异常，由调用方记录。"""
+    req = urllib.request.Request(url, headers={"User-Agent": _UA})  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        raw = resp.read()
+        charset = resp.headers.get_content_charset() or "utf-8"
+
+    html = raw.decode(charset, "ignore")
+    text = _STRIP_BLOCKS.sub(" ", html)
+    text = _TAGS.sub("\n", text)
+    text = _SPACES.sub(" ", text)
+    text = "\n".join(line.strip() for line in text.split("\n") if line.strip())
+    text = _BLANKS.sub("\n", text)
+
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    return {"sha256_16": digest, "chars": len(text), "fetched_at": _now()}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def load_state() -> dict[str, Any]:
+    if not STATE.exists():
+        return {"last_run_at": None, "items": {}, "history": []}
+    return json.loads(STATE.read_text(encoding="utf-8"))
+
+
+def _save_state(state: dict[str, Any]) -> None:
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def load_index() -> list[dict[str, Any]]:
@@ -106,4 +153,108 @@ def diff(index: list[dict[str, Any]] | None = None, baseline: dict[str, Any] | N
             else f"检测到 {total_changes} 处原文变化，需人工重新核验后再更新规则库"
         ),
         "note": "只报警、不改规则库：原文变化不等于口径变化，自动改规则会把错的口径带上线。",
+    }
+
+
+def auto_check(urls: dict[str, str] | None = None, timeout: int = 20) -> dict[str, Any]:
+    """自动检测：抓原文、算指纹、与上次结果比对。
+
+    urls 是 {doc_id: url}，默认从语料索引取。首次运行只建立快照、不报变更；
+    之后每次与上一次的快照比——"自上次检测以来说明有没有动过"。
+    只看自己两次快照之间的差异，不去猜与人工基线的字符级对应关系。
+    """
+    if urls is None:
+        urls = {item["id"]: item.get("url", "") for item in load_index()}
+
+    state = load_state()
+    previous: dict[str, Any] = state.get("items") or {}
+
+    current: dict[str, Any] = {}
+    changed: list[dict[str, Any]] = []
+    added: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+
+    for doc_id, url in urls.items():
+        if not url:
+            errors.append({"id": doc_id, "error": "索引里没有 url"})
+            continue
+        try:
+            sig = fetch_signature(url, timeout=timeout)
+        except Exception as exc:  # noqa: BLE001
+            errors.append({"id": doc_id, "error": str(exc)[:160]})
+            continue
+
+        current[doc_id] = {**sig, "url": url}
+        old = previous.get(doc_id)
+        if old is None:
+            if previous:
+                added.append({"id": doc_id, "chars": sig["chars"]})
+            continue
+        if old.get("sha256_16") != sig["sha256_16"]:
+            changed.append(
+                {
+                    "id": doc_id,
+                    "old_chars": old.get("chars", 0),
+                    "new_chars": sig["chars"],
+                    "char_delta": int(sig["chars"]) - int(old.get("chars") or 0),
+                    "url": url,
+                }
+            )
+
+    removed = [
+        {"id": doc_id, "url": v.get("url", "")}
+        for doc_id, v in previous.items()
+        if doc_id not in current and doc_id not in {e["id"] for e in errors}
+    ]
+
+    first_run = not previous
+    result = {
+        "last_run_at": _now(),
+        "first_run": first_run,
+        "documents": len(current),
+        "changed": changed,
+        "added": added,
+        "removed": removed,
+        "errors": errors,
+        "verdict": (
+            "首次自动检测已建立快照，下次运行开始比对"
+            if first_run
+            else (
+                "自上次检测以来原文无变化"
+                if not (changed or added or removed)
+                else f"自上次检测以来有 {len(changed) + len(added) + len(removed)} 处变化，需人工核验"
+            )
+        ),
+    }
+
+    state["items"] = current
+    state["last_run_at"] = result["last_run_at"]
+    history = state.get("history") or []
+    history.insert(
+        0,
+        {
+            "at": result["last_run_at"],
+            "documents": len(current),
+            "changed": len(changed),
+            "added": len(added),
+            "removed": len(removed),
+            "errors": len(errors),
+        },
+    )
+    state["history"] = history[:30]
+    _save_state(state)
+    return result
+
+
+def auto_status() -> dict[str, Any]:
+    """给接口用的自动检测现状：最近一次时间、变化数、历史。"""
+    state = load_state()
+    history = state.get("history") or []
+    latest = history[0] if history else None
+    return {
+        "last_run_at": state.get("last_run_at"),
+        "last_summary": latest,
+        "history": history[:7],
+        "documents": len(state.get("items") or {}),
+        "has_alert": bool(latest and (latest.get("changed") or latest.get("added") or latest.get("removed"))),
     }

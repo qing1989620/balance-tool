@@ -267,6 +267,44 @@ export default function PolicyTimeline() {
             <p className="muted" style={{ fontSize: 11, lineHeight: 1.7, marginTop: 8 }}>
               {changes?.note ?? "只报警、不改规则库。"}
             </p>
+
+            {changes?.auto ? (
+              <div className="auto-check">
+                <div className="auto-check-head">
+                  每日自动检测
+                  <small>定时抓原文算指纹，与上次比对</small>
+                </div>
+                {!changes.auto.last_run_at ? (
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    尚未运行。服务器定时任务会在每天 07:30 抓一次原文；也可手动执行
+                    <code>scripts/policy_watch_cron.py</code>。
+                  </div>
+                ) : (
+                  <>
+                    <div className={`auto-check-line${changes.auto.has_alert ? " alert" : ""}`}>
+                      最近一次 <strong>{changes.auto.last_run_at.slice(0, 16).replace("T", " ")}</strong>
+                      ，抓取 {changes.auto.last_summary?.documents ?? changes.auto.documents} 份
+                      {changes.auto.last_summary?.errors
+                        ? `，${changes.auto.last_summary.errors} 份抓取失败`
+                        : ""}
+                      。{changes.auto.has_alert
+                        ? `发现变更 ${changes.auto.last_summary?.changed ?? 0}、新增 ${changes.auto.last_summary?.added ?? 0}、移除 ${changes.auto.last_summary?.removed ?? 0}，需人工核验。`
+                        : "自上次检测以来原文无变化。"}
+                    </div>
+                    {changes.auto.history.length > 1 ? (
+                      <div className="auto-check-hist">
+                        {changes.auto.history.slice(1, 6).map((h) => (
+                          <span key={h.at} className={h.changed + h.added + h.removed > 0 ? "on" : ""}>
+                            {h.at.slice(5, 10)}
+                            {h.changed + h.added + h.removed > 0 ? ` · ${h.changed + h.added + h.removed} 处` : " · 无变化"}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            ) : null}
           </Reveal>
 
           <Reveal variant="fade-up" className="card">

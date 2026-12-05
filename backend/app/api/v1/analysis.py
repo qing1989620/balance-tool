@@ -124,7 +124,13 @@ def knowledge_graph() -> dict[str, Any]:
 
 @router.get("/policy-changes")
 def policy_changes() -> dict[str, Any]:
-    """原文变更检测：比对当前语料哈希与人工确认过的基线。只报警，不改规则库。"""
+    """原文变更检测。
+
+    两条线一起给：
+    - 语料 vs 人工基线（diff）：口径依据有没有被换掉
+    - 每日自动抓取的自我比对（auto_status）：最近一次跑没跑、有没有动
+    都只报警，不改规则库。
+    """
     from engine import policy_watch  # noqa: PLC0415
 
-    return policy_watch.diff()
+    return {**policy_watch.diff(), "auto": policy_watch.auto_status()}

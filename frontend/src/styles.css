@@ -2598,6 +2598,41 @@ a.btn-ghost {
 .chg-list .mono { font-size: 10px; color: hsl(var(--color-text-tertiary)); flex: none; }
 .chg-list em { margin-left: auto; font-style: normal; font-size: 10px; color: hsl(var(--color-accent-ink)); white-space: nowrap; }
 
+/* ================= 每日自动检测 ================= */
+.auto-check {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed hsl(var(--color-border-soft));
+}
+.auto-check-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.auto-check-head small { font-weight: 400; font-size: 10.5px; color: hsl(var(--color-text-tertiary)); }
+.auto-check-line { font-size: 11.5px; line-height: 1.75; color: hsl(var(--color-text-secondary)); }
+.auto-check-line.alert { color: hsl(var(--color-warn, #a15c00)); }
+.auto-check-hist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.auto-check-hist span {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: hsl(var(--color-bg-subtle));
+  color: hsl(var(--color-text-tertiary));
+}
+.auto-check-hist span.on { background: hsl(var(--color-warn-soft, #fff4e5)); color: hsl(var(--color-warn, #a15c00)); }
+.auto-check code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  margin-left: 4px;
+  border-radius: 4px;
+  background: hsl(var(--color-bg-subtle));
+}
+
 /* ================= 报告里的材料清单 ================= */
 .report-material { margin-top: 12px; }
 .report-material .badge { margin-left: 8px; font-size: 9.5px; padding: 1px 6px; border-radius: 999px; background: hsl(var(--color-bg-subtle)); color: hsl(var(--color-text-secondary)); font-weight: 400; }

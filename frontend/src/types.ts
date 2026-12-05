@@ -452,6 +452,23 @@ export interface PolicyChanges {
   total_changes: number;
   verdict: string;
   note: string;
+  /** 每日定时抓取原文的自我比对结果 */
+  auto?: PolicyAutoCheck;
+}
+
+export interface PolicyAutoCheck {
+  last_run_at: string | null;
+  last_summary: {
+    at: string;
+    documents: number;
+    changed: number;
+    added: number;
+    removed: number;
+    errors: number;
+  } | null;
+  history: { at: string; documents: number; changed: number; added: number; removed: number; errors: number }[];
+  documents: number;
+  has_alert: boolean;
 }
 
 /** ---------- 备查材料 ---------- */
