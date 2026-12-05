@@ -6,6 +6,9 @@ __pycache__/
 backend/data/app.db
 backend/data/app.db-wal
 backend/data/app.db-shm
+
+# 自动检测的运行时状态（每台机器自己攒，不进仓库，否则 pull 时和工作树撞车）
+backend/data/policy_watch_state.json
 runtime/traces/*.json
 runtime/tasks/*.json
 frontend/node_modules/

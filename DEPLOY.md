@@ -213,6 +213,30 @@ pg_dump -U tax taxdb | gzip > /backup/tax-$(date +%F).sql.gz
 0 3 * * * cp /srv/tax-credit/backend/data/app.db /backup/app-$(date +\%F).db
 ```
 
+### 政策原文自动检测（已配置，2026-12-06）
+
+每天 07:30 抓一次 29 份政策原文，算正文指纹，与上一次快照比对，结果写进
+`backend/data/policy_watch_state.json`（运行时文件，已 gitignore）。**只报警，不改规则库**。
+
+```bash
+# 单元文件
+/etc/systemd/system/tax-policy-watch.service
+/etc/systemd/system/tax-policy-watch.timer
+
+# 查看下次运行时间
+systemctl list-timers tax-policy-watch.timer
+
+# 立刻跑一次（约 10 秒，28–29 个页面）
+systemctl start tax-policy-watch.service
+journalctl -u tax-policy-watch.service -n 20 --no-pager
+
+# 结果也会出现在「政策时间线」页的「每日自动检测」区块
+```
+
+失败排查：某份原文抓不到会记进 `errors` 且**保留上次快照**，不会误报"新增"；
+如果长期 404，说明政策原文链接失效（`c-iit-law` 就遇到过，已从 gov.cn 换到税务总局页面），
+去 `backend/data/policies_corpus/index.json` 与 `scripts/crawl_policies.py` 同步改 `url`。
+
 ---
 
 ## 五、Vercel 侧的清理

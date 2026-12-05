@@ -56,7 +56,7 @@ SOURCES: list[tuple[str, str, str, str]] = [
     ("c-key-groups", "关于进一步支持重点群体创业就业有关税收政策的公告", "c",
      "https://www.gaoping.gov.cn/zwgk/wgk/fwgk/hmhqzcybt/hmzczn/202611/t20261125_2377498.html"),
     ("c-iit-law", "中华人民共和国个人所得税法", "c",
-     "https://www.gov.cn/xinwen/2018-08/31/content_5318156.htm"),
+     "https://www.chinatax.gov.cn/chinatax/n810219/n810744/n3752930/n3752974/c3970366/content.html"),
     ("c-flexible-hunan", "湖南省关于进一步推进社会保险事业高质量发展的意见", "c",
      "https://news.qq.com/rain/a/20260911A0DO4L00"),
     # ---- 2026 财政货币（宏观背景） ----
