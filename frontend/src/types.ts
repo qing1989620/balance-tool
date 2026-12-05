@@ -527,6 +527,7 @@ export interface OcrStatus {
   enabled: boolean;
   provider: string;
   max_bytes: number;
+  daily_limit: number;
   note: string;
 }
 
@@ -548,4 +549,5 @@ export interface OcrResult {
     suggest_count: number;
     note: string;
   };
+  quota?: { used_today: number; daily_limit: number };
 }

@@ -68,6 +68,7 @@ export default function OcrImport({
           <strong>扫描录入（图片 → 自动识别）</strong>
           <span className="ocr-sub">
             支持 PNG / JPG，单张 4 MB 以内。识别结果只作填表建议，不会自动写入。
+            {result?.quota ? ` 今日已用 ${result.quota.used_today}/${result.quota.daily_limit} 次。` : ""}
           </span>
         </div>
         <button
@@ -124,7 +125,7 @@ export default function OcrImport({
                   <div className="ocr-key">{f.label}</div>
                   <div className="ocr-val">
                     {f.display}
-                    {f.confidence === "medium" ? <em>（据下一行推断）</em> : null}
+                    {f.confidence === "medium" ? <em>（标签下一行取值，请核对）</em> : null}
                   </div>
                   <div className="ocr-src" title={f.line}>{f.line}</div>
                   <button
