@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, getToken, setToken } from "./api";
 import { emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
-import { ScrollProgressBar, ShimmerText, Stagger } from "./motion";
+import { ScrollProgressBar } from "./motion";
+import { VALID_PAGES, type PageKey } from "./data/nav";
 import Dashboard from "./pages/Dashboard";
 import CreditCheck from "./pages/CreditCheck";
 import RefundCalc from "./pages/RefundCalc";
@@ -18,67 +19,22 @@ import CPortal from "./pages/CPortal";
 import ProfileGate from "./components/ProfileGate";
 import Disclaimer from "./components/Disclaimer";
 import StackCarousel from "./components/StackCarousel";
+import Sidebar from "./components/Sidebar";
 import PolicyDetail from "./pages/PolicyDetail";
 import Report from "./pages/Report";
-
-type PageKey =
-  | "dashboard" | "gallery" | "timeline" | "graph" | "models" | "credit" | "refund"
-  | "decision" | "qa" | "cportal" | "login" | "econ" | "policy" | "report" | "reports";
-
-const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
-  {
-    title: "个人",
-    items: [
-      { key: "cportal", label: "我的工作台" },
-    ],
-  },
-  {
-    title: "机构",
-    items: [
-      { key: "dashboard", label: "总览" },
-      { key: "gallery", label: "政策长廊" },
-      { key: "timeline", label: "政策时间线" },
-      { key: "graph", label: "政策图谱" },
-      { key: "decision", label: "联合决策" },
-    ],
-  },
-  {
-    title: "分析",
-    items: [
-      { key: "models", label: "模型工作台" },
-      { key: "econ", label: "经济学工作台" },
-      { key: "credit", label: "信用体检" },
-      { key: "refund", label: "退税测算" },
-    ],
-  },
-  {
-    title: "输出",
-    items: [
-      { key: "report", label: "综合报告" },
-      { key: "reports", label: "月度报表" },
-      { key: "qa", label: "政策问答" },
-    ],
-  },
-];
-
-const VALID_PAGES: PageKey[] = [
-  "dashboard", "gallery", "timeline", "graph", "models", "econ", "policy", "credit",
-  "refund", "decision", "qa", "cportal", "login", "report", "reports",
-];
 
 function initialPage(): PageKey {
   const p = new URLSearchParams(window.location.search).get("page");
   return VALID_PAGES.includes(p as PageKey) ? (p as PageKey) : "dashboard";
 }
 
-function PanelIcon({ open }: { open: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <path d="M9 4v16" />
-      {open ? <path d="M15 9l-2.5 3L15 15" /> : <path d="M13 9l2.5 3L13 15" />}
-    </svg>
-  );
+/** 折叠状态跨刷新保留：用户折叠一次通常是想一直折叠。 */
+function initialCollapsed(): boolean {
+  try {
+    return localStorage.getItem("tca_sidebar_collapsed") === "1";
+  } catch {
+    return false;
+  }
 }
 
 /** 开发用：?probe=1 时列出所有超出视口的元素，用于定位横向溢出。 */
@@ -131,7 +87,7 @@ function OverflowProbe() {
 export default function App() {
   const [page, setPage] = useState<PageKey>(initialPage);
   const [profile, setProfile] = useState<Profile>(emptyProfile());
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [navOpen, setNavOpen] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [user, setUser] = useState<{ id: string; username: string; display_name: string } | null>(null);
@@ -160,6 +116,14 @@ export default function App() {
   useEffect(() => {
     api.meta().then(setMeta).catch(() => setMeta(null));
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("tca_sidebar_collapsed", collapsed ? "1" : "0");
+    } catch {
+      /* 隐私模式下 localStorage 可能不可写 */
+    }
+  }, [collapsed]);
 
   useEffect(() => {
     if (!getToken()) {
@@ -231,119 +195,22 @@ export default function App() {
     );
   }
 
-  const currentLabel =
-    page === "policy"
-      ? "政策解读"
-      : NAV_GROUPS.flatMap((g) => g.items).find((i) => i.key === page)?.label ?? "税无遗策";
-
   return (
-    <div className={`shell${navOpen ? " nav-open" : ""}`}>
+    <div className="shell">
       <ScrollProgressBar />
 
-      {/* 移动端顶栏：桌面端由 CSS 隐藏 */}
-      <header className="mobile-bar">
-        <button
-          className="mobile-menu"
-          onClick={() => setNavOpen((v) => !v)}
-          aria-label={navOpen ? "关闭菜单" : "打开菜单"}
-          aria-expanded={navOpen}
-        >
-          <span />
-          <span />
-          <span />
-        </button>
-        <img src="/logo.svg" alt="" className="mobile-logo" />
-        <span className="mobile-title">{currentLabel}</span>
-      </header>
-      <div className="nav-backdrop" onClick={() => setNavOpen(false)} aria-hidden="true" />
-      <aside className={`sidebar${collapsed ? " collapsed" : ""}`}>
-        <div className="brand">
-          <img src="/logo.svg" alt="税无遗策" className="brand-logo" />
-          <div className="brand-text">
-            <strong>
-              <ShimmerText>税无遗策</ShimmerText>
-            </strong>
-            <span>政策适配与利益推演</span>
-          </div>
-          <button
-            className="collapse-btn"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
-            title={collapsed ? "展开侧边栏" : "折叠侧边栏"}
-          >
-            <PanelIcon open={!collapsed} />
-          </button>
-        </div>
-
-        <nav className="nav">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.title}>
-              <div className="nav-group-title">{group.title}</div>
-              <Stagger step={40} variant="fade">
-                {group.items.map((n) => (
-                  <button
-                    key={n.key}
-                    className={`nav-item${page === n.key ? " active" : ""}`}
-                    onClick={() => navigate(n.key === "cportal" && !user ? "login" : n.key)}
-                    title={collapsed ? n.label : undefined}
-                  >
-                    <span className="nav-initial">{n.label.slice(0, 1)}</span>
-                    <span className="nav-label">{n.label}</span>
-                  </button>
-                ))}
-              </Stagger>
-            </div>
-          ))}
-        </nav>
-
-        {!collapsed && (
-          <div className="side-user">
-            {user ? (
-              <>
-                <div className="user-line">
-                  <span className="user-avatar">{user.display_name.slice(0, 1)}</span>
-                  <span className="user-name">{user.display_name}</span>
-                </div>
-                <button className="user-action" onClick={doLogout}>退出登录</button>
-              </>
-            ) : (
-              <button className="user-action primary" onClick={() => navigate("login")}>
-                登录 / 注册
-              </button>
-            )}
-          </div>
-        )}
-
-        {!collapsed && (
-          <div className="side-foot">
-            <div
-              className={`llm-state${
-                !meta?.llm.ready ? "" : meta.llm.reachable === false ? " warn" : " on"
-              }`}
-              title={
-                meta?.llm.ready
-                  ? meta.llm.reachable === false
-                    ? "已配置密钥，但探测失败，问答会降级为检索结果"
-                    : meta.llm.reachable
-                      ? `已连通，超时 ${meta.llm.timeout ?? 45}s`
-                      : "已配置密钥，尚未做连通性探测"
-                  : "未配置模型，问答走离线检索"
-              }
-            >
-              <span className="llm-dot" />
-              {!meta?.llm.ready
-                ? "离线模式 · 未接模型"
-                : meta.llm.reachable === false
-                  ? `${meta.llm.model} 连接异常`
-                  : meta.llm.reachable
-                    ? `${meta.llm.model} 已连通`
-                    : `${meta.llm.model} 已配置`}
-            </div>
-            <div className="rule-ver">规则库 v{meta?.rule_set_version ?? "2026.11.1"}</div>
-            全部数值由确定性引擎计算，输出仅供专业复核
-          </div>
-        )}
-      </aside>
+      <Sidebar
+        page={page}
+        onNavigate={(key) => navigate(key)}
+        collapsed={collapsed}
+        onToggleCollapsed={() => setCollapsed((v) => !v)}
+        mobileOpen={navOpen}
+        onOpenMobile={() => setNavOpen(true)}
+        onCloseMobile={() => setNavOpen(false)}
+        user={user}
+        onLogout={doLogout}
+        meta={meta}
+      />
 
       {new URLSearchParams(window.location.search).get("probe") === "1" && <OverflowProbe />}
 
