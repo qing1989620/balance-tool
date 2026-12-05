@@ -1246,12 +1246,12 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
 .stack-hero {
   /* 限定舞台宽度并居中：否则卡片按内容区 50% 定位会被推到右边界外 */
   width: 100%;
-  max-width: 880px;
+  max-width: 940px;
   margin: 4px auto 34px;
 }
 .stack-stage {
   position: relative;
-  height: 330px;
+  height: 358px;
   perspective: 1500px;
   perspective-origin: 50% 45%;
 }
@@ -1259,7 +1259,7 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(460px, 52vw);
+  width: min(500px, 54vw);
   border-radius: 20px;
   overflow: hidden;
   background: var(--surface);
@@ -1302,7 +1302,7 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
 }
 .stack-shot {
   position: relative;
-  height: 168px;
+  height: 198px;
   border-bottom: 1px solid var(--line);
   overflow: hidden;
   background: hsl(30 12% 94%);
@@ -1313,6 +1313,14 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
   object-fit: cover;
   object-position: top center;
   display: block;
+  /* 放大后裁掉原文页面左右的白边：截图原图是整页，正文只占中间约 84%，
+     不放大时卡片两侧会留两道空白，文字也偏小发虚 */
+  transform: scale(1.34);
+  transform-origin: 50% 0;
+}
+.stack-card.is-active .stack-shot img {
+  /* 正面再加一点点对比，让正文"实"起来（两侧保持退后的观感） */
+  filter: contrast(1.06) saturate(1.02);
 }
 .stack-tag {
   display: inline-block;
@@ -1479,9 +1487,11 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
-  .stack-stage { height: 320px; }
+  .stack-stage { height: 340px; }
   .stack-card { width: 84vw; }
-  .stack-shot { height: 148px; }
+  .stack-shot { height: 170px; }
+  /* 窄屏卡片更宽更扁，放大倍数收一档，否则标题会被裁掉 */
+  .stack-shot img { transform: scale(1.2); }
 }
 
 /* 让 <a> 也能用按钮样式 */
@@ -1509,9 +1519,13 @@ a.btn-ghost {
     box-shadow: 0 10px 28px -18px rgba(20, 40, 34, 0.45);
   }
   .stack-card.is-dim { display: none; }
-  .stack-shot { height: 152px; }
+  .stack-shot { height: 176px; }
   .stack-body { padding: 12px 14px 14px; }
   .stack-controls { margin-top: 12px; }
+  .stack-head h2 { font-size: 19px; }
+  .stack-head p { font-size: 12.5px; }
+  .stack-figure { font-size: 21px; }
+  .stack-body h3 { font-size: 14.5px; }
 
   .detail-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .gate-card { padding: 22px 18px 18px; }
