@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, setToken } from "../api";
+import { ApiError, api, errText, setToken } from "../api";
 import { Reveal, SplitText } from "../motion";
 
 type Mode = "login" | "register";
@@ -31,7 +31,12 @@ export default function Login({ onDone }: { onDone: () => void }) {
       setToken(res.token);
       onDone();
     } catch (e) {
-      setError(String(e).replace(/^Error:\s*/, ""));
+      const status = e instanceof ApiError ? e.status : 0;
+      if (mode === "register" && (status === 0 || status === 502 || status === 503 || status === 504)) {
+        setError("提交时网络中断，无法确认是否注册成功。请先试着登录；若提示账号不存在，再重新注册。");
+      } else {
+        setError(errText(e));
+      }
     } finally {
       setLoading(false);
     }

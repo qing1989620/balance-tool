@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isProfileFilled } from "../types";
-import { runFull } from "../api";
+import { errText, runFull } from "../api";
 import type { FullResult, Profile } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
 import { GradeRing, gradeBadgeClass } from "../components/GradeRing";
@@ -45,7 +45,7 @@ export default function Decision({
     try {
       setData(await runFull(profile));
     } catch (e) {
-      setError(String(e));
+      setError(errText(e));
     } finally {
       setLoading(false);
     }

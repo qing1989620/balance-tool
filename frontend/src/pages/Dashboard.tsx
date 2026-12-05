@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { runFull } from "../api";
+import { errText, runFull } from "../api";
 import type { FullResult, Profile } from "../types";
 import { GradeRing, gradeBadgeClass } from "../components/GradeRing";
 import { Metric, yuan } from "../components/Field";
@@ -39,7 +39,7 @@ export default function Dashboard({
     setLoading(true);
     runFull(profile)
       .then((d) => alive && setData(d))
-      .catch((e) => alive && setError(String(e)))
+      .catch((e) => alive && setError(errText(e)))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;

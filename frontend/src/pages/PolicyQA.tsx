@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { askPolicy } from "../api";
+import { askPolicy, errText } from "../api";
 import type { TaxAnswer } from "../types";
 import { Reveal, ScrambleText, SplitText, Stagger, Typewriter } from "../motion";
 
@@ -25,7 +25,7 @@ export default function PolicyQA() {
     try {
       setAnswer(await askPolicy(text));
     } catch (e) {
-      setError(String(e));
+      setError(errText(e));
     } finally {
       setLoading(false);
     }

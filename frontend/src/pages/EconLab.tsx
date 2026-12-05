@@ -5,7 +5,7 @@
  * 所有图形均为手写 SVG，复用现有的设计令牌与动效。
  */
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { api, errText } from "../api";
 import type { EconResult } from "../types";
 import { Reveal, Stagger } from "../motion";
 
@@ -146,7 +146,7 @@ export default function EconLab() {
         setError("");
       })
       .catch((e: unknown) => {
-        if (alive) setError(e instanceof Error ? e.message : String(e));
+        if (alive) setError(errText(e));
       });
     return () => { alive = false; };
   }, [elasticity, penalty, group, salience]);

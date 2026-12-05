@@ -44,21 +44,125 @@ export function setToken(token: string): void {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getToken();
-  const res = await fetch(url(path), {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`${res.status} ${text.slice(0, 200)}`);
+/** 状态码到中文提示的映射。永远不要把上游的英文错误串直接丢给用户。 */
+const FRIENDLY: Record<number, string> = {
+  400: "提交的信息有问题，请检查后重试",
+  401: "用户名或密码不正确",
+  403: "没有权限执行这个操作",
+  404: "没有找到对应的数据",
+  409: "这个用户名已经被注册了，换一个试试",
+  422: "填写的内容格式不对，请检查一下",
+  429: "操作太频繁，请稍等一会儿再试",
+  500: "服务出了点问题，请稍后重试",
+  502: "服务器暂时连不上，请稍后重试",
+  503: "服务正在维护，请稍后重试",
+  504: "请求超时，请稍后重试",
+};
+
+/** 把任意异常转成可以直接展示的中文句子。 */
+export function errText(e: unknown): string {
+  if (e instanceof Error) return e.message.replace(/^(ApiError|Error):\s*/, "");
+  return String(e);
+}
+
+export class ApiError extends Error {
+  status: number;
+  path: string;
+  constructor(message: string, status: number, path: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.path = path;
   }
-  return (await res.json()) as T;
+}
+
+/** 后端若返回了中文 detail 就直接用，否则回落到状态码文案。 */
+function friendlyMessage(status: number, body: string): string {
+  try {
+    const data = JSON.parse(body) as { detail?: unknown };
+    const detail = data?.detail;
+    if (typeof detail === "string" && /[\u4e00-\u9fa5]/.test(detail)) return detail;
+    if (Array.isArray(detail) && detail.length > 0) {
+      const first = detail[0] as { msg?: string };
+      if (first?.msg?.includes("pattern") || first?.msg?.includes("password")) {
+        return "填写的内容格式不对，请检查一下";
+      }
+      return FRIENDLY[status] ?? "提交的信息有问题，请检查后重试";
+    }
+  } catch {
+    /* 非 JSON 响应，走状态码文案 */
+  }
+  return FRIENDLY[status] ?? `请求失败（${status}），请稍后重试`;
+}
+
+const RETRYABLE = new Set([502, 503, 504]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  // 注册不可重试：失败原因可能是「已创建但响应丢失」，重试会变成重复注册
+  const retryLimit = method === "GET" ? 2 : path.includes("/auth/register") ? 0 : 1;
+
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= retryLimit; attempt += 1) {
+    const controller = new AbortController();
+    // 单次请求 20 秒上限：边缘到源站卡住时，宁可快速失败也不要让用户干等
+    const timer = window.setTimeout(() => controller.abort(), 20_000);
+
+    try {
+      const token = getToken();
+      const res = await fetch(url(path), {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(init?.headers ?? {}),
+        },
+      });
+      window.clearTimeout(timer);
+
+      if (!res.ok) {
+        const text = await res.text();
+        if (RETRYABLE.has(res.status) && attempt < retryLimit) {
+          lastError = new ApiError(friendlyMessage(res.status, text), res.status, path);
+          await sleep(400 * (attempt + 1));
+          continue;
+        }
+        throw new ApiError(friendlyMessage(res.status, text), res.status, path);
+      }
+
+      if (res.status === 204) return undefined as T;
+      return (await res.json()) as T;
+    } catch (err) {
+      window.clearTimeout(timer);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        if (attempt < retryLimit) {
+          await sleep(300);
+          continue;
+        }
+        throw new ApiError("请求超时，后端暂时没有响应，请稍后重试", 0, path);
+      }
+      // 网络层失败（断网、边缘节点连不到源站）也值得重试
+      const isNetwork =
+        err instanceof TypeError ||
+        (err instanceof Error && /Failed to fetch|NetworkError|load failed/i.test(err.message));
+      if (isNetwork && attempt < retryLimit) {
+        lastError = err;
+        await sleep(400 * (attempt + 1));
+        continue;
+      }
+      if (isNetwork) {
+        throw new ApiError("网络连接失败，请检查网络后重试", 0, path);
+      }
+      throw err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new ApiError("网络连接失败，请稍后重试", 0, path);
 }
 
 const post = <T>(path: string, body: unknown) =>

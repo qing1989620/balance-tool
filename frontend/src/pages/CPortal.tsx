@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { api, errText } from "../api";
 import type {
   CProfile,
   DeductionCheckResult,
@@ -59,7 +59,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
       setPension(pen);
       setTimeline(t);
     } catch (e) {
-      setError(String(e));
+      setError(errText(e));
     }
   }, []);
 
@@ -76,7 +76,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
       await loadAll();
       setSavedAt(new Date().toLocaleTimeString("zh-CN"));
     } catch (e) {
-      setError(String(e));
+      setError(errText(e));
     } finally {
       setSaving(false);
     }

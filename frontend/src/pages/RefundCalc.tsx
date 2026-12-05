@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { runFull } from "../api";
+import { errText, runFull } from "../api";
 import type { CreditResult, Profile, RefundResult } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
 import { Metric, yuan } from "../components/Field";
@@ -42,7 +42,7 @@ export default function RefundCalc({
       setCredit(full.credit);
       setRefund(full.refund);
     } catch (e) {
-      setError(String(e));
+      setError(errText(e));
     } finally {
       setLoading(false);
     }

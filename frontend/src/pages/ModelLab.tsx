@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { api, errText } from "../api";
 import type {
   AuditResult,
   FunnelResult,
@@ -102,7 +102,7 @@ export default function ModelLab({ profile }: { profile: Profile }) {
         setAudit(au);
         setGraph(gr);
       })
-      .catch((e) => alive && setError(String(e)))
+      .catch((e) => alive && setError(errText(e)))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -114,7 +114,7 @@ export default function ModelLab({ profile }: { profile: Profile }) {
     api
       .funnel(funnelKey, correlation)
       .then((f) => alive && setFunnel(f))
-      .catch((e) => alive && setError(String(e)));
+      .catch((e) => alive && setError(errText(e)));
     return () => {
       alive = false;
     };

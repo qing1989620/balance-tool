@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { runFull } from "../api";
+import { errText, runFull } from "../api";
 import type { CreditResult, Profile } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
 import { GradeRing, gradeBadgeClass } from "../components/GradeRing";
@@ -24,7 +24,7 @@ export default function CreditCheck({
       const full = await runFull(profile);
       setResult(full.credit);
     } catch (e) {
-      setError(String(e));
+      setError(errText(e));
     } finally {
       setLoading(false);
     }
