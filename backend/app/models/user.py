@@ -30,9 +30,32 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(160), nullable=False)
     display_name: Mapped[str] = mapped_column(String(40), default="")
+    # 手机号可空：老账号与"用户名+密码"注册的用户没有手机号。
+    # 唯一性靠唯一索引保证（SQLite 允许多个 NULL，正好满足"可空且唯一"）。
+    phone: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PhoneCode(Base):
+    """短信验证码。
+
+    只存哈希，不存明文——数据库泄露时明文验证码等于可登录任意手机号。
+    一次性消费：used_at 非空即视为已用，不做"同一码多次登录"。
+    """
+
+    __tablename__ = "phone_codes"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    phone: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(16), default="login")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    ip: Mapped[str] = mapped_column(String(45), default="")
 
 
 class UserSession(Base):

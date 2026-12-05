@@ -1,18 +1,63 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errText, setToken } from "../api";
 import { Reveal, SplitText } from "../motion";
+import DemoModal from "../components/DemoModal";
 
 type Mode = "login" | "register";
+type Way = "password" | "phone";
+
+/** 平台能力画报：让新访客在登录前就知道这里有四个东西，而不是一堆政策条文。 */
+const CAPABILITIES = [
+  {
+    tag: "信用",
+    title: "信用体检",
+    desc: "起评分、扣分项、不可评 A 的情形逐条对照，输出可以自己复算的分数与等级。",
+  },
+  {
+    tag: "退税",
+    title: "留抵退税测算",
+    desc: "五项资格校验 + 行业分档 + 计算轨迹，告诉你「有没有资格、大概能退多少」。",
+  },
+  {
+    tag: "决策",
+    title: "三条路对比",
+    desc: "先补缴还是先申请？把每条路的成本、可退税额、净现金流摆在一起比。",
+  },
+  {
+    tag: "个人",
+    title: "个人扣除体检",
+    desc: "七项专项附加扣除逐项核对，找出漏填的那几项，算清少省了多少税。",
+  },
+];
 
 export default function Login({ onDone }: { onDone: () => void }) {
+  const [way, setWay] = useState<Way>("password");
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [countdown, setCountdown] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [devCode, setDevCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(
+    // ?demo=1 直接展开演示：答辩现场不必先找按钮
+    () => new URLSearchParams(window.location.search).get("demo") === "1"
+  );
+  const timer = useRef<number | null>(null);
 
-  const submit = async () => {
+  useEffect(() => {
+    if (countdown <= 0) return;
+    timer.current = window.setTimeout(() => setCountdown((v) => v - 1), 1000);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [countdown]);
+
+  const submitPassword = async () => {
     setError("");
     if (!username.trim() || !password) {
       setError("请填写用户名和密码");
@@ -42,8 +87,60 @@ export default function Login({ onDone }: { onDone: () => void }) {
     }
   };
 
+  const sendCode = async () => {
+    setError("");
+    setDevCode("");
+    if (!/^1[3-9]\d{9}$/.test(phone.trim())) {
+      setError("请填写正确的 11 位手机号");
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await api.sendSms(phone.trim());
+      setCountdown(res.resend_after || 60);
+      if (res.dev_code) setDevCode(res.dev_code);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const submitPhone = async () => {
+    setError("");
+    if (!/^1[3-9]\d{9}$/.test(phone.trim())) {
+      setError("请填写正确的 11 位手机号");
+      return;
+    }
+    if (code.trim().length < 4) {
+      setError("请填写验证码");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.smsLogin(phone.trim(), code.trim());
+      setToken(res.token);
+      onDone();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="login-split">
+      {demoOpen && (
+        <DemoModal
+          onClose={() => setDemoOpen(false)}
+          onStart={() => {
+            setDemoOpen(false);
+            setWay("password");
+          }}
+        />
+      )}
+
+      {/* 顶部画报：定位 + 四个能力 + 数据边界 */}
       <aside className="login-visual">
         <div className="login-visual-inner">
           <div className="login-brand">
@@ -64,6 +161,24 @@ export default function Login({ onDone }: { onDone: () => void }) {
             <br />
             而是算清楚你能拿多少、什么时候办、漏了会损失什么。
           </p>
+
+          <div className="login-poster">
+            <div className="login-poster-head">
+              <span>平台能做的四件事</span>
+              <button className="login-demo-btn" onClick={() => setDemoOpen(true)}>
+                看 3 分钟演示 →
+              </button>
+            </div>
+            <div className="cap-grid">
+              {CAPABILITIES.map((c) => (
+                <div className="cap-card" key={c.title}>
+                  <span className="cap-tag">{c.tag}</span>
+                  <strong>{c.title}</strong>
+                  <p>{c.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
 
           <div className="login-facts">
             <div>
@@ -89,65 +204,142 @@ export default function Login({ onDone }: { onDone: () => void }) {
       <main className="login-panel">
         <div className="login-card">
           <div className="login-head">
-            <SplitText as="h1" text={mode === "login" ? "登录" : "注册"} step={70} />
+            <SplitText as="h1" text={way === "phone" ? "手机号登录" : mode === "login" ? "登录" : "注册"} step={70} />
             <Reveal variant="blur" delay={160} as="p">
-              {mode === "login" ? "登录后进入你的个人政策工作台" : "创建账号，数据只属于你自己"}
+              {way === "phone"
+                ? "手机号未注册会自动开通账号，数据只属于你自己"
+                : mode === "login"
+                  ? "登录后进入你的政策工作台"
+                  : "创建账号，数据只属于你自己"}
             </Reveal>
           </div>
 
-          <div className="login-form">
-            <label className="field">
-              <span>用户名</span>
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="字母开头，3–32 位"
-                autoComplete="username"
-              />
-            </label>
+          <div className="login-ways">
+            <button className={`login-way${way === "password" ? " on" : ""}`} onClick={() => { setWay("password"); setError(""); }}>
+              账号密码
+            </button>
+            <button className={`login-way${way === "phone" ? " on" : ""}`} onClick={() => { setWay("phone"); setError(""); }}>
+              手机验证码
+            </button>
+          </div>
 
-            {mode === "register" && (
-              <label className="field">
-                <span>显示名称（可选）</span>
-                <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="怎么称呼你" />
-              </label>
+          <div className="login-form">
+            {way === "password" ? (
+              <>
+                <label className="field">
+                  <span>用户名</span>
+                  <input
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="字母开头，3–32 位"
+                    autoComplete="username"
+                  />
+                </label>
+
+                {mode === "register" && (
+                  <label className="field">
+                    <span>显示名称（可选）</span>
+                    <input
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="怎么称呼你"
+                    />
+                  </label>
+                )}
+
+                <label className="field">
+                  <span>密码</span>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === "register" ? "至少 8 位，含字母和数字" : "请输入密码"}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    onKeyDown={(e) => e.key === "Enter" && submitPassword()}
+                  />
+                </label>
+
+                {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
+
+                <button className="btn" onClick={submitPassword} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                  {loading ? "处理中…" : mode === "login" ? "登录" : "注册并登录"}
+                </button>
+
+                <div className="login-switch">
+                  {mode === "login" ? (
+                    <>
+                      还没有账号？
+                      <button onClick={() => { setMode("register"); setError(""); }}>去注册</button>
+                    </>
+                  ) : (
+                    <>
+                      已有账号？
+                      <button onClick={() => { setMode("login"); setError(""); }}>去登录</button>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <label className="field">
+                  <span>手机号</span>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ""))}
+                    placeholder="11 位手机号"
+                    inputMode="tel"
+                    autoComplete="tel"
+                  />
+                </label>
+
+                <label className="field">
+                  <span>验证码</span>
+                  <div className="code-row">
+                    <input
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="6 位数字"
+                      inputMode="numeric"
+                      onKeyDown={(e) => e.key === "Enter" && submitPhone()}
+                    />
+                    <button
+                      className="btn-ghost code-btn"
+                      onClick={sendCode}
+                      disabled={sending || countdown > 0}
+                    >
+                      {sending ? "发送中…" : countdown > 0 ? `${countdown} 秒后重发` : "获取验证码"}
+                    </button>
+                  </div>
+                </label>
+
+                {devCode ? (
+                  <div className="callout warn" style={{ marginTop: 4 }}>
+                    本地演示模式：本次验证码为 <strong>{devCode}</strong>（正式环境将通过短信下发）
+                  </div>
+                ) : null}
+
+                {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
+
+                <button className="btn" onClick={submitPhone} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                  {loading ? "验证中…" : "登录 / 自动注册"}
+                </button>
+
+                <div className="login-note">
+                  验证码 5 分钟内有效、一次一用；同一号码 60 秒内只能获取一次。
+                  密码找回功能尚未开通，忘记密码时可用手机号登录。
+                </div>
+              </>
             )}
 
-            <label className="field">
-              <span>密码</span>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === "register" ? "至少 8 位，含字母和数字" : "请输入密码"}
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                onKeyDown={(e) => e.key === "Enter" && submit()}
-              />
-            </label>
+            {way === "password" ? (
+              <div className="login-note">
+                密码使用 scrypt 加盐哈希存储，服务端不保存明文；会话令牌可随时撤销。
+                邮箱验证与找回密码在后续版本。
+              </div>
+            ) : null}
 
-            {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
-
-            <button className="btn" onClick={submit} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
-              {loading ? "处理中…" : mode === "login" ? "登录" : "注册并登录"}
-            </button>
-
-            <div className="login-switch">
-              {mode === "login" ? (
-                <>
-                  还没有账号？
-                  <button onClick={() => { setMode("register"); setError(""); }}>去注册</button>
-                </>
-              ) : (
-                <>
-                  已有账号？
-                  <button onClick={() => { setMode("login"); setError(""); }}>去登录</button>
-                </>
-              )}
-            </div>
-
-            <div className="login-note">
-              密码使用 scrypt 加盐哈希存储，服务端不保存明文；会话令牌可随时撤销。
-              当前仅支持用户名 + 密码，邮箱验证与找回密码在后续版本。
+            <div className="login-demo-inline">
+              第一次来？<button onClick={() => setDemoOpen(true)}>先看演示案例</button>
             </div>
           </div>
         </div>

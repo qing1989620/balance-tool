@@ -132,9 +132,18 @@ def _migrate_lightweight() -> None:
 
     pending = [
         ("user_profiles", "has_housing_rent", "BOOLEAN DEFAULT 0 NOT NULL"),
+        # 手机号验证码登录上线时新增；老库不会自动加列，漏了这里线上必 500
+        ("users", "phone", "VARCHAR(20)"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in pending:
             cols = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
             if cols and column not in cols:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+        # 唯一索引：SQLite 允许多个 NULL，因此"可空且唯一"成立
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_unique ON users(phone) "
+                "WHERE phone IS NOT NULL"
+            )
+        )

@@ -9,6 +9,7 @@
 import type {
   AuditResult,
   CProfile,
+  CreditIndicators,
   DeductionCheckResult,
   PensionResult,
   SettlementResult,
@@ -16,10 +17,12 @@ import type {
   FullResult,
   GraphResult,
   FunnelResult,
+  ImpactResult,
   Meta,
   PciRow,
   PlanResult,
   Profile,
+  SmsSendResult,
   TaxAnswer,
   RatingsResult,
   ValidationResult,
@@ -191,6 +194,19 @@ export const api = {
   explain: (profile: Profile) => post<unknown>("/decision/explain", profile),
 
   credit: (profile: Profile) => post<unknown>("/credit/evaluate", profile),
+  indicators: () => request<CreditIndicators>("/credit/indicators"),
+  impact: (profile: Profile) => post<ImpactResult>("/credit/impact", profile),
+  /** 修复预览：后端把 profile 与 item_ids 一起作为具名 body 参数接收 */
+  repairPreview: (profile: Profile, itemIds: string[], daysElapsed = 3) =>
+    post<{
+      before_score: number;
+      before_grade: string;
+      after_score: number;
+      restored_points: number;
+      rule: string;
+      ratio: number;
+      note: string;
+    }>("/credit/repair-preview", { profile, item_ids: itemIds, days_elapsed: daysElapsed }),
   refund: (profile: Profile) => post<unknown>("/refund/evaluate", profile),
 
   ask: (question: string) => post<TaxAnswer>("/qa/ask", { question }),
@@ -219,6 +235,12 @@ export const api = {
     ),
   logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<{ id: string; username: string; display_name: string }>("/auth/me"),
+  sendSms: (phone: string) => post<SmsSendResult>("/auth/sms/send", { phone }),
+  smsLogin: (phone: string, code: string) =>
+    post<{ token: string; user: { id: string; username: string; display_name: string }; created: boolean }>(
+      "/auth/sms/login",
+      { phone, code }
+    ),
 
   // ---- C 端 ----
   cProfile: () => request<CProfile>("/me/profile"),

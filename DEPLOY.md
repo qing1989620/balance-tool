@@ -236,10 +236,15 @@ pg_dump -U tax taxdb | gzip > /backup/tax-$(date +%F).sql.gz
 ### 服务器
 | 项 | 值 |
 |---|---|
-| 实例 | 阿里云 ECS `i-2zedhkvx7q99ag7onrsu`，华北2（北京） |
-| 规格 | 2 vCPU / 2 GiB / 40 G 系统盘 / 3 Mbps |
+| 实例 | 阿里云 ECS `i-2zedhkvx7q99ag7onrsu`（名称 `iZ2zedhkvx7q99ag7onrsuZ`），华北2（北京） |
+| 规格 | 2 vCPU / 2 GiB / 40 G 系统盘 / 3 Mbps（`ecs.e-c1m1.large`） |
 | 系统 | Ubuntu 26.04 LTS，Python 3.14.4 |
 | 公网 IP | 47.95.158.86 |
+| 私网 IP | 172.21.119.155 |
+| 到期 | 2027-12-05 23:59:59（包年包月） |
+| 安全组 | `sg-2zefphlo9exqaqrzkavm`（入方向需放行 22 / 80 / 443） |
+| VPC / 交换机 | `vpc-2zei1o9t1csziu9axgrte` / `vsw-2zermxrmdzdc2a29s8mr8` |
+| 代码来源 | `origin` = `github.com/qing1989620/balance-tool.git`（**不是** game-1.git） |
 
 ### 目录与服务
 | 用途 | 路径 / 名称 |

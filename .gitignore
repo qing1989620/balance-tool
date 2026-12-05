@@ -23,3 +23,6 @@ docs/*.pdf
 build/__pycache__/
 papers/analysis/*.json
 scripts/_raw/
+
+# 本地数据库手动备份（team 交接时自建，不入库）
+_backup/

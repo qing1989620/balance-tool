@@ -155,3 +155,28 @@ def repair_preview(profile: EnterpriseProfile, item_ids: list[str], days_elapsed
         "ratio": ratio,
         "note": "整体守信修复另可按连续无失信月份每月+1分，上限11分，需人工复核确认适用性。",
     }
+
+
+def indicators() -> dict:
+    """把规则库里的扣分指标、阻断评 A 情形、修复规则原样吐给前端。
+
+    为什么不让前端写死一份：扣分指标与修复比例是政策口径，
+    两处各写一份必然漂移。前端只负责展示，口径以 JSON 为唯一来源。
+    """
+    return {
+        "meta": _RULES.get("meta", {}),
+        "items": [
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "deduct": item["deduct"],
+                "unit": item["unit"],
+                "clause": item.get("clause", ""),
+                "note": item.get("note", ""),
+            }
+            for item in _RULES.get("deduction_items", [])
+        ],
+        "no_a_conditions": _RULES.get("no_a_conditions", []),
+        "repair_rules": _RULES.get("repair_rules", []),
+        "review_timeline": _RULES.get("review_timeline", {}),
+    }

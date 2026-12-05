@@ -45,6 +45,19 @@ def new_token() -> str:
     return secrets.token_urlsafe(TOKEN_BYTES)
 
 
+def hash_code(code: str) -> str:
+    """验证码哈希：与密码同一套 scrypt。
+
+    验证码只有 6 位，若存明文或裸 sha256，拿到库就等于拿到登录权；
+    加盐 + scrypt 让离线爆破成本回到"每位候选都要算一次 scrypt"。
+    """
+    return hash_password(code)
+
+
+def verify_code(code: str, stored: str) -> bool:
+    return verify_password(code, stored)
+
+
 def session_expiry() -> datetime:
     return datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)
 

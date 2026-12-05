@@ -8,17 +8,20 @@ import RefundCalc from "./pages/RefundCalc";
 import Decision from "./pages/Decision";
 import PolicyQA from "./pages/PolicyQA";
 import PolicyGallery from "./pages/PolicyGallery";
+import PolicyTimeline from "./pages/PolicyTimeline";
 import ModelLab from "./pages/ModelLab";
 import EconLab from "./pages/EconLab";
 import Login from "./pages/Login";
 import CPortal from "./pages/CPortal";
 import ProfileGate from "./components/ProfileGate";
+import Disclaimer from "./components/Disclaimer";
 import StackCarousel from "./components/StackCarousel";
 import PolicyDetail from "./pages/PolicyDetail";
+import Report from "./pages/Report";
 
 type PageKey =
-  | "dashboard" | "gallery" | "models" | "credit" | "refund" | "decision" | "qa"
-  | "cportal" | "login" | "econ" | "policy";
+  | "dashboard" | "gallery" | "timeline" | "models" | "credit" | "refund" | "decision" | "qa"
+  | "cportal" | "login" | "econ" | "policy" | "report";
 
 const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
   {
@@ -32,6 +35,7 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
     items: [
       { key: "dashboard", label: "总览" },
       { key: "gallery", label: "政策长廊" },
+      { key: "timeline", label: "政策时间线" },
       { key: "decision", label: "联合决策" },
     ],
   },
@@ -45,13 +49,17 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
     ],
   },
   {
-    title: "工具",
-    items: [{ key: "qa", label: "政策问答" }],
+    title: "输出",
+    items: [
+      { key: "report", label: "综合报告" },
+      { key: "qa", label: "政策问答" },
+    ],
   },
 ];
 
 const VALID_PAGES: PageKey[] = [
-  "dashboard", "gallery", "models", "econ", "policy", "credit", "refund", "decision", "qa", "cportal", "login",
+  "dashboard", "gallery", "timeline", "models", "econ", "policy", "credit", "refund",
+  "decision", "qa", "cportal", "login", "report",
 ];
 
 function initialPage(): PageKey {
@@ -354,6 +362,7 @@ export default function App() {
               <Dashboard profile={profile} onNavigate={navigate} />
             ))}
           {page === "gallery" && <PolicyGallery />}
+          {page === "timeline" && <PolicyTimeline />}
           {page === "models" && <ModelLab profile={profile} />}
           {page === "econ" && <EconLab />}
           {page === "credit" &&
@@ -369,9 +378,18 @@ export default function App() {
               <RefundCalc profile={profile} onChange={setProfile} />
             ))}
           {page === "decision" && <Decision profile={profile} onChange={setProfile} />}
+          {page === "report" &&
+            (needProfile ? (
+              <ProfileGate onFill={() => navigate("decision")} />
+            ) : (
+              <Report profile={profile} displayName={user.display_name} />
+            ))}
           {page === "qa" && <PolicyQA />}
           {page === "login" && <CPortal displayName={user.display_name} />}
           {page === "cportal" && <CPortal displayName={user.display_name} />}
+
+          {/* 免责声明与数字同屏：判断资格、算金额的页面最容易被截屏转发 */}
+          <Disclaimer />
         </div>
       </main>
     </div>

@@ -60,6 +60,28 @@ class Settings(BaseSettings):
     # 规则库版本（展示用）
     rule_set_version: str = "2026.11.1"
 
+    # 短信验证码登录。
+    # provider=none 时接口直接返回 503（未开通），不会静默失败；
+    # provider=mock 仅用于本地/演示：验证码写进服务端日志，并在 sms_dev_mode 下随响应返回。
+    # 生产必须改 aliyun / tencent 并配置对应密钥，且 sms_dev_mode 保持 false——
+    # 否则任何人都能拿到别人手机号的验证码。
+    sms_provider: str = "none"
+    sms_dev_mode: bool = False
+    sms_code_ttl_seconds: int = 300
+    sms_resend_interval_seconds: int = 60
+    sms_daily_limit_per_phone: int = 10
+    sms_sign_name: str = ""
+    sms_template_code: str = ""
+    sms_access_key_id: str = ""
+    sms_access_key_secret: str = ""
+    # provider=http 时的通用网关
+    sms_http_url: str = ""
+    sms_http_token: str = ""
+
+    @property
+    def sms_enabled(self) -> bool:
+        return self.sms_provider.strip().lower() not in {"", "none"}
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]

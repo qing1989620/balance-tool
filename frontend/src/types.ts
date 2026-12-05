@@ -354,3 +354,47 @@ export function isProfileFilled(p: Profile): boolean {
 
 /** 经济学曲线接口的通用返回：不同曲线字段不同，统一用可索引对象承接。 */
 export type EconResult = Record<string, any>;
+
+/** 单项扣分对福利的影响：预计少获得的退税额。 */
+export interface ImpactItem {
+  item_id: string;
+  name: string;
+  points: number;
+  grade_without: Grade;
+  grade_with: Grade;
+  grade_dropped: boolean;
+  refund_without: number;
+  refund_with: number;
+  refund_delta: number;
+  clause: string;
+}
+
+export interface ImpactResult {
+  current_grade: Grade;
+  current_score: number;
+  current_refund: number;
+  items: ImpactItem[];
+  total_estimated_loss: number;
+  blockers: string[];
+  grade_thresholds: { grade: Grade; min_score: number; note: string }[];
+  caveats: string[];
+}
+
+/** 短信验证码发送结果。dev_code 只在本地演示模式下出现。 */
+export interface SmsSendResult {
+  sent: boolean;
+  phone: string;
+  ttl_seconds: number;
+  resend_after: number;
+  dev_code?: string;
+  dev_note?: string;
+}
+
+/** 规则库里的扣分指标与修复规则（口径唯一来源，前端不另写一份）。 */
+export interface CreditIndicators {
+  meta: { rule_set?: string; version?: string; source?: string; verified_at?: string; effective_from?: string };
+  items: { id: string; name: string; deduct: number; unit: string; clause: string; note: string }[];
+  no_a_conditions: { id: string; name: string; clause: string; exception?: string }[];
+  repair_rules: { id: string; name: string; condition: string; restore_ratio: number; note?: string }[];
+  review_timeline: { annual_result_month?: number; repair_deadline?: string; review_working_days?: number; note?: string };
+}
