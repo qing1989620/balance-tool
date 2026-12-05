@@ -16,6 +16,7 @@ import type {
   OcrResult,
   OcrStatus,
   PolicyChanges,
+  RepairTier,
   ReportAggregate,
   PensionResult,
   SettlementResult,
@@ -211,6 +212,8 @@ export const api = {
       restored_points: number;
       rule: string;
       ratio: number;
+      affected_points: number;
+      tiers: RepairTier[];
       note: string;
     }>("/credit/repair-preview", { profile, item_ids: itemIds, days_elapsed: daysElapsed }),
   refund: (profile: Profile) => post<unknown>("/refund/evaluate", profile),

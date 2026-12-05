@@ -127,6 +127,8 @@
       "name": "轻微失信即时修复",
       "condition": "失信行为发生后3日内纠正",
       "restore_ratio": 1.0,
+      "max_days": 3,
+      "auto_apply": true,
       "note": "按100%修复原扣分分值"
     },
     {
@@ -134,6 +136,8 @@
       "name": "30日内纠正",
       "condition": "失信行为发生后30日内纠正",
       "restore_ratio": 0.8,
+      "max_days": 30,
+      "auto_apply": true,
       "note": "按80%修复"
     },
     {
@@ -141,6 +145,8 @@
       "name": "超30日纠正（第一档）",
       "condition": "超过30日纠正且符合条件",
       "restore_ratio": 0.6,
+      "max_days": null,
+      "auto_apply": true,
       "note": "按60%修复"
     },
     {
@@ -148,7 +154,9 @@
       "name": "超30日纠正（第二档）",
       "condition": "超过30日纠正且符合条件",
       "restore_ratio": 0.4,
-      "note": "按40%修复"
+      "max_days": null,
+      "auto_apply": false,
+      "note": "按40%修复。与第一档条件表述相同，具体适用哪一档需以主管税务机关认定为准，引擎不自动套用"
     },
     {
       "id": "R5",

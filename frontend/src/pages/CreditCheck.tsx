@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errText, runFull } from "../api";
-import type { CreditIndicators, CreditResult, ImpactResult, Profile } from "../types";
+import type { CreditIndicators, CreditResult, ImpactResult, Profile, RepairTier } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
 import { GradeRing, gradeBadgeClass } from "../components/GradeRing";
 import { Metric, wan, yuan } from "../components/Field";
@@ -13,6 +13,8 @@ interface RepairInfo {
   restored_points: number;
   rule: string;
   ratio: number;
+  affected_points?: number;
+  tiers?: RepairTier[];
   note: string;
 }
 
@@ -276,6 +278,45 @@ export default function CreditCheck({
                             sub="以纠正时间认定为准"
                           />
                         </div>
+
+                        {repair.tiers?.length ? (
+                          <div className="repair-tiers">
+                            <div className="repair-tiers-head">
+                              不同纠正时点的修复结果
+                              <small>比例与条件来自规则库，不是页面写死的</small>
+                            </div>
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>档位</th>
+                                  <th>条件</th>
+                                  <th>比例</th>
+                                  <th>恢复分值</th>
+                                  <th>修复后得分</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {repair.tiers.map((t) => (
+                                  <tr key={t.id} className={t.applicable ? "on" : ""}>
+                                    <td>
+                                      {t.name}
+                                      {t.auto_apply ? null : <em className="tier-flag">需认定</em>}
+                                      {t.applicable ? <em className="tier-now">当前</em> : null}
+                                    </td>
+                                    <td>{t.condition}</td>
+                                    <td>{Math.round(t.ratio * 100)}%</td>
+                                    <td>+{t.restored_points}</td>
+                                    <td>{t.after_score}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                            <div className="muted repair-tier-note">
+                              标「需认定」的一档与前一档的条件表述相同，具体适用哪一档以主管税务机关认定为准，
+                              引擎不自动套用；表中数值均为<strong>预计</strong>。
+                            </div>
+                          </div>
+                        ) : null}
 
                         <ol className="repair-steps">
                           <li>

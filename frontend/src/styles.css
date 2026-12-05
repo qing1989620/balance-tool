@@ -2312,6 +2312,52 @@ a.btn-ghost {
 .repair-steps li { margin-bottom: 6px; }
 .repair-steps li span { display: block; color: hsl(var(--color-text-tertiary)); font-size: 11.5px; }
 
+/* 修复档位全谱表 */
+.repair-tiers { margin-top: 14px; }
+.repair-tiers-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.repair-tiers-head small { font-weight: 400; color: hsl(var(--color-text-tertiary)); font-size: 11px; }
+.repair-tiers table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.repair-tiers th {
+  text-align: left;
+  font-weight: 500;
+  color: hsl(var(--color-text-tertiary));
+  padding: 5px 8px;
+  border-bottom: 1px solid hsl(var(--color-border-soft));
+  white-space: nowrap;
+}
+.repair-tiers td {
+  padding: 6px 8px;
+  border-bottom: 1px dashed hsl(var(--color-border-soft));
+  color: hsl(var(--color-text-secondary));
+  vertical-align: top;
+}
+.repair-tiers tr.on td {
+  background: hsl(var(--color-accent-soft, var(--color-surface)));
+  color: hsl(var(--color-text-primary));
+  font-weight: 600;
+}
+.repair-tiers .tier-flag,
+.repair-tiers .tier-now {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.repair-tiers .tier-flag { background: hsl(var(--color-warn-soft, #fff4e5)); color: hsl(var(--color-warn, #a15c00)); }
+.repair-tiers .tier-now { background: hsl(var(--color-accent-soft, #eaf2ff)); color: hsl(var(--color-accent, #1a56db)); }
+.repair-tier-note { margin-top: 8px; font-size: 11px; line-height: 1.7; }
+
 /* ================= 行为预警 ================= */
 .warn-grid {
   display: grid;

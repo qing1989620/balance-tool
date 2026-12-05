@@ -522,6 +522,21 @@ export interface ReportAggregate {
   };
 }
 
+/** ---------- 信用修复档位 ---------- */
+export interface RepairTier {
+  id: string;
+  name: string;
+  condition: string;
+  ratio: number;
+  restored_points: number;
+  after_score: number;
+  /** 规则条件明确、引擎会自动套用；false 表示需主管机关认定 */
+  auto_apply: boolean;
+  /** 是否就是当前选择的天数所对应的一档 */
+  applicable: boolean;
+  note: string;
+}
+
 /** ---------- 扫描录入 ---------- */
 export interface OcrStatus {
   enabled: boolean;

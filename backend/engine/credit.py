@@ -126,33 +126,81 @@ def evaluate(profile: EnterpriseProfile, extra_score: float = 0.0) -> CreditResu
     )
 
 
+def _ratio_tiers() -> list[dict]:
+    """从规则库取"带修复比例"的档位，按比例从高到低排。
+
+    比例只在 credit_rules.json 里定义一处。引擎里再抄一份必然与规则库漂移——
+    上一版就是硬编码 100/80/60，而规则库有 100/80/60/40 四档。
+    """
+    rules = _RULES.get("repair_rules", [])
+    tiers = [r for r in rules if r.get("restore_ratio") is not None]
+    return sorted(tiers, key=lambda r: float(r["restore_ratio"]), reverse=True)
+
+
+def _pick_tier(tiers: list[dict], days_elapsed: int) -> dict:
+    """按已过天数选当前适用档位。
+
+    先看有明确天数上限的档位（3 日 / 30 日），取第一个"还没超期"的；
+    都超期了，就落到无天数上限、且标了 auto_apply 的那一档。
+    auto_apply=false 的档（40% 档，条件表述与第一档相同）不自动套用。
+    """
+    dated = [t for t in tiers if t.get("max_days") is not None and t.get("auto_apply", True)]
+    for tier in sorted(dated, key=lambda t: int(t["max_days"])):
+        if days_elapsed <= int(tier["max_days"]):
+            return tier
+
+    for tier in tiers:
+        if tier.get("max_days") is None and tier.get("auto_apply", True):
+            return tier
+    return tiers[-1]
+
+
 def repair_preview(profile: EnterpriseProfile, item_ids: list[str], days_elapsed: int = 3) -> dict:
     """模拟修复指定扣分项后的得分变化。
 
-    days_elapsed 决定修复比例：3日内100%，30日内80%，超过30日60%。
+    档位与比例全部来自 credit_rules.json 的 repair_rules：
+    3 日内 100%、30 日内 80%、超 30 日 60%；40% 档并存但需认定，不自动套用。
+    响应同时给出全部档位的测算结果，让"最保守能到哪"一眼可见。
     """
-    if days_elapsed <= 3:
-        ratio, rule_name = 1.0, "3日内纠正，按100%修复"
-    elif days_elapsed <= 30:
-        ratio, rule_name = 0.8, "30日内纠正，按80%修复"
-    else:
-        ratio, rule_name = 0.6, "超过30日纠正，按60%修复"
+    tiers = _ratio_tiers()
+    applied = _pick_tier(tiers, days_elapsed)
 
     base = evaluate(profile)
-    restored = 0.0
-    for detail in base.deduction_details:
-        if detail.item_id in item_ids:
-            restored += detail.points * ratio
+    affected = [d for d in base.deduction_details if d.item_id in item_ids]
+    base_points = sum(d.points for d in affected)
 
-    # 整体守信修复：每多1个月+1分，上限11分
-    new_score = min(100.0, base.final_score + restored)
+    def _score_with(ratio: float) -> tuple[float, float]:
+        restored = base_points * ratio
+        return min(100.0, base.final_score + restored), restored
+
+    after_score, restored = _score_with(float(applied["restore_ratio"]))
+
+    detail_tiers = []
+    for tier in tiers:
+        score, points = _score_with(float(tier["restore_ratio"]))
+        detail_tiers.append(
+            {
+                "id": tier.get("id", ""),
+                "name": tier.get("name", ""),
+                "condition": tier.get("condition", ""),
+                "ratio": float(tier["restore_ratio"]),
+                "restored_points": round(points, 2),
+                "after_score": round(score, 2),
+                "auto_apply": bool(tier.get("auto_apply", True)),
+                "applicable": tier.get("id") == applied.get("id"),
+                "note": tier.get("note", ""),
+            }
+        )
+
     return {
         "before_score": base.final_score,
         "before_grade": base.grade.value,
-        "after_score": round(new_score, 2),
+        "after_score": round(after_score, 2),
         "restored_points": round(restored, 2),
-        "rule": rule_name,
-        "ratio": ratio,
+        "rule": f"{applied.get('name', '')}：{applied.get('note', '')}".strip("："),
+        "ratio": float(applied["restore_ratio"]),
+        "affected_points": round(base_points, 2),
+        "tiers": detail_tiers,
         "note": "整体守信修复另可按连续无失信月份每月+1分，上限11分，需人工复核确认适用性。",
     }
 
