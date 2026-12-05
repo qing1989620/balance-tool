@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, errText } from "../api";
+import { api, errText, type LlmHealth } from "../api";
 import type {
   AuditResult,
   FunnelResult,
@@ -124,6 +124,21 @@ export default function ModelLab({ profile }: { profile: Profile }) {
   const maxScore = ranked.length ? Math.max(...ranked.map((r) => r.difficulty)) : 100;
   const best = plan?.best ?? null;
 
+  const [llm, setLlm] = useState<LlmHealth | null>(null);
+  const [llmTesting, setLlmTesting] = useState(false);
+
+  const testLlm = async () => {
+    setLlmTesting(true);
+    try {
+      setLlm(await api.llmHealth());
+    } catch (e) {
+      setLlm(null);
+      setError(errText(e));
+    } finally {
+      setLlmTesting(false);
+    }
+  };
+
   return (
     <>
       <div className="page-head">
@@ -135,6 +150,27 @@ export default function ModelLab({ profile }: { profile: Profile }) {
       </div>
 
       {error ? <div className="callout bad">接口异常：{error}</div> : null}
+
+      <div className="card llm-check" style={{ marginBottom: 18 }}>
+        <div className="llm-check-main">
+          <span className="llm-check-title">模型连通性</span>
+          {llm ? (
+            <span className={`llm-check-meta ${llm.ok ? "good" : "bad"}`}>
+              {llm.ok
+                ? `deepseek 可用，${llm.model} 响应 ${llm.latency_ms} ms`
+                : `不可用：${llm.error || "未知原因"}`}
+              {llm.ok && llm.model_available === false ? "（当前模型名不在可用列表中）" : ""}
+            </span>
+          ) : (
+            <span className="llm-check-meta">
+              问答依赖模型生成解释。点右侧按钮会真实请求一次 /models，不只是检查有没有填 key。
+            </span>
+          )}
+        </div>
+        <button className="btn btn-ghost" onClick={testLlm} disabled={llmTesting}>
+          {llmTesting ? "测试中…" : "测试连接"}
+        </button>
+      </div>
 
       {loading && !pci.length ? (
         <div className="card">

@@ -304,9 +304,28 @@ export default function App() {
 
         {!collapsed && (
           <div className="side-foot">
-            <div className={`llm-state${meta?.llm.ready ? " on" : ""}`}>
+            <div
+              className={`llm-state${
+                !meta?.llm.ready ? "" : meta.llm.reachable === false ? " warn" : " on"
+              }`}
+              title={
+                meta?.llm.ready
+                  ? meta.llm.reachable === false
+                    ? "已配置密钥，但探测失败，问答会降级为检索结果"
+                    : meta.llm.reachable
+                      ? `已连通，超时 ${meta.llm.timeout ?? 45}s`
+                      : "已配置密钥，尚未做连通性探测"
+                  : "未配置模型，问答走离线检索"
+              }
+            >
               <span className="llm-dot" />
-              {meta?.llm.ready ? `${meta.llm.model} 已连接` : "离线模式 · 未接模型"}
+              {!meta?.llm.ready
+                ? "离线模式 · 未接模型"
+                : meta.llm.reachable === false
+                  ? `${meta.llm.model} 连接异常`
+                  : meta.llm.reachable
+                    ? `${meta.llm.model} 已连通`
+                    : `${meta.llm.model} 已配置`}
             </div>
             <div className="rule-ver">规则库 v{meta?.rule_set_version ?? "2026.11.1"}</div>
             全部数值由确定性引擎计算，输出仅供专业复核

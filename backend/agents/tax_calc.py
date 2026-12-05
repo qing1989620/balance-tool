@@ -12,6 +12,7 @@ from typing import Any
 from pydantic_ai import RunContext
 
 from agents import tools
+from app.core.config import settings
 from agents.base import ModelConfig, build_agent
 from agents.deps import AgentDeps
 from agents.instructions import tax_calc as calc_instructions
@@ -127,7 +128,12 @@ def run_with_model(
             f"阻断项：{truth['refund']['blocked_reasons']}\n"
             f"路径明细：{decision['paths']}\n"
         )
-        result = agent.run_sync(prompt, deps=deps)
+        result = agent.run_sync(
+            prompt,
+            deps=deps,
+            timeout=settings.llm_timeout,
+            retries=settings.llm_max_retries,
+        )
         output = result.output
         output.paths = [p for p in decision["paths"]]
         return output

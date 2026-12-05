@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from agents.diagnostics import llm_health, llm_reachable
 from agents.tools import build_registry
 from app.core.config import settings
 
@@ -32,10 +33,22 @@ def meta() -> dict[str, Any]:
             "provider": settings.llm_provider,
             "model": settings.llm_model,
             "ready": settings.llm_ready,
+            "reachable": llm_reachable(),
+            "timeout": settings.llm_timeout,
             "note": "成本优先配置" if settings.llm_model.endswith("flash") else "",
         },
         "rule_set_version": settings.rule_set_version,
     }
+
+
+@router.get("/llm/health")
+def model_health(force: bool = False) -> dict[str, Any]:
+    """真实探测模型服务是否可达。
+
+    区别于 /meta 里的 ready（只表示配了 key）：这里会真的发一次请求。
+    force=true 可跳过 60 秒缓存，部署后自检用。
+    """
+    return llm_health(force=force)
 
 
 @router.get("/rules/summary")

@@ -168,8 +168,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown) =>
   request<T>(path, { method: "POST", body: JSON.stringify(body) });
 
+export interface LlmHealth {
+  ok: boolean;
+  provider: string;
+  model: string;
+  model_available?: boolean;
+  available_models?: string[];
+  latency_ms: number;
+  error: string;
+  checked_at: number;
+  cached: boolean;
+}
+
 export const api = {
   meta: () => request<Meta>("/meta"),
+  llmHealth: () => request<LlmHealth>("/llm/health?force=true"),
   tools: () => request<{ name: string; description: string; risk: string }[]>("/tools"),
   rules: () => request<Record<string, Record<string, string>>>("/rules/summary"),
 

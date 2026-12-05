@@ -10,11 +10,16 @@ from typing import Any
 
 from pydantic_ai import RunContext
 
+import logging
+
 from agents import tools
 from agents.base import ModelConfig, build_agent
 from agents.deps import AgentDeps
 from agents.instructions import tax_qa as qa_instructions
 from agents.outputs.tax_qa import Citation, TaxAnswer
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 def build_qa_agent(config: ModelConfig | None = None):
@@ -77,7 +82,19 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
 
     try:
         agent = build_qa_agent(cfg)
-        result = agent.run_sync(question, deps=deps)
+        result = agent.run_sync(
+            question,
+            deps=deps,
+            timeout=settings.llm_timeout,
+            retries=settings.llm_max_retries,
+        )
+        usage = result.usage()
+        logger.info(
+            "llm_qa model=%s tokens_in=%s tokens_out=%s",
+            cfg.model_name,
+            getattr(usage, "request_tokens", None),
+            getattr(usage, "response_tokens", None),
+        )
         return result.output
     except Exception as exc:  # noqa: BLE001
         return _fallback(hits, f"模型不可用：{exc}")

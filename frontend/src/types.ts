@@ -110,7 +110,15 @@ export interface Meta {
   app: string;
   version: string;
   api_prefix: string;
-  llm: { provider: string; model: string; ready: boolean; note: string };
+  llm: {
+    provider: string;
+    model: string;
+    ready: boolean;
+    /** 真实探测结果：true 可达、false 异常、null 尚未探测 */
+    reachable?: boolean | null;
+    timeout?: number;
+    note: string;
+  };
   rule_set_version: string;
 }
 

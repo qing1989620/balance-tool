@@ -53,6 +53,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DEEPSEEK_BASE_URL", "LLM_BASE_URL"),
     )
 
+    # 模型调用超时与重试：问答要等生成，45 秒是体感上限；重试 1 次足够
+    llm_timeout: float = 45.0
+    llm_max_retries: int = 1
+
     # 规则库版本（展示用）
     rule_set_version: str = "2026.11.1"
 

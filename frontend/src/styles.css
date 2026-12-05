@@ -217,6 +217,19 @@ input, select { font-family: inherit; }
 }
 .llm-state.on { color: hsl(142 50% 32%); }
 .llm-state.on .llm-dot { background: hsl(142 60% 45%); }
+.llm-state.warn { color: hsl(32 72% 40%); }
+.llm-state.warn .llm-dot { background: hsl(32 80% 52%); }
+
+/* 模型连通性自检 */
+.llm-check {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap;
+}
+.llm-check-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.llm-check-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+.llm-check-meta { font-size: 12px; color: var(--ink-3); }
+.llm-check-meta.bad { color: hsl(0 55% 45%); }
+.llm-check-meta.good { color: hsl(142 50% 32%); }
 .side-foot .rule-ver {
   font-family: var(--mono); font-size: 11px; color: var(--ink-3);
 }
