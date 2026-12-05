@@ -112,3 +112,19 @@ def policy_graph() -> dict[str, Any]:
     from engine import policy_graph as graph_engine  # noqa: PLC0415
 
     return graph_engine.build()
+
+
+@router.get("/knowledge-graph")
+def knowledge_graph() -> dict[str, Any]:
+    """政策 → 规则库 → 权益 的两层图谱。未建模政策如实列在 gaps。"""
+    from engine import knowledge_graph as kg  # noqa: PLC0415
+
+    return kg.build()
+
+
+@router.get("/policy-changes")
+def policy_changes() -> dict[str, Any]:
+    """原文变更检测：比对当前语料哈希与人工确认过的基线。只报警，不改规则库。"""
+    from engine import policy_watch  # noqa: PLC0415
+
+    return policy_watch.diff()

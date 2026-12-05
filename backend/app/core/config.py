@@ -78,6 +78,20 @@ class Settings(BaseSettings):
     sms_http_url: str = ""
     sms_http_token: str = ""
 
+    # 文字识别（扫描录入）。
+    # 默认 none：接口存在但明确报未开通，避免用户传了图片却拿到空结果。
+    ocr_provider: str = "none"          # none | mock | baidu | http
+    ocr_baidu_api_key: str = ""
+    ocr_baidu_secret_key: str = ""
+    ocr_http_url: str = ""
+    ocr_http_token: str = ""
+    # 单张图片上限：百度要求 base64 后不超过 8M，原图留 4M 余量
+    ocr_max_bytes: int = 4 * 1024 * 1024
+
+    @property
+    def ocr_enabled(self) -> bool:
+        return self.ocr_provider.strip().lower() not in {"", "none"}
+
     @property
     def sms_enabled(self) -> bool:
         return self.sms_provider.strip().lower() not in {"", "none"}

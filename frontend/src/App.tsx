@@ -9,6 +9,8 @@ import Decision from "./pages/Decision";
 import PolicyQA from "./pages/PolicyQA";
 import PolicyGallery from "./pages/PolicyGallery";
 import PolicyTimeline from "./pages/PolicyTimeline";
+import PolicyGraph from "./pages/PolicyGraph";
+import Reports from "./pages/Reports";
 import ModelLab from "./pages/ModelLab";
 import EconLab from "./pages/EconLab";
 import Login from "./pages/Login";
@@ -20,8 +22,8 @@ import PolicyDetail from "./pages/PolicyDetail";
 import Report from "./pages/Report";
 
 type PageKey =
-  | "dashboard" | "gallery" | "timeline" | "models" | "credit" | "refund" | "decision" | "qa"
-  | "cportal" | "login" | "econ" | "policy" | "report";
+  | "dashboard" | "gallery" | "timeline" | "graph" | "models" | "credit" | "refund"
+  | "decision" | "qa" | "cportal" | "login" | "econ" | "policy" | "report" | "reports";
 
 const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] = [
   {
@@ -36,6 +38,7 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
       { key: "dashboard", label: "总览" },
       { key: "gallery", label: "政策长廊" },
       { key: "timeline", label: "政策时间线" },
+      { key: "graph", label: "政策图谱" },
       { key: "decision", label: "联合决策" },
     ],
   },
@@ -52,14 +55,15 @@ const NAV_GROUPS: { title: string; items: { key: PageKey; label: string }[] }[] 
     title: "输出",
     items: [
       { key: "report", label: "综合报告" },
+      { key: "reports", label: "月度报表" },
       { key: "qa", label: "政策问答" },
     ],
   },
 ];
 
 const VALID_PAGES: PageKey[] = [
-  "dashboard", "gallery", "timeline", "models", "econ", "policy", "credit", "refund",
-  "decision", "qa", "cportal", "login", "report",
+  "dashboard", "gallery", "timeline", "graph", "models", "econ", "policy", "credit",
+  "refund", "decision", "qa", "cportal", "login", "report", "reports",
 ];
 
 function initialPage(): PageKey {
@@ -363,6 +367,7 @@ export default function App() {
             ))}
           {page === "gallery" && <PolicyGallery />}
           {page === "timeline" && <PolicyTimeline />}
+          {page === "graph" && <PolicyGraph />}
           {page === "models" && <ModelLab profile={profile} />}
           {page === "econ" && <EconLab />}
           {page === "credit" &&
@@ -383,6 +388,12 @@ export default function App() {
               <ProfileGate onFill={() => navigate("decision")} />
             ) : (
               <Report profile={profile} displayName={user.display_name} />
+            ))}
+          {page === "reports" &&
+            (needProfile ? (
+              <ProfileGate onFill={() => navigate("decision")} />
+            ) : (
+              <Reports profile={profile} />
             ))}
           {page === "qa" && <PolicyQA />}
           {page === "login" && <CPortal displayName={user.display_name} />}

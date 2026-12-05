@@ -121,6 +121,32 @@ class UserAction(Base):
     note: Mapped[str] = mapped_column(Text, default="")
 
 
+class CalcSnapshot(Base):
+    """测算快照：月度/年度报表的数据源。
+
+    为什么单独存一份而不是实时重算：报表要回答"我这个月比上个月好在哪"，
+    而档案是会被改写的——不存快照，历史就跟着一起变了，报表会自相矛盾。
+
+    只存结论字段（等级、得分、可退税额、预计损失），明细放 payload；
+    不存任何真实涉税凭证。
+    """
+
+    __tablename__ = "calc_snapshots"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    period: Mapped[str] = mapped_column(String(7), index=True, default="")   # YYYY-MM
+    kind: Mapped[str] = mapped_column(String(10), default="enterprise")      # enterprise|individual
+    grade: Mapped[str] = mapped_column(String(2), default="")
+    final_score: Mapped[float] = mapped_column(Float, default=0.0)
+    refundable: Mapped[float] = mapped_column(Float, default=0.0)
+    estimated_loss: Mapped[float] = mapped_column(Float, default=0.0)
+    net_cash: Mapped[float] = mapped_column(Float, default=0.0)
+    refund_eligible: Mapped[bool] = mapped_column(Boolean, default=False)
+    payload: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class AuditLog(Base):
     """审计日志：登录、改档案、计算等关键动作。用于排查与合规。"""
 

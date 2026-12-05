@@ -11,6 +11,11 @@ import type {
   CProfile,
   CreditIndicators,
   DeductionCheckResult,
+  KnowledgeGraph,
+  MaterialsCheck,
+  OcrResult,
+  PolicyChanges,
+  ReportAggregate,
   PensionResult,
   SettlementResult,
   TimelineItem,
@@ -255,6 +260,18 @@ export const api = {
     post<SettlementResult>("/me/settlement", { prepaid_tax: prepaidTax }),
   timeline: () => request<TimelineItem[]>("/me/timeline"),
 
+  // ---- 政策图谱 / 原文变更 / 材料 ----
+  knowledgeGraph: () => request<KnowledgeGraph>("/analysis/knowledge-graph"),
+  policyChanges: () => request<PolicyChanges>("/analysis/policy-changes"),
+  materials: (profile: Profile) => post<MaterialsCheck>("/materials/check", profile),
+
+  // ---- 报表 ----
+  saveSnapshot: (profile: Profile) => post<{ id: string; period: string; grade: string }>("/reports/snapshots", profile),
+  monthly: (year?: number) =>
+    request<ReportAggregate>(`/reports/monthly${year ? `?year=${year}` : ""}`),
+  annual: (year?: number) =>
+    request<ReportAggregate>(`/reports/annual${year ? `?year=${year}` : ""}`),
+
   funnel: (key: string, correlation = 0) =>
     request<FunnelResult>(`/analysis/funnel/${key}?samples=20000&correlation=${correlation}`),
 
@@ -273,6 +290,23 @@ export const api = {
   fiscalDrag: (body: Record<string, number>) => post<EconResult>("/econ/fiscal-drag", body),
   complexityFee: (body: Record<string, number>) => post<EconResult>("/econ/complexity-fee", body),
 };
+
+  /** 扫描录入：multipart 上传，不能复用 request()（它会强制 JSON Content-Type） */
+export async function ocrExtract(file: File): Promise<OcrResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const token = getToken();
+  const res = await fetch(url("/ocr/extract"), {
+    method: "POST",
+    body: form,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new ApiError(friendlyMessage(res.status, text), res.status, "/ocr/extract");
+  }
+  return (await res.json()) as OcrResult;
+}
 
 export const runFull = api.full;
 export const askPolicy = api.ask;

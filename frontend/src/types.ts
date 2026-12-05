@@ -398,3 +398,147 @@ export interface CreditIndicators {
   repair_rules: { id: string; name: string; condition: string; restore_ratio: number; note?: string }[];
   review_timeline: { annual_result_month?: number; repair_deadline?: string; review_working_days?: number; note?: string };
 }
+
+/** ---------- 知识图谱 ---------- */
+export interface GraphNode {
+  id: string;
+  type: "policy" | "rule" | "right";
+  title: string;
+  audience?: "c" | "b";
+  year?: number;
+  chars?: number;
+  coverage?: "modelled" | "rule_like_unmodelled" | "narrative";
+  in_degree?: number;
+  version?: string;
+  effective_from?: string;
+  verified_at?: string;
+  source?: string;
+  policy_count?: number;
+  desc?: string;
+  clause?: string;
+}
+
+export interface KnowledgeGraph {
+  nodes: GraphNode[];
+  edges: { source: string; target: string; kind: string; confidence: number; evidence: string }[];
+  stats: {
+    policies: number;
+    rules: number;
+    rights: number;
+    modelled: number;
+    rule_like_unmodelled: number;
+    edges: number;
+  };
+  gaps: { id: string; title: string }[];
+  note: string;
+}
+
+/** ---------- 政策原文变更 ---------- */
+export interface PolicyChanges {
+  baseline_created_at: string | null;
+  checked_at: string;
+  documents: number;
+  unchanged: number;
+  changed: {
+    id: string;
+    title: string;
+    old_sha: string;
+    new_sha: string;
+    char_delta: number;
+    fetched_at: string;
+  }[];
+  added: { id: string; title: string; chars: number }[];
+  removed: { id: string; title: string }[];
+  total_changes: number;
+  verdict: string;
+  note: string;
+}
+
+/** ---------- 备查材料 ---------- */
+export interface MaterialItem {
+  id: string;
+  name: string;
+  why: string;
+  basis: string;
+}
+
+export interface MaterialSet {
+  key: string;
+  title: string;
+  policy_ids: string[];
+  materials: MaterialItem[];
+  steps: string[];
+  priority: string;
+  reason: string;
+}
+
+export interface MaterialsCheck {
+  applicable: MaterialSet[];
+  gaps: {
+    condition_id: string;
+    condition: string;
+    requirement: string;
+    current: string;
+    need_materials: MaterialItem[];
+    advice: string;
+  }[];
+  gap_count: number;
+  common: string[];
+  note: string;
+  review_status: string;
+  verified_by: string;
+}
+
+/** ---------- 报表 ---------- */
+export interface MonthRow {
+  period: string;
+  saved: boolean;
+  saves: number;
+  grade: string;
+  final_score: number | null;
+  refundable: number | null;
+  estimated_loss: number | null;
+  net_cash: number | null;
+  refund_eligible: boolean | null;
+}
+
+export interface ReportAggregate {
+  year: number;
+  months: MonthRow[];
+  saved_months: number;
+  latest: MonthRow | null;
+  score_change: number | null;
+  refund_change: number | null;
+  total_refundable_latest: number;
+  total_estimated_loss_latest: number;
+  note: string;
+  summary?: {
+    saved_months: number;
+    best_month: MonthRow | null;
+    worst_month: MonthRow | null;
+    eligible_months: number;
+    avg_score: number | null;
+    max_refundable: number;
+  };
+}
+
+/** ---------- 扫描录入 ---------- */
+export interface OcrFieldSuggestion {
+  field: string;
+  label: string;
+  value: string | number;
+  display: string;
+  line: string;
+  confidence: "high" | "medium";
+}
+
+export interface OcrResult {
+  provider: string;
+  text: string;
+  parsed: {
+    fields: OcrFieldSuggestion[];
+    industry_hint: OcrFieldSuggestion | null;
+    suggest_count: number;
+    note: string;
+  };
+}

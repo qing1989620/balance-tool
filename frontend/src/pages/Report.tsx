@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { api, errText } from "../api";
-import type { FullResult, ImpactResult, Profile } from "../types";
+import type { FullResult, ImpactResult, MaterialsCheck, Profile } from "../types";
 import { yuan, wan } from "../components/Field";
 import { POLICIES } from "../data/policies";
 import { regionOf } from "../data/regions";
@@ -37,11 +37,13 @@ export default function Report({
   const [data, setData] = useState<FullResult | null>(null);
   const [impact, setImpact] = useState<ImpactResult | null>(null);
   const [repair, setRepair] = useState<RepairInfo | null>(null);
+  const [materials, setMaterials] = useState<MaterialsCheck | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let alive = true;
     setError("");
+    api.materials(profile).then((m) => alive && setMaterials(m)).catch(() => alive && setMaterials(null));
     Promise.all([api.full(profile), api.impact(profile)])
       .then(([full, imp]) => {
         if (!alive) return;
@@ -279,9 +281,77 @@ export default function Report({
           ) : null}
         </section>
 
-        {/* 四、修复路径 */}
+        {/* 四、备查材料与办理流程 */}
         <section className="report-section">
-          <h2>四、信用修复路径（预计）</h2>
+          <h2>四、备查材料与办理流程</h2>
+          {materials ? (
+            <>
+              {materials.gaps.length > 0 ? (
+                <>
+                  <h3 className="report-h3">当前不满足的资格条件与需补正材料</h3>
+                  <table className="tbl report-tbl">
+                    <thead>
+                      <tr><th>条件</th><th>当前情况</th><th>需要补正</th></tr>
+                    </thead>
+                    <tbody>
+                      {materials.gaps.map((g) => (
+                        <tr key={g.condition_id}>
+                          <td>{g.condition}</td>
+                          <td className="muted">{g.current}</td>
+                          <td>
+                            {g.need_materials.map((m) => m.name).join("；") || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              ) : (
+                <p className="report-empty">当前五项资格均满足，按下列清单准备申报材料即可。</p>
+              )}
+
+              {materials.applicable.map((set) => (
+                <div className="report-material" key={set.key}>
+                  <h3 className="report-h3">
+                    {set.title}
+                    <span className="badge">{set.priority === "high" ? "优先准备" : "常规准备"}</span>
+                  </h3>
+                  <p className="report-note">{set.reason}</p>
+                  <table className="tbl report-tbl">
+                    <thead>
+                      <tr><th>备查材料</th><th>为什么需要</th><th>依据</th></tr>
+                    </thead>
+                    <tbody>
+                      {set.materials.map((m) => (
+                        <tr key={m.id}>
+                          <td>{m.name}</td>
+                          <td className="muted">{m.why}</td>
+                          <td className="muted">{m.basis}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <ol className="report-steps">
+                    {set.steps.map((st) => (
+                      <li key={st}><span>{st}</span></li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+
+              <p className="report-note">
+                {materials.note} 当前清单状态：<strong>{materials.review_status}</strong>
+                （{materials.verified_by}）。
+              </p>
+            </>
+          ) : (
+            <p className="report-empty">材料清单加载中…</p>
+          )}
+        </section>
+
+        {/* 五、修复路径 */}
+        <section className="report-section">
+          <h2>五、信用修复路径（预计）</h2>
           {repair ? (
             <>
               <div className="report-kv">

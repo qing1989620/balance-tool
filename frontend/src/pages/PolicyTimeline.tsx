@@ -8,7 +8,9 @@
  * 数据全部来自 data/policies.ts，不新增任何一条政策；
  * 解析不出标准日期的（如"每年 12 月"）如实标为常规窗口，不硬凑成一个日期。
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api, errText } from "../api";
+import type { PolicyChanges } from "../types";
 import { POLICIES, type PolicyPoster } from "../data/policies";
 import { REGIONS, localCount, matchesRegion, regionOf } from "../data/regions";
 import { Reveal, SplitText } from "../motion";
@@ -72,6 +74,15 @@ const STATE_LABEL: Record<Row["state"], string> = {
 
 export default function PolicyTimeline() {
   const [audience, setAudience] = useState<"all" | "c" | "b">("all");
+  const [changes, setChanges] = useState<PolicyChanges | null>(null);
+  const [changesError, setChangesError] = useState("");
+
+  useEffect(() => {
+    api
+      .policyChanges()
+      .then(setChanges)
+      .catch((e) => setChangesError(errText(e)));
+  }, []);
   // 存 label 而不是 scope：多个省市都回落到「全国」口径，按 scope 存会在选择器里出现重复值
   const [regionLabel, setRegionLabel] = useState(REGIONS[0].label);
   const regionOpt = REGIONS.find((r) => r.label === regionLabel) ?? REGIONS[0];
@@ -215,11 +226,55 @@ export default function PolicyTimeline() {
           </Reveal>
 
           <Reveal variant="fade-up" className="card">
-            <div className="card-title">关于「变更提醒」</div>
+            <div className="card-title">
+              原文变更检测
+              <small>比对采集哈希与人工核验基线</small>
+            </div>
+            {changesError ? (
+              <div className="muted">变更检测不可用：{changesError}</div>
+            ) : !changes ? (
+              <div className="muted">正在核对…</div>
+            ) : changes.total_changes === 0 ? (
+              <div className="callout good">
+                {changes.documents} 份原文与基线一致（基线建立于
+                {changes.baseline_created_at?.slice(0, 10) ?? "—"}），可继续沿用当前规则库。
+              </div>
+            ) : (
+              <>
+                <div className="callout warn">
+                  检测到 <strong>{changes.total_changes}</strong> 处原文变化：
+                  变更 {changes.changed.length}、新增 {changes.added.length}、移除 {changes.removed.length}。
+                  需人工重新核验后再更新规则库。
+                </div>
+                <ul className="chg-list">
+                  {changes.changed.map((c) => (
+                    <li key={c.id}>
+                      <span className="mono">{c.id}</span>
+                      {c.title}
+                      <em>字符 {c.char_delta > 0 ? `+${c.char_delta}` : c.char_delta}</em>
+                    </li>
+                  ))}
+                  {changes.added.map((c) => (
+                    <li key={c.id}>
+                      <span className="mono">{c.id}</span>
+                      {c.title}
+                      <em>新增</em>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="muted" style={{ fontSize: 11, lineHeight: 1.7, marginTop: 8 }}>
+              {changes?.note ?? "只报警、不改规则库。"}
+            </p>
+          </Reveal>
+
+          <Reveal variant="fade-up" className="card">
+            <div className="card-title">为什么不自动推送通知</div>
             <p className="muted" style={{ lineHeight: 1.8, fontSize: 12.5 }}>
               本平台目前按规则库版本（每条政策带文号与核验日期）展示口径。
               政策原文修订后，需要重新核验并升版本号才会更新——
-              因此这里不做「自动推送变更通知」，避免把未核验的改动当成结论。
+              所以这里的做法是"检测到就报警 + 等人核验"，而不是直接把变化推给你当结论。
               需要确认某条政策是否已修订时，请以文号检索原文。
             </p>
           </Reveal>
