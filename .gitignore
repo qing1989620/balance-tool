@@ -9,6 +9,8 @@ backend/data/app.db-shm
 
 # 自动检测的运行时状态（每台机器自己攒，不进仓库，否则 pull 时和工作树撞车）
 backend/data/policy_watch_state.json
+# 审计链是运行时日志，含真实租户标识/哈希，按环境各自攒
+backend/data/audit_chain.jsonl
 runtime/traces/*.json
 runtime/tasks/*.json
 frontend/node_modules/

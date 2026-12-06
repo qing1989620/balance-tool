@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter
@@ -13,6 +14,10 @@ router = APIRouter(prefix="/refund", tags=["refund"])
 
 
 @router.post("/evaluate")
-def evaluate(profile: EnterpriseProfile, deps: Deps) -> dict[str, Any]:
+def evaluate(
+    profile: EnterpriseProfile,
+    deps: Deps,
+    as_of: date | None = None,
+) -> dict[str, Any]:
     grade = deps.credit.evaluate(profile).grade
-    return deps.refund.evaluate(profile, grade).model_dump(mode="json")
+    return deps.refund.evaluate(profile, grade, as_of=as_of).model_dump(mode="json")

@@ -20,13 +20,16 @@ import {
   Network,
   Receipt,
   Scale,
+  ShieldCheck,
   UserCheck,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 
 export type PageKey =
   | "dashboard" | "gallery" | "timeline" | "graph" | "models" | "credit" | "refund"
-  | "decision" | "qa" | "cportal" | "login" | "econ" | "policy" | "report" | "reports";
+  | "decision" | "qa" | "cportal" | "household" | "audit" | "login" | "econ"
+  | "policy" | "report" | "reports";
 
 export interface NavItem {
   key: PageKey;
@@ -42,7 +45,10 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     title: "个人",
-    items: [{ key: "cportal", label: "我的工作台", icon: UserCheck }],
+    items: [
+      { key: "cportal", label: "我的工作台", icon: UserCheck },
+      { key: "household", label: "家庭联合优化", icon: Users },
+    ],
   },
   {
     title: "机构",
@@ -58,6 +64,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "分析",
     items: [
       { key: "models", label: "模型工作台", icon: FlaskConical },
+      { key: "audit", label: "审计证据链", icon: ShieldCheck },
       { key: "econ", label: "经济学工作台", icon: BarChart3 },
       { key: "credit", label: "信用体检", icon: Scale },
       { key: "refund", label: "退税测算", icon: Receipt },
@@ -90,5 +97,5 @@ export function pageLabel(key: PageKey): string {
 
 /** 未登录时点「我的工作台」要先去登录。 */
 export function requiresLogin(key: PageKey): boolean {
-  return key === "cportal";
+  return key === "cportal" || key === "household";
 }

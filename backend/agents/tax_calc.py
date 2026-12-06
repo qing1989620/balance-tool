@@ -18,6 +18,7 @@ from agents.deps import AgentDeps
 from agents.instructions import tax_calc as calc_instructions
 from agents.outputs.tax_calc import CalcOutput, KeyNumber
 from engine.models import DecisionResult, EnterpriseProfile
+from runtime.audit import append_decision
 from runtime.trace import Trace
 
 
@@ -39,11 +40,22 @@ def run_deterministic(deps: AgentDeps, profile: EnterpriseProfile) -> dict[str, 
     with trace.span("engine.decision", "engine"):
         decision: DecisionResult = deps.decision.simulate(profile)
 
-    return {
+    payload = {
         "credit": credit_result.model_dump(mode="json"),
         "refund": refund_result.model_dump(mode="json"),
         "decision": decision.model_dump(mode="json"),
+    }
+    audit = append_decision(
+        tenant_id=deps.tenant.tenant_id,
+        action="decision.full",
+        input_payload=profile.model_dump(mode="json"),
+        output_payload=payload,
+        trace=trace,
+    )
+    return {
+        **payload,
         "trace": trace.to_dict(),
+        "audit": audit,
     }
 
 

@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Any
 
 from engine import credit as credit_engine
@@ -35,10 +36,12 @@ class PlanPoint:
     capital_cost: float
     net: float
     eligible: bool
+    application_on: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "apply_day": self.apply_day,
+            "application_on": self.application_on,
             "score": round(self.score, 1),
             "grade": self.grade,
             "refundable": round(self.refundable, 2),
@@ -62,11 +65,13 @@ def plan(
     horizon_days: int = 180,
     capital_rate: float = 0.06,
     grade_premium_a: float = 0.0,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """给定补缴日，枚举申请日，返回收益曲线与最优解。
 
     capital_rate: 资金年化成本，用于计算补缴款被占用的代价。
     grade_premium_a: A 级相对 B 级的额外年化收益（银税互动、发票额度等），默认 0。
+    as_of: 补缴决策的基准日；每个申请日 = as_of + day，用于滚动资格窗口。
     """
     if profile.social_insurance_arrears <= 0:
         return {
@@ -76,6 +81,7 @@ def plan(
             "best": None,
         }
 
+    base_day = as_of or date.today()
     repaired = _without_social_arrears(profile)
     base = credit_engine.evaluate(repaired)
     arrears = profile.social_insurance_arrears
@@ -86,7 +92,8 @@ def plan(
         gap = day - earliest
         bonus = min(INTEGRITY_BONUS_CAP, (gap // 30) * INTEGRITY_BONUS_PER_MONTH)
         result = credit_engine.evaluate(repaired, extra_score=bonus)
-        refund_result = refund_engine.evaluate(repaired, result.grade)
+        application_on = base_day + timedelta(days=day)
+        refund_result = refund_engine.evaluate(repaired, result.grade, as_of=application_on)
 
         # 资金占用：从补缴日到退税款到账，按年化利率折算
         capital_cost = arrears * capital_rate * (day - pay_day) / 365.0
@@ -102,6 +109,7 @@ def plan(
                 capital_cost=capital_cost,
                 net=net,
                 eligible=refund_result.eligible,
+                application_on=application_on.isoformat(),
             )
         )
 
@@ -126,6 +134,7 @@ def plan(
 
     return {
         "available": True,
+        "as_of": base_day.isoformat(),
         "pay_day": pay_day,
         "horizon_days": horizon_days,
         "base_score_after_repair": round(base.final_score, 1),
@@ -139,6 +148,7 @@ def plan(
             "整体守信修复按连续无失信每满 30 天加 1 分，上限 11 分",
             f"资金年化成本按 {capital_rate:.1%} 计算，仅计补缴本金占用",
             "退税额只取决于申请时的信用等级，不考虑额度与批次限制",
+            f"每个申请日 = {base_day.isoformat()} + day；资格事件按申请日滚动计算",
         ],
         "policy_citations": [
             "国家税务总局公告 2025 年第 12 号：修复标准与整体守信修复",
@@ -153,12 +163,19 @@ def compare_pay_days(
     pay_days: list[int] | None = None,
     horizon_days: int = 180,
     capital_rate: float = 0.06,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """对比不同补缴日的净收益，回答"早补还是晚补"。"""
     days = pay_days or [0, 15, 30, 60, 90]
     rows = []
     for d in days:
-        result = plan(profile, pay_day=d, horizon_days=horizon_days, capital_rate=capital_rate)
+        result = plan(
+            profile,
+            pay_day=d,
+            horizon_days=horizon_days,
+            capital_rate=capital_rate,
+            as_of=as_of,
+        )
         if not result["available"]:
             continue
         best = result["best"]

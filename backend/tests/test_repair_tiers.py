@@ -76,3 +76,25 @@ def test_no_item_selected_restores_nothing() -> None:
     preview = credit.repair_preview(make_profile(), [], days_elapsed=3)
     assert preview["restored_points"] == 0
     assert preview["after_score"] == pytest.approx(preview["before_score"])
+
+
+def test_restore_from_raw_score_when_deductions_exceed_start() -> None:
+    """扣分超过起评分时，修复必须从 raw_score 加回，不能从截到 0 的 final_score 加回。
+
+    起评分 100，D01 21 个月 = 105 分，D02 2 个月 = 10 分，raw = -15。
+    只修 D01：raw -15 + 105 = 90；按 60% 档：raw -15 + 63 = 48。
+    """
+    profile = make_profile()
+    profile.start_score_tier = "S1"
+    profile.deductions = [
+        DeductionInput(item_id="D01", months=21),
+        DeductionInput(item_id="D02", months=2),
+    ]
+    profile.social_insurance_arrears = 0
+
+    fast = credit.repair_preview(profile, ["D01"], days_elapsed=3)
+    assert fast["before_score"] == 0
+    assert fast["after_score"] == 90
+
+    slow = credit.repair_preview(profile, ["D01"], days_elapsed=31)
+    assert slow["after_score"] == 48

@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-12-06T08:59:41+00:00",
+  "baseline_created_at": "2026-12-06T08:53:09+00:00",
+  "changed": [],
+  "rule_sets": [
+    {
+      "name": "credit",
+      "version": "2026.11.1",
+      "effective_from": "2025-07-01",
+      "effective_to": null,
+      "checksum": "717f6554abf3d686ec738854fe42411fa12ca1be5c93042a23181fd164778557",
+      "expressions": [
+        "no_a_conditions.NA1",
+        "no_a_conditions.NA2",
+        "no_a_conditions.NA3",
+        "no_a_conditions.NA4"
+      ]
+    },
+    {
+      "name": "refund",
+      "version": "2026.11.1",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "checksum": "3e1763b623e5914e594e04ffa03d5f964a26c59e5f8281b2fcd9112fde36b28a",
+      "expressions": [
+        "eligibility.E1",
+        "eligibility.E2",
+        "eligibility.E3",
+        "eligibility.E4",
+        "eligibility.E5"
+      ]
+    },
+    {
+      "name": "individual",
+      "version": "2026.12.1",
+      "effective_from": "2019-01-01",
+      "effective_to": null,
+      "checksum": "be18db2654d6424b8e878341c02959a155579e7afc6d8d098a39ca20c6806734",
+      "expressions": []
+    },
+    {
+      "name": "employer",
+      "version": "2026.12.1",
+      "effective_from": "2023-01-01",
+      "effective_to": null,
+      "checksum": "de7a45ee333eafd61173de3d0dffdb2e463664ff91d30bd786c5664bcf0cca78",
+      "expressions": []
+    }
+  ],
+  "regression": {
+    "command": "pytest -q",
+    "required": false,
+    "rule_sets": [],
+    "note": "规则变化必须人工核验 + 跑回归；本脚本不自动改规则、不自动执行测试。"
+  }
+}

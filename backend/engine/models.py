@@ -38,6 +38,32 @@ class DeductionInput(BaseModel):
     times: float = Field(default=0, ge=0, description="按次的扣分次数")
 
 
+class TaxEventKind(str, Enum):
+    """事件账本里的税务事件类型。
+
+    用英文代码而不是中文，是为了让 API/数据库/审计日志稳定；
+    展示层再做中文映射。
+    """
+
+    FRAUD = "fraud"                    # 骗取留抵退税/出口退税/虚开
+    PENALTY = "penalty"                # 偷税处罚
+    IMMEDIATE_REFUND = "immediate_refund"  # 享受即征即退/先征后返
+    ESTABLISHMENT = "establishment"    # 成立日期
+    APPLICATION = "application"        # 提交退税申请日期
+
+
+class TaxEvent(BaseModel):
+    """一条带发生日期的税务事件。
+
+    这是“时间窗”能成立的最小数据：没有日期，36 个月/2019-04-01 都只能
+    用布尔值近似，导致十年前的处罚永久阻断、近期事件反而无法判断。
+    """
+
+    kind: TaxEventKind
+    occurred_on: date = Field(description="事件发生日期（用于滚动窗口计算）")
+    note: str = Field(default="", max_length=200)
+
+
 class EnterpriseProfile(BaseModel):
     """企业侧输入。字段刻意保持最小，避免要求用户提供敏感明细。"""
 
@@ -49,6 +75,10 @@ class EnterpriseProfile(BaseModel):
 
     # 信用侧
     deductions: list[DeductionInput] = Field(default_factory=list)
+    events: list[TaxEvent] = Field(
+        default_factory=list,
+        description="税务事件账本；未提供时回退到原有布尔/次数字段",
+    )
     zero_declaration_months: int = Field(default=0, ge=0, description="增值税应纳税额为0的月数")
     zero_declaration_reason: Literal["留抵", "加计抵减", "季节性", "政策性减免", "非正常"] = "留抵"
     has_direct_d: bool = False
@@ -98,6 +128,17 @@ class EligibilityItem(BaseModel):
     detail: str = ""
 
 
+class TraceStep(BaseModel):
+    """逐数字证据：数值、公式、条款、规则版本、产生它的引擎函数。"""
+
+    label: str
+    value: float | str | bool | None = None
+    formula: str = ""
+    clause: str = ""
+    rule_version: str = ""
+    engine_function: str = ""
+
+
 class RefundResult(BaseModel):
     """留抵退税测算结果。"""
 
@@ -108,6 +149,7 @@ class RefundResult(BaseModel):
     eligibility: list[EligibilityItem]
     blocked_reasons: list[str] = Field(default_factory=list)
     calculation_trace: list[str] = Field(default_factory=list)
+    trace_steps: list[TraceStep] = Field(default_factory=list)
     policy_citations: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
 

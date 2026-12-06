@@ -63,6 +63,15 @@ export interface EligibilityItem {
   detail: string;
 }
 
+export interface TraceStep {
+  label: string;
+  value: number | string | boolean | null;
+  formula: string;
+  clause: string;
+  rule_version: string;
+  engine_function: string;
+}
+
 export interface RefundResult {
   eligible: boolean;
   industry_tier: string;
@@ -71,6 +80,7 @@ export interface RefundResult {
   eligibility: EligibilityItem[];
   blocked_reasons: string[];
   calculation_trace: string[];
+  trace_steps?: TraceStep[];
   policy_citations: string[];
   assumptions: string[];
 }
@@ -212,6 +222,104 @@ export interface GraphResult {
   stats: { nodes: number; edges: number; cites: number; supersedes: number; refines: number };
   edges: { source: string; target: string; kind: string; confidence: number; evidence: string }[];
   most_cited: { title: string; in_degree: number }[];
+}
+
+export interface HouseholdMember {
+  name: string;
+  annual_income: number;
+  social_insurance?: number;
+  has_housing_loan?: boolean;
+  has_housing_rent?: boolean;
+  education_level?: "none" | "degree" | "certificate";
+  medical_self_paid?: number;
+  pension_deposit?: number;
+}
+
+export interface HouseholdInput {
+  members: HouseholdMember[];
+  children_count?: number;
+  student_count?: number;
+  elderly_count?: number;
+  is_only_child?: boolean;
+  city_tier?: "tier1" | "tier2" | "tier3";
+  bonus?: number;
+  bonus_owner?: number;
+}
+
+export interface HouseholdAllocation {
+  key: string;
+  name: string;
+  annual: number;
+  to: string;
+  share: number;
+}
+
+export interface HouseholdMemberResult {
+  name: string;
+  annual_income: number;
+  shared_deduction: number;
+  taxable: number;
+  tax: number;
+  base_tax: number;
+  bonus_tax: number;
+  pension: number;
+  own_deductions: number;
+}
+
+export interface HouseholdScenario {
+  members: HouseholdMemberResult[];
+  total_tax: number;
+  allocation: HouseholdAllocation[];
+  housing: string | null;
+  bonus_mode: "merged" | "separate" | "none";
+}
+
+export interface HouseholdResult {
+  optimized: HouseholdScenario;
+  baseline: HouseholdScenario;
+  savings: number;
+  inputs: Record<string, number>;
+  notes: string[];
+  policy_citations: string[];
+}
+
+export interface HouseholdSaved {
+  saved: boolean;
+  payload: HouseholdInput | null;
+  updated_at: string | null;
+}
+
+export interface AuditRuleVersion {
+  name: string;
+  version: string;
+  effective_from: string;
+  effective_to: string | null;
+  checksum: string;
+  expressions: string[];
+}
+
+export interface AuditStatus {
+  records: number;
+  head: string;
+  valid: boolean;
+  errors: { index: number; record_id?: string; error: string }[];
+}
+
+export interface AuditRecord {
+  schema: string;
+  record_id: string;
+  created_at: string;
+  tenant_id: string;
+  action: string;
+  engine_version: string;
+  input_hash: string;
+  output_hash: string;
+  rule_versions: AuditRuleVersion[];
+  spans: { name: string; kind: string; duration_ms: number; status: string; error: string }[];
+  citations: string[];
+  prev_hash: string;
+  hash: string;
+  persisted: boolean;
 }
 
 export interface CProfile {

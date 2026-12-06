@@ -83,23 +83,28 @@
     {
       "id": "NA1",
       "name": "实际生产经营期不满3年",
-      "clause": "第十八条"
+      "clause": "第十八条",
+      "expr": "established_years < 3"
     },
     {
       "id": "NA2",
       "name": "上一评价年度信用评价结果为D级",
-      "clause": "第十八条"
+      "clause": "第十八条",
+      "expr": "prior_grade == 'D'"
     },
     {
       "id": "NA3",
       "name": "非正常原因导致评价年度内增值税连续3个月或累计6个月应纳税额为0",
       "clause": "第十八条",
-      "exception": "因存在未抵减完的增值税留抵税额、享受增值税加计抵减政策、季节性生产经营、政策性减免税导致应纳税额为0的，不属于非正常原因，不影响评A"
+      "exception": "因存在未抵减完的增值税留抵税额、享受增值税加计抵减政策、季节性生产经营、政策性减免税导致应纳税额为0的，不属于非正常原因，不影响评A",
+      "expr": "zero_declaration_reason == '非正常' and zero_declaration_months >= 3",
+      "expr_note": "当前输入只有累计月数；连续3个月/累计6个月的精确区分待事件账本（Phase 2）"
     },
     {
       "id": "NA4",
       "name": "不能按国家统一会计制度设置账簿、无法准确核算",
-      "clause": "第十八条"
+      "clause": "第十八条",
+      "expr": "not can_account_accurately"
     }
   ],
   "grades": [

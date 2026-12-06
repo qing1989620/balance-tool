@@ -1,0 +1,630 @@
+{
+  "created_at": "2026-12-06T08:53:09+00:00",
+  "rule_sets": {
+    "credit": {
+      "version": "2026.11.1",
+      "effective_from": "2025-07-01",
+      "effective_to": null,
+      "checksum": "717f6554abf3d686ec738854fe42411fa12ca1be5c93042a23181fd164778557",
+      "raw": {
+        "meta": {
+          "rule_set": "credit",
+          "version": "2026.11.1",
+          "source": "国家税务总局公告2025年第12号《纳税缴费信用管理办法》",
+          "source_url": "https://www.chinatax.gov.cn/chinatax/n810219/n810724/c5240873/content.html",
+          "effective_from": "2025-07-01",
+          "effective_to": null,
+          "verified_at": "2026-11-30",
+          "verified_by": "人工核验（总局发布稿 + 海南/江苏税务局答疑）"
+        },
+        "start_scores": [
+          {
+            "id": "S1",
+            "name": "信息齐全",
+            "score": 100,
+            "condition": "评价年度内信息完整，且正常开展生产经营"
+          },
+          {
+            "id": "S2",
+            "name": "仅有常规纳税缴费记录",
+            "score": 93,
+            "condition": "仅有常规申报与缴费记录，无其他涉税信息"
+          },
+          {
+            "id": "S3",
+            "name": "其他情形",
+            "score": 90,
+            "condition": "不满足 S1、S2 的其他情形"
+          }
+        ],
+        "deduction_items": [
+          {
+            "id": "D01",
+            "name": "未按期申报",
+            "deduct": 5,
+            "unit": "月",
+            "note": "扣分频次由按税种按次改为按月计算",
+            "clause": "评价指标"
+          },
+          {
+            "id": "D02",
+            "name": "未按期缴纳已申报税款",
+            "deduct": 5,
+            "unit": "月",
+            "note": "欠税按月计扣",
+            "clause": "评价指标"
+          },
+          {
+            "id": "D03",
+            "name": "社保费欠缴",
+            "deduct": 5,
+            "unit": "月",
+            "note": "2025年7月起社保费纳入信用评价",
+            "clause": "评价范围扩展"
+          },
+          {
+            "id": "D04",
+            "name": "非税收入欠缴",
+            "deduct": 3,
+            "unit": "月",
+            "note": "教育费附加、地方教育附加、文化事业建设费、残保金等",
+            "clause": "评价范围扩展"
+          },
+          {
+            "id": "D05",
+            "name": "发票管理违规",
+            "deduct": 3,
+            "unit": "次",
+            "note": "未按规定开具、取得、保管发票",
+            "clause": "评价指标"
+          },
+          {
+            "id": "D06",
+            "name": "银行账户报告不及时",
+            "deduct": 3,
+            "unit": "次",
+            "note": "未按规定报告存款账户账号",
+            "clause": "评价指标"
+          }
+        ],
+        "no_a_conditions": [
+          {
+            "id": "NA1",
+            "name": "实际生产经营期不满3年",
+            "clause": "第十八条",
+            "expr": "established_years < 3"
+          },
+          {
+            "id": "NA2",
+            "name": "上一评价年度信用评价结果为D级",
+            "clause": "第十八条",
+            "expr": "prior_grade == 'D'"
+          },
+          {
+            "id": "NA3",
+            "name": "非正常原因导致评价年度内增值税连续3个月或累计6个月应纳税额为0",
+            "clause": "第十八条",
+            "exception": "因存在未抵减完的增值税留抵税额、享受增值税加计抵减政策、季节性生产经营、政策性减免税导致应纳税额为0的，不属于非正常原因，不影响评A",
+            "expr": "zero_declaration_reason == '非正常' and zero_declaration_months >= 3",
+            "expr_note": "当前输入只有累计月数；连续3个月/累计6个月的精确区分待事件账本（Phase 2）"
+          },
+          {
+            "id": "NA4",
+            "name": "不能按国家统一会计制度设置账簿、无法准确核算",
+            "clause": "第十八条",
+            "expr": "not can_account_accurately"
+          }
+        ],
+        "grades": [
+          {
+            "grade": "A",
+            "rule": "年度评价指标得分90分以上",
+            "min": 90,
+            "max": 100
+          },
+          {
+            "grade": "B",
+            "rule": "年度评价指标得分70分以上不满90分",
+            "min": 70,
+            "max": 90
+          },
+          {
+            "grade": "M",
+            "rule": "新设立经营主体，或评价年度内无生产经营业务收入且得分70分以上",
+            "min": 70,
+            "max": 100,
+            "special": true
+          },
+          {
+            "grade": "C",
+            "rule": "年度评价指标得分40分以上不满70分",
+            "min": 40,
+            "max": 70
+          },
+          {
+            "grade": "D",
+            "rule": "年度评价指标得分不满40分，或存在严重失信行为直接判D",
+            "min": 0,
+            "max": 40
+          }
+        ],
+        "direct_d_conditions": [
+          "逃税、骗取出口退税、虚开增值税专用发票、骗取留抵退税",
+          "偷税金额10万元以上且占各税种应纳税总额10%以上",
+          "偷税、虚开发票等被移送公安或公安立案",
+          "未按处理结论足额缴纳税款、利息、滞纳金、罚款",
+          "以暴力、威胁拒不缴纳税款或拒绝、阻挠稽查",
+          "违反发票管理法规造成他人少缴、未缴、骗取税款",
+          "提供虚假材料骗取税费优惠",
+          "骗取出口退税且停止出口退（免）税资格未到期",
+          "被认定非正常户、走逃失联户",
+          "被列为重大税收违法失信主体"
+        ],
+        "repair_rules": [
+          {
+            "id": "R1",
+            "name": "轻微失信即时修复",
+            "condition": "失信行为发生后3日内纠正",
+            "restore_ratio": 1.0,
+            "max_days": 3,
+            "auto_apply": true,
+            "note": "按100%修复原扣分分值"
+          },
+          {
+            "id": "R2",
+            "name": "30日内纠正",
+            "condition": "失信行为发生后30日内纠正",
+            "restore_ratio": 0.8,
+            "max_days": 30,
+            "auto_apply": true,
+            "note": "按80%修复"
+          },
+          {
+            "id": "R3",
+            "name": "超30日纠正（第一档）",
+            "condition": "超过30日纠正且符合条件",
+            "restore_ratio": 0.6,
+            "max_days": null,
+            "auto_apply": true,
+            "note": "按60%修复"
+          },
+          {
+            "id": "R4",
+            "name": "超30日纠正（第二档）",
+            "condition": "超过30日纠正且符合条件",
+            "restore_ratio": 0.4,
+            "max_days": null,
+            "auto_apply": false,
+            "note": "按40%修复。与第一档条件表述相同，具体适用哪一档需以主管税务机关认定为准，引擎不自动套用"
+          },
+          {
+            "id": "R5",
+            "name": "欠缴税费渐次修复",
+            "condition": "按补缴税费款占比和及时性综合计算",
+            "restore_ratio": null,
+            "note": "分期补缴按比例计算修复加分"
+          },
+          {
+            "id": "R6",
+            "name": "整体守信修复",
+            "condition": "已纠正失信行为、履行法律责任，且自评价年度内最后一次扣分发生后连续6个月以上无新增失信记录",
+            "restore_ratio": null,
+            "note": "每增加1个月修复分值+1分，上限为年度扣分分值且最高不超过11分"
+          },
+          {
+            "id": "R7",
+            "name": "直接判D修复",
+            "condition": "根据偷税金额、罚款倍数、补缴时间等要素",
+            "restore_ratio": null,
+            "note": "等待期分3个月、6个月、12个月三档"
+          }
+        ],
+        "review_timeline": {
+          "annual_result_month": 4,
+          "repair_deadline": "次年年度评价前",
+          "review_working_days": 15,
+          "note": "主管税务机关自受理修复申请之日起15个工作日内完成"
+        }
+      }
+    },
+    "refund": {
+      "version": "2026.11.1",
+      "effective_from": "2025-09-01",
+      "effective_to": null,
+      "checksum": "3e1763b623e5914e594e04ffa03d5f964a26c59e5f8281b2fcd9112fde36b28a",
+      "raw": {
+        "meta": {
+          "rule_set": "refund",
+          "version": "2026.11.1",
+          "source": "财政部 税务总局公告2025年第7号《关于完善增值税期末留抵退税政策的公告》；国家税务总局公告2025年第20号（征管事项）",
+          "source_url": "https://shanghai.chinatax.gov.cn/zzzb/zcwj/202508/t477459.html",
+          "effective_from": "2025-09-01",
+          "effective_to": null,
+          "verified_at": "2026-11-30",
+          "verified_by": "人工核验（7号公告 + 20号公告 + 山西12366答复）"
+        },
+        "industry_tiers": [
+          {
+            "id": "T1",
+            "name": "全额退还",
+            "ratio_new": 1.0,
+            "industries": [
+              "制造业",
+              "科学研究和技术服务业",
+              "软件和信息技术服务业",
+              "生态保护和环境治理业"
+            ],
+            "note": "可按月申请全额退还期末留抵税额"
+          },
+          {
+            "id": "T2",
+            "name": "房地产60%",
+            "ratio_new": 0.6,
+            "industries": [
+              "房地产开发经营业"
+            ],
+            "note": "仅退还与2019年3月31日相比新增留抵税额的60%"
+          },
+          {
+            "id": "T3",
+            "name": "其他行业分档",
+            "ratio_new": 0.6,
+            "ratio_excess": 0.3,
+            "threshold": 100000000,
+            "industries": [
+              "其他"
+            ],
+            "note": "新增留抵1亿元以内部分退60%，超过部分退30%"
+          }
+        ],
+        "eligibility": [
+          {
+            "id": "E1",
+            "name": "信用等级",
+            "condition": "纳税缴费信用级别为A级或B级",
+            "clause": "7号公告",
+            "ref": "credit_grade in ['A','B']",
+            "expr": "credit_grade in ['A', 'B']"
+          },
+          {
+            "id": "E2",
+            "name": "无骗税虚开记录",
+            "condition": "前36个月未发生骗取留抵退税、骗取出口退税、虚开增值税专用发票情形",
+            "clause": "7号公告",
+            "expr": "not has_fraud_record"
+          },
+          {
+            "id": "E3",
+            "name": "无两次以上偷税处罚",
+            "condition": "前36个月未因偷税被税务机关处罚两次及以上",
+            "clause": "7号公告",
+            "expr": "tax_penalty_times < 2"
+          },
+          {
+            "id": "E4",
+            "name": "未享受即征即退",
+            "condition": "2019年4月1日起未享受即征即退、先征后返（退）政策",
+            "clause": "7号公告",
+            "expr": "not enjoyed_immediate_refund"
+          },
+          {
+            "id": "E5",
+            "name": "新增留抵门槛",
+            "condition": "新增留抵税额不低于50万元",
+            "threshold": 500000,
+            "clause": "7号公告",
+            "expr": "new_excess_credit >= threshold"
+          }
+        ],
+        "input_credit_ratio": {
+          "name": "进项构成比例",
+          "numerator": [
+            "增值税专用发票",
+            "海关进口增值税专用缴款书",
+            "完税凭证",
+            "电子发票（增值税专用发票）",
+            "税控机动车销售统一发票",
+            "收费公路通行费增值税电子普通发票",
+            "桥闸通行费发票"
+          ],
+          "denominator": "全部已抵扣进项税额",
+          "note": "农产品收购发票、通行费纸质发票不计入分子"
+        },
+        "lock_in": {
+          "months": 36,
+          "note": "一经选择，36个月内不得变更"
+        },
+        "timing_rule": {
+          "credit_grade_determination": "以纳税人申请办理留抵退税提交《退（抵）税申请表》时的纳税缴费信用级别确定",
+          "source": "国家税务总局公告2025年第20号第三条；山西12366 2026-09-18 答复"
+        }
+      }
+    },
+    "individual": {
+      "version": "2026.12.1",
+      "effective_from": "2019-01-01",
+      "effective_to": null,
+      "checksum": "be18db2654d6424b8e878341c02959a155579e7afc6d8d098a39ca20c6806734",
+      "raw": {
+        "meta": {
+          "rule_set": "individual",
+          "version": "2026.12.1",
+          "source": "《中华人民共和国个人所得税法》及专项附加扣除暂行办法、个人养老金实施办法",
+          "source_url": "https://www.gov.cn/xinwen/2018-08/31/content_5318156.htm",
+          "effective_from": "2019-01-01",
+          "verified_at": "2026-12-03",
+          "verified_by": "人工核验（国务院发布稿 + 税务总局答疑）"
+        },
+        "basic_deduction": {
+          "annual": 60000,
+          "note": "每月 5000 元，年度合计 6 万元"
+        },
+        "tax_brackets": [
+          {
+            "level": 1,
+            "upper": 36000,
+            "rate": 0.03,
+            "quick_deduction": 0
+          },
+          {
+            "level": 2,
+            "upper": 144000,
+            "rate": 0.1,
+            "quick_deduction": 2520
+          },
+          {
+            "level": 3,
+            "upper": 300000,
+            "rate": 0.2,
+            "quick_deduction": 16920
+          },
+          {
+            "level": 4,
+            "upper": 420000,
+            "rate": 0.25,
+            "quick_deduction": 31920
+          },
+          {
+            "level": 5,
+            "upper": 660000,
+            "rate": 0.3,
+            "quick_deduction": 52920
+          },
+          {
+            "level": 6,
+            "upper": 960000,
+            "rate": 0.35,
+            "quick_deduction": 85920
+          },
+          {
+            "level": 7,
+            "upper": null,
+            "rate": 0.45,
+            "quick_deduction": 181920
+          }
+        ],
+        "special_deductions": [
+          {
+            "code": "childcare",
+            "name": "3 岁以下婴幼儿照护",
+            "monthly_per_unit": 2000,
+            "unit": "孩",
+            "clause": "国务院关于提高个人所得税有关专项附加扣除标准的通知",
+            "note": "父母可一方全额扣，也可各扣一半"
+          },
+          {
+            "code": "education",
+            "name": "子女教育",
+            "monthly_per_unit": 2000,
+            "unit": "孩",
+            "clause": "同上",
+            "note": "年满 3 岁至博士研究生阶段"
+          },
+          {
+            "code": "continuing_edu",
+            "name": "继续教育",
+            "monthly_per_unit": 400,
+            "annual_cap": 3600,
+            "unit": "人",
+            "clause": "暂行办法第九条",
+            "note": "学历教育每月 400；职业资格取证当年 3600"
+          },
+          {
+            "code": "medical",
+            "name": "大病医疗",
+            "threshold": 15000,
+            "annual_cap": 80000,
+            "unit": "人",
+            "clause": "暂行办法第十一条",
+            "note": "医保目录内自付超 15000 元部分据实扣除，限额 8 万"
+          },
+          {
+            "code": "housing_loan",
+            "name": "住房贷款利息",
+            "monthly_per_unit": 1000,
+            "unit": "户",
+            "clause": "暂行办法第十四条",
+            "note": "首套住房贷款，最长 240 个月"
+          },
+          {
+            "code": "housing_rent",
+            "name": "住房租金",
+            "monthly_by_tier": {
+              "tier1": 1500,
+              "tier2": 1100,
+              "tier3": 800
+            },
+            "unit": "户",
+            "clause": "暂行办法第十七条",
+            "note": "按城市规模分三档；与房贷利息不可同时享受"
+          },
+          {
+            "code": "elderly",
+            "name": "赡养老人",
+            "monthly_only_child": 3000,
+            "monthly_shared_cap": 1500,
+            "unit": "户",
+            "clause": "暂行办法第二十二条",
+            "note": "独生子女 3000；非独生子女分摊 3000，每人不超过 1500"
+          }
+        ],
+        "pension": {
+          "annual_cap": 12000,
+          "withdraw_rate": 0.03,
+          "clause": "财政部 税务总局公告 2022 年第 34 号",
+          "note": "缴费按上限据实扣除，投资不征税，领取按 3% 计税"
+        },
+        "timeline": [
+          {
+            "code": "confirm_deduction",
+            "title": "确认次年专项附加扣除",
+            "window": "12-01 至 12-31",
+            "consequence": "未确认的，扣缴义务人次年 1 月起暂停扣除，当月到手工资减少",
+            "clause": "个人所得税专项附加扣除操作办法（试行）第九条"
+          },
+          {
+            "code": "annual_settlement",
+            "title": "综合所得年度汇算",
+            "window": "03-01 至 06-30",
+            "consequence": "补税 ≤ 400 元或年收入 ≤ 12 万元可免于办理",
+            "clause": "个人所得税综合所得汇算清缴管理办法"
+          },
+          {
+            "code": "pension_deposit",
+            "title": "个人养老金当年缴存",
+            "window": "01-01 至 12-31",
+            "consequence": "当年未缴存不能跨年补缴，额度作废",
+            "clause": "个人养老金实施办法"
+          }
+        ],
+        "bonus_tax": {
+          "monthly_brackets": [
+            {
+              "level": 1,
+              "upper": 3000,
+              "rate": 0.03,
+              "quick_deduction": 0
+            },
+            {
+              "level": 2,
+              "upper": 12000,
+              "rate": 0.1,
+              "quick_deduction": 210
+            },
+            {
+              "level": 3,
+              "upper": 25000,
+              "rate": 0.2,
+              "quick_deduction": 1410
+            },
+            {
+              "level": 4,
+              "upper": 35000,
+              "rate": 0.25,
+              "quick_deduction": 2660
+            },
+            {
+              "level": 5,
+              "upper": 55000,
+              "rate": 0.3,
+              "quick_deduction": 4410
+            },
+            {
+              "level": 6,
+              "upper": 80000,
+              "rate": 0.35,
+              "quick_deduction": 7160
+            },
+            {
+              "level": 7,
+              "upper": null,
+              "rate": 0.45,
+              "quick_deduction": 15160
+            }
+          ],
+          "clause": "财政部 税务总局公告 2023 年第 30 号",
+          "effective_to": "2027-12-31",
+          "note": "全年一次性奖金除以 12 确定税率与速算扣除数，单独计税；也可选择并入综合所得",
+          "critical_points": [
+            36000,
+            144000,
+            300000,
+            420000,
+            660000,
+            960000
+          ]
+        },
+        "key_group": {
+          "annual_cap": 20000,
+          "max_uplift": 0.2,
+          "clause": "财政部 税务总局 人社部 农业农村部公告 2023 年第 15 号",
+          "effective_to": "2027-12-31",
+          "types": [
+            {
+              "code": "graduate",
+              "name": "毕业年度内高校毕业生"
+            },
+            {
+              "code": "unemployed",
+              "name": "登记失业半年以上人员"
+            },
+            {
+              "code": "poor_family",
+              "name": "零就业家庭或低保家庭登记失业人员"
+            },
+            {
+              "code": "poverty",
+              "name": "纳入防返贫监测的脱贫人口"
+            }
+          ],
+          "note": "从事个体经营，3 年内按每户每年 2 万元为限额依次扣减；各省可上浮 20%"
+        }
+      }
+    },
+    "employer": {
+      "version": "2026.12.1",
+      "effective_from": "2023-01-01",
+      "effective_to": null,
+      "checksum": "de7a45ee333eafd61173de3d0dffdb2e463664ff91d30bd786c5664bcf0cca78",
+      "raw": {
+        "meta": {
+          "rule_set": "employer",
+          "version": "2026.12.1",
+          "source": "财政部公告2023年第8号（残保金）；国务院令第784号（注册资本实缴）",
+          "source_url": "https://szs.mof.gov.cn/zt/mlqd_8464/2013yljfcs/202303/t20230327_3874898.htm",
+          "effective_from": "2023-01-01",
+          "verified_at": "2026-12-03",
+          "verified_by": "人工核验（财政部公告 + 国务院令）"
+        },
+        "disability_fund": {
+          "contribution_ratio_min": 0.015,
+          "ratio_note": "多数省份规定比例为在职职工总数的 1.5%，以属地为准",
+          "tiers": [
+            {
+              "code": "tier_1",
+              "condition": "安排比例 ≥1% 但未达规定比例",
+              "pay_ratio": 0.5
+            },
+            {
+              "code": "tier_2",
+              "condition": "安排比例 <1%",
+              "pay_ratio": 0.9
+            }
+          ],
+          "exempt_below_employees": 30,
+          "base_note": "缴费基数 = 上年在职职工年平均工资 × 差额人数",
+          "clause": "财政部公告 2023 年第 8 号",
+          "effective_to": "2027-12-31",
+          "note": "在职职工 30 人（含）以下免征；分档减缴政策到期后恢复全额"
+        },
+        "capital_contribution": {
+          "deadline": "2027-06-30",
+          "max_period_years": 5,
+          "clause": "国务院令第 784 号第二条",
+          "note": "2024-06-30 前设立的存量公司，剩余认缴期限自 2027-07-01 起超过 5 年的，须在 2027-06-30 前调整至 5 年内",
+          "risk_note": "出资期限、注册资本明显异常的，登记机关可要求调整；逾期未改在国家企业信用信息公示系统特别标注"
+        }
+      }
+    }
+  }
+}

@@ -7,7 +7,10 @@
  */
 
 import type {
+  AuditRecord,
   AuditResult,
+  AuditRuleVersion,
+  AuditStatus,
   CProfile,
   CreditIndicators,
   DeductionCheckResult,
@@ -24,6 +27,9 @@ import type {
   FullResult,
   GraphResult,
   FunnelResult,
+  HouseholdInput,
+  HouseholdResult,
+  HouseholdSaved,
   ImpactResult,
   Meta,
   PciRow,
@@ -230,6 +236,11 @@ export const api = {
     }),
   ratings: () => request<RatingsResult>("/analysis/ratings"),
   audit: () => request<AuditResult>("/analysis/audit"),
+  auditStatus: () => request<AuditStatus>("/audit/status"),
+  auditRules: () => request<AuditRuleVersion[]>("/audit/rules"),
+  auditChain: (limit = 20) => request<AuditRecord[]>(`/audit/chain?limit=${limit}`),
+  auditExport: (record: AuditRecord) =>
+    post<Record<string, unknown>>("/audit/export", { record }),
   graph: () => request<GraphResult>("/analysis/graph"),
   // ---- 认证 ----
   register: (username: string, password: string, displayName = "") =>
@@ -262,6 +273,11 @@ export const api = {
   pension: () => request<PensionResult>("/me/pension"),
   settlement: (prepaidTax: number) =>
     post<SettlementResult>("/me/settlement", { prepaid_tax: prepaidTax }),
+  household: () => request<HouseholdSaved>("/me/household"),
+  saveHousehold: (body: HouseholdInput) =>
+    request<HouseholdSaved>("/me/household", { method: "PUT", body: JSON.stringify(body) }),
+  householdOptimize: (body: HouseholdInput) =>
+    post<HouseholdResult>("/me/household/optimize", body),
   timeline: () => request<TimelineItem[]>("/me/timeline"),
 
   // ---- 政策图谱 / 原文变更 / 材料 ----

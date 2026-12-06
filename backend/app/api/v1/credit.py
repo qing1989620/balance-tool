@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Body
 
 from app.api.deps import Deps
 from engine import credit as credit_engine
-from engine import credit_impact
+from engine import credit_impact, repair_planner
 from engine.models import EnterpriseProfile
 
 router = APIRouter(prefix="/credit", tags=["credit"])
@@ -38,3 +39,13 @@ def repair_preview(
     days_elapsed: int = Body(default=3, ge=0),
 ) -> dict[str, Any]:
     return credit_engine.repair_preview(profile, item_ids, days_elapsed)
+
+
+@router.post("/repair-plan")
+def repair_plan(
+    profile: EnterpriseProfile,
+    budget: float | None = None,
+    as_of: date | None = None,
+) -> dict[str, Any]:
+    """预算约束下的通用修复排程：D01–D06 动作图 + 精确分支枚举。"""
+    return repair_planner.plan(profile, budget=budget, as_of=as_of)

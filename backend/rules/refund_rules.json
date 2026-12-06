@@ -40,31 +40,37 @@
       "name": "信用等级",
       "condition": "纳税缴费信用级别为A级或B级",
       "clause": "7号公告",
-      "ref": "credit_grade in ['A','B']"
+      "ref": "credit_grade in ['A','B']",
+      "expr": "credit_grade in ['A', 'B']"
     },
     {
       "id": "E2",
       "name": "无骗税虚开记录",
       "condition": "前36个月未发生骗取留抵退税、骗取出口退税、虚开增值税专用发票情形",
-      "clause": "7号公告"
+      "clause": "7号公告",
+      "expr": "not has_fraud_record"
     },
     {
       "id": "E3",
       "name": "无两次以上偷税处罚",
       "condition": "前36个月未因偷税被税务机关处罚两次及以上",
-      "clause": "7号公告"
+      "clause": "7号公告",
+      "expr": "tax_penalty_times < 2"
     },
     {
       "id": "E4",
       "name": "未享受即征即退",
       "condition": "2019年4月1日起未享受即征即退、先征后返（退）政策",
-      "clause": "7号公告"
+      "clause": "7号公告",
+      "expr": "not enjoyed_immediate_refund"
     },
     {
       "id": "E5",
       "name": "新增留抵门槛",
       "condition": "新增留抵税额不低于50万元",
-      "clause": "7号公告"
+      "threshold": 500000,
+      "clause": "7号公告",
+      "expr": "new_excess_credit >= threshold"
     }
   ],
   "input_credit_ratio": {

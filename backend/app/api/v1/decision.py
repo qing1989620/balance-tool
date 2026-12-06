@@ -8,20 +8,43 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
 from agents import tax_calc
 from app.api.deps import Deps
+from engine import decision_robust
 from engine.models import EnterpriseProfile
 
 router = APIRouter(prefix="/decision", tags=["decision"])
 
 
 @router.post("/simulate")
-def simulate(profile: EnterpriseProfile, deps: Deps) -> dict[str, Any]:
-    return deps.decision.simulate(profile).model_dump(mode="json")
+def simulate(
+    profile: EnterpriseProfile,
+    deps: Deps,
+    as_of: date | None = None,
+) -> dict[str, Any]:
+    return deps.decision.simulate(profile, as_of=as_of).model_dump(mode="json")
+
+
+@router.post("/robust")
+def robust(
+    profile: EnterpriseProfile,
+    deps: Deps,
+    as_of: date | None = None,
+    capital_rate: float = 0.06,
+    alpha: float = 0.05,
+) -> dict[str, Any]:
+    """有限候选分布鲁棒决策：期望 / CVaR / 最小最大后悔。"""
+    return decision_robust.analyze(
+        profile,
+        as_of=as_of,
+        capital_rate=capital_rate,
+        alpha=alpha,
+    )
 
 
 @router.post("/full")

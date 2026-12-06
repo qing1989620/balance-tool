@@ -128,7 +128,25 @@ export default function RefundCalc({
 
               <div className="card">
                 <div className="card-title">计算轨迹</div>
-                {refund.eligible ? (
+                {refund.trace_steps?.length ? (
+                  <div className="trace">
+                    {refund.trace_steps.map((step, i) => (
+                      <div className="trace-row" key={i} style={{ alignItems: "flex-start", gap: 10 }}>
+                        <span style={{ flex: "0 0 132px" }}>
+                          <strong>{step.label}</strong>
+                        </span>
+                        <span style={{ flex: "0 0 82px", fontVariantNumeric: "tabular-nums" }}>
+                          {String(step.value)}
+                        </span>
+                        <span className="muted" style={{ flex: 1 }}>
+                          {step.formula}
+                          {step.clause ? ` · ${step.clause}` : ""}
+                          {step.rule_version ? ` · 规则 ${step.rule_version}` : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : refund.eligible ? (
                   <div className="trace">
                     {refund.calculation_trace.map((t, i) => (
                       <div className="trace-row" key={i}>

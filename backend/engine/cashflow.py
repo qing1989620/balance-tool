@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import date, timedelta
 
 from engine import credit as credit_engine
 from engine import refund as refund_engine
@@ -63,10 +64,15 @@ def _evaluate_with_integrity(
     return base, new_score, new_grade
 
 
-def simulate(profile: EnterpriseProfile) -> DecisionResult:
-    """生成三条路径并给出推荐。"""
+def simulate(profile: EnterpriseProfile, as_of: date | None = None) -> DecisionResult:
+    """生成三条路径并给出推荐。
+
+    as_of 是决策基准日；三条路径的申请日不同，资格时间窗要按各自申请日算。
+    不传时用今天，保持旧调用不变。
+    """
+    today = as_of or date.today()
     baseline = credit_engine.evaluate(profile)
-    refund_now = refund_engine.evaluate(profile, baseline.grade)
+    refund_now = refund_engine.evaluate(profile, baseline.grade, as_of=today)
 
     paths: list[PathOption] = []
 
@@ -89,7 +95,11 @@ def simulate(profile: EnterpriseProfile) -> DecisionResult:
     # ---- P1：即时补缴，立即申请 ----
     repaired, cost = _apply_social_repair(profile)
     grade_p1 = credit_engine.evaluate(repaired)
-    refund_p1 = refund_engine.evaluate(repaired, grade_p1.grade)
+    refund_p1 = refund_engine.evaluate(
+        repaired,
+        grade_p1.grade,
+        as_of=today + timedelta(days=REPAIR_REVIEW_DAYS + 1),
+    )
     paths.append(
         PathOption(
             id="P1",
@@ -113,7 +123,11 @@ def simulate(profile: EnterpriseProfile) -> DecisionResult:
     # ---- P2：补缴 + 整体守信修复，下月申请 ----
     repaired2, cost2 = _apply_social_repair(profile)
     base2, score2, grade2 = _evaluate_with_integrity(repaired2, months=1)
-    refund_p2 = refund_engine.evaluate(repaired2, grade2)
+    refund_p2 = refund_engine.evaluate(
+        repaired2,
+        grade2,
+        as_of=today + timedelta(days=REPAIR_REVIEW_DAYS + 30),
+    )
     paths.append(
         PathOption(
             id="P2",

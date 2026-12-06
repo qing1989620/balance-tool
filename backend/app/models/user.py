@@ -91,6 +91,22 @@ class UserProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
+class HouseholdProfile(Base):
+    """C 端家庭联合优化输入。
+
+    payload 存 HouseholdInput 的 JSON；单独建表而不是塞进 UserProfile，
+    因为家庭优化是双人结构，和单人档案不是同一张表。
+    """
+
+    __tablename__ = "household_profiles"
+
+    user_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    payload: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
 class DeductionRecord(Base):
     """已申报的扣除项。用于对比"应扣"与"已扣"，找出漏填。"""
 

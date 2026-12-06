@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.api.deps import Deps
 from engine import pci as pci_engine
-from engine import policy_funnel
+from engine import pci_v2, policy_funnel, policy_funnel_bayes
 from engine.credit_plan import compare_pay_days, plan
 from engine.models import EnterpriseProfile
 
@@ -40,6 +41,24 @@ def pci_analyze(payload: dict[str, str]) -> dict[str, Any]:
     return pci_engine.analyze(text).to_dict()
 
 
+@router.get("/pci-v2")
+def pci_v2_report() -> dict[str, Any]:
+    """Bradley–Terry 成对比较 + bootstrap CI（由 scripts/validate_pci_v2.py 生成）。"""
+    path = _DATA / "pci_v2.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="尚未生成 PCI v2 报告，请先运行 scripts/validate_pci_v2.py")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@router.post("/pci-v2/analyze")
+def pci_v2_analyze(payload: dict[str, str]) -> dict[str, Any]:
+    """对任意文本抽特征；未参与成对比较集时不伪造 BT 分数。"""
+    text = payload.get("text", "")
+    if len(text) < 200:
+        raise HTTPException(status_code=400, detail="文本过短，至少 200 字")
+    return pci_v2.analyze_text(text)
+
+
 @router.post("/plan")
 def plan_endpoint(
     profile: EnterpriseProfile,
@@ -47,15 +66,26 @@ def plan_endpoint(
     pay_day: int = 0,
     horizon_days: int = 180,
     capital_rate: float = 0.06,
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """时点决策：给定补缴日，返回收益曲线与最优申请日。"""
-    return plan(profile, pay_day=pay_day, horizon_days=horizon_days, capital_rate=capital_rate)
+    return plan(
+        profile,
+        pay_day=pay_day,
+        horizon_days=horizon_days,
+        capital_rate=capital_rate,
+        as_of=as_of,
+    )
 
 
 @router.post("/compare-pay-days")
-def compare_endpoint(profile: EnterpriseProfile, deps: Deps) -> dict[str, Any]:
+def compare_endpoint(
+    profile: EnterpriseProfile,
+    deps: Deps,
+    as_of: date | None = None,
+) -> dict[str, Any]:
     """对比不同补缴日的净收益。"""
-    return compare_pay_days(profile)
+    return compare_pay_days(profile, as_of=as_of)
 
 
 @router.get("/funnel/scenarios")
@@ -78,6 +108,25 @@ def funnel_detail(
         samples=min(max(samples, 1000), 300_000),
         correlation=max(0.0, min(0.9, correlation)),
     )
+
+
+@router.get("/funnel/{key}/bayes")
+def funnel_bayes(
+    key: str,
+    samples: int = 20_000,
+    seed: int = 42,
+    sensitivity: bool = True,
+) -> dict[str, Any]:
+    """M3 贝叶斯分层漏斗：Beta 先验 + 精度超先验 + 先验敏感性。"""
+    try:
+        return policy_funnel_bayes.analyze(
+            key,
+            samples=min(max(samples, 1000), 100_000),
+            seed=seed,
+            sensitivity=sensitivity,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"未知场景：{key}") from exc
 
 
 @router.get("/validation")

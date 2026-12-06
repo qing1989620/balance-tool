@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Annotated, Any
 
@@ -16,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.api.auth_deps import CurrentUser
 from app.core.db import get_db
-from app.models.user import DeductionRecord, UserAction, UserProfile
-from engine import individual
+from app.models.user import DeductionRecord, HouseholdProfile, UserAction, UserProfile
+from engine import household, individual
 from runtime.trace import Trace
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -208,3 +209,52 @@ def bonus(
 @router.post("/key-group")
 def key_group(payload: KeyGroupIn) -> dict[str, Any]:
     return individual.key_group_match(payload.types)
+
+
+def _household_response(row: HouseholdProfile | None) -> dict[str, Any]:
+    if row is None:
+        return {"saved": False, "payload": None, "updated_at": None}
+    try:
+        payload = json.loads(row.payload or "{}")
+    except json.JSONDecodeError:
+        payload = None
+    return {
+        "saved": payload is not None,
+        "payload": payload,
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
+@router.get("/household")
+def get_household(
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """读取已保存的家庭优化输入。"""
+    return _household_response(db.get(HouseholdProfile, user.id))
+
+
+@router.put("/household")
+def put_household(
+    payload: household.HouseholdInput,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """保存家庭优化输入到账号（按 user_id 隔离）。"""
+    row = db.get(HouseholdProfile, user.id)
+    if row is None:
+        row = HouseholdProfile(user_id=user.id)
+        db.add(row)
+    row.payload = payload.model_dump_json()
+    db.commit()
+    db.refresh(row)
+    return _household_response(row)
+
+
+@router.post("/household/optimize")
+def household_optimize(
+    payload: household.HouseholdInput,
+    user: CurrentUser,
+) -> dict[str, Any]:
+    """家庭联合优化：扣除归属、房贷/租金、年终奖、养老金合并求最小总税负。"""
+    return household.optimize(payload)

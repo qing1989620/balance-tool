@@ -22,6 +22,8 @@ import StackCarousel from "./components/StackCarousel";
 import Sidebar from "./components/Sidebar";
 import PolicyDetail from "./pages/PolicyDetail";
 import Report from "./pages/Report";
+import Household from "./pages/Household";
+import AuditChain from "./pages/AuditChain";
 
 /** 官网单独分包：访问工作台的用户不必下载官网的 gsap/lenis。 */
 const LazyPortalPage = lazy(() => import("./portal/PortalPage"));
@@ -252,7 +254,9 @@ export default function App() {
           {page === "timeline" && <PolicyTimeline />}
           {page === "graph" && <PolicyGraph />}
           {page === "models" && <ModelLab profile={profile} />}
+          {page === "audit" && <AuditChain />}
           {page === "econ" && <EconLab />}
+          {page === "household" && <Household />}
           {page === "credit" &&
             (needProfile ? (
               <ProfileGate onFill={() => navigate("decision")} />

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter
@@ -24,6 +25,7 @@ class CapitalIn(BaseModel):
     registered_capital: float = Field(ge=0)
     paid_in: float = Field(default=0, ge=0)
     established_year: int | None = None
+    established_on: date | None = None
 
 
 @router.post("/disability-fund")
@@ -36,5 +38,8 @@ def fund(payload: FundIn, deps: Deps) -> dict[str, Any]:
 @router.post("/capital-deadline")
 def capital(payload: CapitalIn, deps: Deps) -> dict[str, Any]:
     return employer.capital_deadline(
-        payload.registered_capital, payload.paid_in, payload.established_year
+        payload.registered_capital,
+        payload.paid_in,
+        established_year=payload.established_year,
+        established_on=payload.established_on,
     )

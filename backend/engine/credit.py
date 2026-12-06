@@ -6,18 +6,16 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from engine.models import (
     CreditGrade,
     CreditResult,
     DeductionDetail,
     EnterpriseProfile,
 )
+from engine.rules import load_rule_set
 
-_RULES_PATH = Path(__file__).resolve().parent.parent / "rules" / "credit_rules.json"
-_RULES = json.loads(_RULES_PATH.read_text(encoding="utf-8"))
+_RULE_SET = load_rule_set("credit")
+_RULES = _RULE_SET.raw
 
 _START_SCORES = {item["id"]: item for item in _RULES["start_scores"]}
 _DEDUCTIONS = {item["id"]: item for item in _RULES["deduction_items"]}
@@ -41,15 +39,27 @@ def _resolve_grade(score: float, profile: EnterpriseProfile, blocks_a: list[str]
 
 
 def _collect_blocks(profile: EnterpriseProfile) -> list[str]:
+    """从规则库的 no_a_conditions 表达式求值，不再在 Python 里写 if。
+
+    表达式变量与字段一一对应；新增/修改不得评 A 的情形只改 JSON。
+    """
+    context = {
+        "established_years": profile.established_years,
+        "prior_grade": profile.prior_grade.value if profile.prior_grade else None,
+        "zero_declaration_months": profile.zero_declaration_months,
+        "zero_declaration_reason": profile.zero_declaration_reason,
+        "can_account_accurately": profile.can_account_accurately,
+    }
     blocks: list[str] = []
-    if profile.established_years < 3:
-        blocks.append("实际生产经营期不满3年")
-    if profile.prior_grade == CreditGrade.D:
-        blocks.append("上一评价年度信用评价结果为D级")
-    if profile.zero_declaration_months >= 3 and profile.zero_declaration_reason == "非正常":
-        blocks.append("非正常原因导致增值税连续3个月或累计6个月应纳税额为0")
-    if not profile.can_account_accurately:
-        blocks.append("不能按国家统一会计制度设置账簿、无法准确核算")
+    for rule in _RULES.get("no_a_conditions", []):
+        rule_id = rule.get("id")
+        if not rule_id:
+            continue
+        compiled = _RULE_SET.expressions.get(f"no_a_conditions.{rule_id}")
+        if compiled is None:
+            continue
+        if bool(compiled.evaluate(context)):
+            blocks.append(rule.get("name", rule_id))
     return blocks
 
 
@@ -171,7 +181,10 @@ def repair_preview(profile: EnterpriseProfile, item_ids: list[str], days_elapsed
 
     def _score_with(ratio: float) -> tuple[float, float]:
         restored = base_points * ratio
-        return min(100.0, base.final_score + restored), restored
+        # 必须从 raw_score 加回，不能从 final_score 加回：
+        # 当扣分超过起评分时 final_score 已被截到 0，从 0 往上加会把
+        # “被截掉的那部分负分”当成可恢复空间，导致修复效果被高估。
+        return max(0.0, min(100.0, base.raw_score + restored)), restored
 
     after_score, restored = _score_with(float(applied["restore_ratio"]))
 

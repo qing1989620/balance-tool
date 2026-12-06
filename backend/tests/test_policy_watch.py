@@ -77,13 +77,17 @@ def test_fetch_error_keeps_previous_snapshot(isolated_state, monkeypatch) -> Non
 
     assert len(result["errors"]) == 1
     assert result["removed"] == []
+    assert "保留上次快照" in result["verdict"]
     state = json.loads(isolated_state.read_text("utf-8"))
-    assert state["items"] == {}
+    assert state["items"]["d1"]["sha256_16"] == "aaa"
 
-    # 再抓成功一次，应视为"新增"而不是"变更"
+    # 再抓成功一次，应视为"变更"而不是"新增"（旧快照没有被冲掉）
     monkeypatch.setattr(policy_watch, "fetch_signature", fake_fetcher({"u1": "ccc"}))
     again = policy_watch.auto_check(urls={"d1": "u1"})
     assert again["added"] == []
+    assert len(again["changed"]) == 1
+    assert again["changed"][0]["old_sha"] == "aaa"
+    assert again["changed"][0]["new_sha"] == "ccc"
 
 
 def test_history_capped(isolated_state, monkeypatch) -> None:

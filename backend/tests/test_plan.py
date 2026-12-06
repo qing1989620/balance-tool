@@ -7,10 +7,12 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from engine.credit_plan import compare_pay_days, plan
-from engine.models import DeductionInput, EnterpriseProfile, Industry
+from engine.models import DeductionInput, EnterpriseProfile, Industry, TaxEvent, TaxEventKind
 
 
 def profile_sufficient() -> EnterpriseProfile:
@@ -105,3 +107,20 @@ class TestPlan:
         p.new_excess_credit = 200_000_000
         result = plan(p, pay_day=0, horizon_days=180)
         assert result["best"]["apply_day"] == 3
+
+    def test_event_aging_changes_eligibility_with_application_date(self):
+        """一笔 2024-01-01 的骗税事件，在 2026-12-06 申请时仍在 36 个月窗口内；
+        等到 2027-01-02 申请，窗口回溯到 2024-01-02，事件出窗，才恢复资格。
+        """
+        p = profile_sufficient()
+        p.events = [
+            TaxEvent(kind=TaxEventKind.FRAUD, occurred_on=date(2024, 1, 1))
+        ]
+        result = plan(p, pay_day=0, horizon_days=60, as_of=date(2026, 12, 6))
+
+        before = [p for p in result["curve"] if p["application_on"] < "2027-01-02"]
+        after = [p for p in result["curve"] if p["application_on"] >= "2027-01-02"]
+        assert before and all(not p["eligible"] for p in before)
+        assert after and all(p["eligible"] for p in after)
+        assert result["best"]["apply_day"] == 27
+        assert result["best"]["application_on"] == "2027-01-02"

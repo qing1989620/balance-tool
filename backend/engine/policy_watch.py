@@ -194,6 +194,8 @@ def auto_check(urls: dict[str, str] | None = None, timeout: int = 20) -> dict[st
             changed.append(
                 {
                     "id": doc_id,
+                    "old_sha": old.get("sha256_16"),
+                    "new_sha": sig["sha256_16"],
                     "old_chars": old.get("chars", 0),
                     "new_chars": sig["chars"],
                     "char_delta": int(sig["chars"]) - int(old.get("chars") or 0),
@@ -220,14 +222,24 @@ def auto_check(urls: dict[str, str] | None = None, timeout: int = 20) -> dict[st
             "首次自动检测已建立快照，下次运行开始比对"
             if first_run
             else (
-                "自上次检测以来原文无变化"
-                if not (changed or added or removed)
-                else f"自上次检测以来有 {len(changed) + len(added) + len(removed)} 处变化，需人工核验"
+                f"{len(errors)} 份抓取失败，已保留上次快照；其余原文无变化"
+                if errors and not (changed or added or removed)
+                else (
+                    "自上次检测以来原文无变化"
+                    if not (changed or added or removed)
+                    else f"自上次检测以来有 {len(changed) + len(added) + len(removed)} 处变化，需人工核验"
+                )
             )
         ),
     }
 
-    state["items"] = current
+    # 抓取失败时 current 里没有该文档；不能直接用 current 覆盖，
+    # 否则一次网络抖动就会把上一份快照冲掉，下次运行被误判为“首次运行”。
+    # 只移除“明确不在 urls 里”的文档，失败项保留旧快照。
+    merged = {**previous, **current}
+    for item in removed:
+        merged.pop(item["id"], None)
+    state["items"] = merged
     state["last_run_at"] = result["last_run_at"]
     history = state.get("history") or []
     history.insert(

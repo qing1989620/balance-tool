@@ -10,13 +10,13 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
-_RULES_PATH = Path(__file__).resolve().parent.parent / "rules" / "individual_rules.json"
-RULES = json.loads(_RULES_PATH.read_text(encoding="utf-8"))
+from engine.rules import load_rule_set
+
+RULE_SET = load_rule_set("individual")
+RULES = RULE_SET.raw
 
 BASIC = RULES["basic_deduction"]["annual"]
 BRACKETS = RULES["tax_brackets"]

@@ -109,6 +109,15 @@ class TestRefund:
         assert not result.eligible
         assert any("50万元" in r for r in result.blocked_reasons)
 
+    def test_trace_steps_are_structured(self):
+        result = refund.evaluate(make_profile(), CreditGrade.B)
+        assert len(result.trace_steps) >= 6
+        assert any(step.label == "可退税额" for step in result.trace_steps)
+        assert all(
+            step.clause and step.rule_version and step.engine_function
+            for step in result.trace_steps
+        )
+
 
 class TestDecision:
     def test_recommends_repair_when_net_positive(self):
