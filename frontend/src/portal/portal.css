@@ -356,6 +356,92 @@
 /* 首屏和边界区以前为了做"通铺深色"写了 max-width: none，
    于是宽屏下它们的内容从窗口边缘开始，和其他居中在 1080 栏的区块对不齐。
    底色搬到 .portal-band 之后这个豁免就不需要了 —— 所有区块共用一条内容栏。 */
+
+/* ---------- 背景大图（税务线稿） ----------
+   学 bamborder 的竹子：不是一块纹样，而是一张**大尺幅插画**压在区块一侧、
+   故意出血到屏幕外，再朝内容方向淡出。这里换成折线图 / 分档阶梯 / 报表卷宗。
+   两层同图不同视差速度，制造远近；深色区用 screen 混合，让线条"发亮"而不是浮在上面。 */
+.decor-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout paint;
+}
+.decor-layer {
+  position: absolute;
+  inset: -6%;
+  will-change: transform;
+  mix-blend-mode: var(--d-blend, normal);
+}
+.decor-layer--far { opacity: 0.5; scale: 1.05; }
+.decor-layer--mid { opacity: 1; }
+.decor-art {
+  position: absolute;
+  display: block;
+  overflow: visible;
+}
+.decor-art * { vector-effect: non-scaling-stroke; }
+
+/* 线色：深色区用冷灰蓝 + 暗金，纸白区用藏蓝，金/蓝只落在主走势线上 */
+[data-band="hero"],
+[data-band="journey"],
+[data-band="boundary"] {
+  --d-line: hsl(210 45% 78% / 0.3);
+  --d-line-2: hsl(210 45% 78% / 0.18);
+  --d-line-3: hsl(210 45% 78% / 0.1);
+  --d-accent: hsl(43 85% 62% / 0.42);
+}
+[data-band="features"],
+[data-band="product"],
+[data-band="showcase"] {
+  --d-line: hsl(215 45% 38% / 0.34);
+  --d-line-2: hsl(215 45% 38% / 0.22);
+  --d-line-3: hsl(215 45% 38% / 0.13);
+  --d-accent: hsl(214 72% 44% / 0.56);
+}
+
+/* 首屏：折线图铺在底部，向上淡出，只留"走势"这一层意思 */
+.decor-stage--hero .decor-art {
+  left: -8%;
+  bottom: -54px;
+  width: 116%;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 52%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 52%);
+}
+
+/* 浅色区三张横版插画都压在「标题右侧那片空白」上，从右边缘出血。
+   为什么不做右下一角：卡片是纸白的、几乎铺满内容栏，
+   插画放在底部会被整排卡片盖死，只剩一条纸边 —— 等于没画。
+   标题右侧到屏幕右边缘有 ~600×230 的真实空白，插画正好落在那儿，
+   往下延伸的部分被卡片挡住也无所谓，那本来就是"压在内容底下"的意思。 */
+.decor-stage--features .decor-art,
+.decor-stage--product .decor-art,
+.decor-stage--showcase .decor-art {
+  right: -3%;
+  top: 34px;
+  width: min(760px, 56vw);
+  mask-image: linear-gradient(206deg, #000 6%, #000 52%, transparent 88%);
+  -webkit-mask-image: linear-gradient(206deg, #000 6%, #000 52%, transparent 88%);
+}
+/* 三张图错开位置和尺寸，否则连着三屏同一角会像被复制粘贴 */
+.decor-stage--product .decor-art { top: 66px; right: -6%; width: min(660px, 50vw); }
+.decor-stage--showcase .decor-art { top: 52px; right: -5%; width: min(720px, 54vw); }
+
+/* 边界区：折线图镜像压右下，收尾呼应首屏。
+   这一块只有 470px 高，图铺满宽度时会顶到标题行、把金色走势线横穿过
+   左侧的章节编号，所以收窄一点、往下压，并让遮罩从 18% 处才开始透 ——
+   标题那一带是干净的，走势线只在卡片区和 CTA 后面露出来。 */
+.decor-stage--boundary .decor-art {
+  right: -6%;
+  bottom: -80px;
+  width: 96%;
+  transform: scaleX(-1);
+  mask-image: linear-gradient(180deg, transparent 18%, #000 70%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 18%, #000 70%);
+}
+
 #hero > *, #boundary > * { position: relative; z-index: 1; }
 /* 描边大字必须保持绝对定位：#hero > * 的 relative 会把它拉进文档流，
    两个 150px 的字直接把首屏撑高 250px，内容整体沉到折叠线以下 */
@@ -370,14 +456,16 @@
 
 .portal-section-head { position: relative; max-width: 640px; margin-bottom: 42px; }
 
-/* 章节编号：标题行右半边本来是空的，压一个大号描边数字进去，
-   既填了空白，又让"第几章"这件事在视觉上立起来。
-   只装在桌面宽度（≥1000px），窄屏标题会顶到右边，反而挤。 */
-@media (min-width: 1000px) {
+/* 章节编号：放在标题左侧的页边留白里（不是标题右边）。
+   右边要让给背景大图 —— 数字压在线稿上会被横线穿过去，看着像画错了；
+   挪到左边之后，深色区是"金线压在深蓝上"、浅色区是"蓝线压在纸白上"，
+   两边都干净，而且五个章节的编号位置也统一了。
+   只装在 ≥1280px（页边留白 ≥100px 才放得下），窄屏会从左边缘被裁掉半截。 */
+@media (min-width: 1280px) {
   .portal-section-head::after {
     position: absolute;
-    left: 700px;
-    top: -18px;
+    right: calc(100% + 14px);
+    top: -12px;
     font-family: var(--p-serif);
     font-size: clamp(76px, 9vw, 124px);
     font-weight: 900;
@@ -387,11 +475,11 @@
     pointer-events: none;
     user-select: none;
   }
-  #features .portal-section-head::after { content: "02"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.17); }
-  #product .portal-section-head::after { content: "03"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.17); }
-  #journey .portal-section-head::after { content: "04"; -webkit-text-stroke: 1px hsl(43 70% 56% / 0.22); }
-  #showcase .portal-section-head::after { content: "05"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.17); }
-  #boundary .portal-section-head::after { content: "06"; -webkit-text-stroke: 1px hsl(43 70% 56% / 0.22); }
+  #features .portal-section-head::after { content: "02"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.2); }
+  #product .portal-section-head::after { content: "03"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.2); }
+  #journey .portal-section-head::after { content: "04"; -webkit-text-stroke: 1px hsl(43 70% 56% / 0.24); }
+  #showcase .portal-section-head::after { content: "05"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.2); }
+  #boundary .portal-section-head::after { content: "06"; -webkit-text-stroke: 1px hsl(43 70% 56% / 0.24); }
 }
 .portal-section-head h2 {
   margin: 10px 0 12px;
@@ -1203,7 +1291,10 @@
 .portal-showcase-marquee .marquee-item { color: var(--p-ink-3); }
 
 /* ---------- 平台边界（深色） ---------- */
-.portal-boundary { overflow: hidden; }
+/* 这里原来有 overflow: hidden（为了剪掉描边大字横向出血）。
+   现在描边大字由 .portal-page 的 overflow-x: clip 统一收口，
+   区块自己再剪就会把标题左侧的章节编号（06）一起剪没。 */
+.portal-boundary { overflow: visible; }
 .portal-boundary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

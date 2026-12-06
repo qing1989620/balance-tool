@@ -28,6 +28,7 @@ import { ProductSection } from "./sections/ProductSection";
 import { JourneySection } from "./sections/JourneySection";
 import { ShowcaseSection } from "./sections/ShowcaseSection";
 import { BoundarySection, PortalFooter } from "./sections/BoundarySection";
+import { DecorStage, ChartRise, TierSteps, LedgerPage } from "./decor/TaxArt";
 import "./portal.css";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -185,6 +186,27 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
           },
         );
       });
+
+      // 背景大图：两层同图不同速（远层 96 / 近层 34），滚动时相对错动。
+      // 位移只有幅值的 0.35 倍 —— .decor-layer 的 inset 是 -6%，
+      // 超出这个余量就会在区块边缘露出插画的直边。
+      gsap.utils.toArray<HTMLElement>("[data-decor]").forEach((el) => {
+        const amt = Number(el.dataset.decor || 0) * 0.35;
+        gsap.fromTo(
+          el,
+          { y: -amt },
+          {
+            y: amt,
+            ease: "none",
+            scrollTrigger: {
+              trigger: el.closest(".portal-band") ?? el,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.8,
+            },
+          },
+        );
+      });
     }, pageRef);
 
     const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
@@ -256,25 +278,43 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
           底色绝对不能写在 .portal-section 上：它只有 1080px 宽，
           宽屏下会变成"中间一块深色、两边纸白"的硬切。 */}
       <div className="portal-content">
+        {/* 背景大图挂在 .portal-band 上而不是 .portal-section 上：
+            band 是通铺全宽的，插画才能像 bamborder 的竹子那样出血到屏幕外；
+            放在 1080px 内容栏里会被裁成"中间一块线稿"。 */}
         <div className="portal-band" data-band="hero" ref={setSectionRef("hero")}>
+          <DecorStage className="decor-stage--hero" blend="screen">
+            <ChartRise />
+          </DecorStage>
           <HeroSection
             authenticated={authenticated}
             onExplore={() => scrollToChapter(1)}
           />
         </div>
         <div className="portal-band" data-band="features" ref={setSectionRef("features")}>
+          <DecorStage className="decor-stage--features" blend="multiply">
+            <ChartRise />
+          </DecorStage>
           <FeaturesSection />
         </div>
         <div className="portal-band" data-band="product" ref={setSectionRef("product")}>
+          <DecorStage className="decor-stage--product" blend="multiply">
+            <LedgerPage />
+          </DecorStage>
           <ProductSection />
         </div>
         <div className="portal-band" data-band="journey" ref={setSectionRef("journey")}>
           <JourneySection />
         </div>
         <div className="portal-band" data-band="showcase" ref={setSectionRef("showcase")}>
+          <DecorStage className="decor-stage--showcase" blend="multiply">
+            <TierSteps />
+          </DecorStage>
           <ShowcaseSection />
         </div>
         <div className="portal-band" data-band="boundary" ref={setSectionRef("boundary")}>
+          <DecorStage className="decor-stage--boundary" blend="screen">
+            <ChartRise />
+          </DecorStage>
           <BoundarySection />
         </div>
       </div>
