@@ -245,10 +245,12 @@ export function HorizontalScroll({ children, className = "" }: { children: React
       if (max <= 0) return;
       const next = el.scrollLeft + e.deltaY;
       // 只在容器内部还能移动时接管滚轮，到边界立刻放行，避免"滚不动页面"
-      if (next >= 0 && next <= max) {
-        e.preventDefault();
-        el.scrollLeft = next;
-      }
+      if (next < 0 || next > max) return;
+      e.preventDefault();
+      // 必须截断冒泡：Lenis 的 wheel 监听挂在根元素上，
+      // 不截断的话它会把同一次滚轮当成页面滚动，卡片和页面一起动。
+      e.stopPropagation();
+      el.scrollLeft = next;
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -257,23 +259,38 @@ export function HorizontalScroll({ children, className = "" }: { children: React
   return (
     <div
       ref={ref}
+      // Lenis 的原生豁免标记（双保险：上面已经 stopPropagation）
+      data-lenis-prevent=""
       className={`hscroll ${className}`.trim()}
+      onDragStart={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const el = ref.current;
         if (!el) return;
         drag.current = { down: true, startX: e.clientX, scroll: el.scrollLeft };
-        el.setPointerCapture(e.pointerId);
+        // 指针可能在捕获前就被释放（快速点击 / 合成事件），此时会抛 NotFoundError；
+        // 捕获只是为了让拖出容器后仍能收到 move，失败也不影响拖拽本身。
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
       }}
       onPointerMove={(e) => {
         const el = ref.current;
         if (!el || !drag.current.down) return;
-        el.scrollLeft = drag.current.scroll - (e.clientX - drag.current.startX);
+        const max = el.scrollWidth - el.clientWidth;
+        const next = drag.current.scroll - (e.clientX - drag.current.startX);
+        el.scrollLeft = Math.min(max, Math.max(0, next));
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
         drag.current.down = false;
+        const el = ref.current;
+        if (el?.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(e) => {
         drag.current.down = false;
+        const el = ref.current;
+        if (el?.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       }}
     >
       {children}

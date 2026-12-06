@@ -32,9 +32,10 @@
   --p-serif: "Portal Serif SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
 
   /* ---- 深浅区块的过渡 ---- */
-  /* 过渡长度：视口宽的 32%，夹在 260–520px。敢给这么长，是因为色带的缓动
-     做得够慢 —— 长 + 缓，眼睛才读不出"一条带子"，只读到"光变了"。 */
-  --p-seam-h: clamp(260px, 32vw, 520px);
+  /* 过渡长度：视口宽的 9%，夹在 100–150px —— 只占一屏的一小截。
+     拉太长（试过 460px）整段会显得空，像一层雾；这里要的是"一条柔和的分界"，
+     不是"一片渐变的空场"。长度压短后，靠缓动而不是靠距离去消除生硬感。 */
+  --p-seam-h: clamp(100px, 9vw, 150px);
   /* 过渡的两端：下端 = 深色区块的收尾色，上端 = 纸白 */
   --p-seam-dark: hsl(218 66% 10%);
   --p-seam-light: hsl(45 45% 97%);
@@ -308,12 +309,11 @@
 #hero > .portal-stroke,
 #boundary > .portal-stroke { position: absolute; }
 
-/* 过渡带里不放正文：标题一律从色带下方起，落在纯色上，对比度才稳。
-   这既是排版留白，也是色带本身 —— 420px 的空白被渐变填满，不显空。 */
+/* 过渡带里不放正文：标题一律从色带下方起，落在纯色上，对比度才稳。 */
 #features,
 #showcase,
 #journey,
-#boundary { padding-top: calc(var(--p-seam-h) + 46px); }
+#boundary { padding-top: calc(var(--p-seam-h) + 40px); }
 
 .portal-section-head { max-width: 640px; margin-bottom: 42px; }
 .portal-section-head h2 {
@@ -612,7 +612,6 @@
 }
 .portal-shot-card {
   flex: 0 0 min(560px, 78vw);
-  scroll-snap-align: center;
   margin: 0;
   border-radius: 16px;
   border: 1px solid hsl(215 28% 84%);
@@ -816,17 +815,23 @@
   display: flex;
   gap: 16px;
   overflow-x: auto;
-  scroll-snap-type: x proximity;
+  /* 吸附类型由 .hscroll（motion.css）统一负责，那边已经把
+     scroll-snap-type: x mandatory 去掉了 —— 就是它让卡片"完全滑不动"。
+     这里不要再单加 scroll-snap-* 覆盖回来。 */
   padding: 8px max(24px, calc((100vw - 1080px) / 2)) 22px;
   scrollbar-width: none;
   cursor: grab;
+  /* 拖拽体验：不要在拖动过程中选文字、也不要触发图片的原生拖放
+     （原生拖放会中断 pointermove，拖到图片上就卡住） */
+  user-select: none;
+  -webkit-user-select: none;
 }
+.portal-hscroll img { -webkit-user-drag: none; user-drag: none; }
 .portal-hscroll::-webkit-scrollbar { display: none; }
 .portal-hscroll:active { cursor: grabbing; }
 
 .portal-policy-card {
   flex: 0 0 300px;
-  scroll-snap-align: center;
   border-radius: 16px;
   border: 1px solid var(--p-line);
   background: #fff;
@@ -1005,10 +1010,10 @@
   .portal-menu-toggle { display: grid; }
 
   .portal-rail { display: none; }
-  /* 窄屏把过渡带压短：手机一屏才 700 多 px，420px 的空带会挡路 */
-  .portal-page { --p-seam-h: 180px; }
+  /* 窄屏再压短一点，手机一屏才 700 多 px */
+  .portal-page { --p-seam-h: 88px; }
   .portal-section { padding: 84px 18px 64px; }
-  #features, #showcase, #journey, #boundary { padding-top: calc(var(--p-seam-h) + 34px); }
+  #features, #showcase, #journey, #boundary { padding-top: calc(var(--p-seam-h) + 30px); }
   .portal-hero { padding-top: 118px; min-height: auto; }
   .portal-hero-grid { grid-template-columns: 1fr; gap: 28px; }
   .portal-hero-visual { transform: none; }

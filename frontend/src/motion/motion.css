@@ -198,17 +198,22 @@
   display: flex; justify-content: flex-end;
 }
 
-/* ============ 06 横向滚动 / 吸附 / 跑马灯 ============ */
+/* ============ 06 横向滚动 / 跑马灯 ============ */
 .hscroll {
   display: flex; gap: 14px; overflow-x: auto; padding-bottom: 12px;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
+  /* 这里绝对不能写 scroll-snap-type: x mandatory：
+     滚一格约 100px，而半张卡就有 150px+，每次位移都会被"吸附回最近卡片"，
+     表现为「怎么滚都纹丝不动」。拖拽同理，松手就被吸回去。
+     也绝对不能写 scroll-behavior: smooth：
+     下面的滚轮 / 拖拽是直接赋值 scrollLeft，smooth 会让每次赋值变成动画，
+     连续滚轮时后一次动画打断前一次，行程丢失、读数也对不上。 */
   cursor: grab;
   -ms-overflow-style: none;
   scrollbar-width: thin;
 }
 .hscroll:active { cursor: grabbing; }
-.hscroll > * { scroll-snap-align: start; flex: 0 0 auto; }
+/* 只保留"不收缩、按自身宽度排布"，不写 scroll-snap-align（没有吸附就不用对齐点） */
+.hscroll > * { flex: 0 0 auto; }
 
 .tier-scroll { padding: 4px 0 14px; }
 .tier-card {
