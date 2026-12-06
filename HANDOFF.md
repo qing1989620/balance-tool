@@ -1,11 +1,11 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-07** · 分支 `main` · 最新提交 `bee35b7`（`fix(portal): 手机端恢复滚动动效与原生触屏横滑`）· 工作区干净（`git status` 无输出）
-> 实测数据：`pytest -q` **205 passed**（4.70s）· `app.openapi()` **70 路径 / 74 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-07** · 分支 `main` · 最新提交 `d0a93bc`（`docs(原理文档): 升到 v1.3，补六模型与两章，修公式渲染缺陷`）· 工作区干净（`git status` 无输出）
+> 实测数据：`pytest -q` **205 passed**（3.64s）· `app.openapi()` **70 路径 / 74 操作** · `npm run build` 通过（`tsc -b` + vite）· 《项目原理文档》**v1.3 / 126 页 / 129 个编号公式 / 19 章 + 4 附录 / 592 个 OMML 公式块零缺陷**
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
-> **本版相对上一版（`84975a8`）的实质变化**：新增 6 个引擎模块（规则编译器 `engine/rules/`、时间窗 `time_window`、修复规划 `repair_planner`、鲁棒决策 `decision_robust`、审计链 `runtime/audit`、家庭联合 `household`）、PCI 换成 Bradley–Terry（`pci_v2`）、M3 换成分层贝叶斯（`policy_funnel_bayes`）、退款逐数字条款映射（`TraceStep`）、前端两个新页面（`Household` / `AuditChain`）、**修复 `/audit/status` 泄露服务器路径**、**修复手机端官网动效全失效**。测试数 113 → 205。
+> **本版相对上一版（`bee35b7` 时点）的实质变化**：代码一行未改，**只更新了《项目原理文档》**（`d0a93bc`）。文档从 v1.2 升到 **v1.3**：新增第 10 章「B 端决策」与第 11 章「可审计性」，第 6 章由"三个模型"扩为"六个模型"（补 M4 修复规划 / M5 鲁棒决策 / M6 家庭联合，并新增 PCI v2 Bradley–Terry 与 M3 分层贝叶斯的完整方法节），全书重编号为 19 章，测试分布表由 72 项重写为 205 项；同时**修掉四处公式渲染缺陷**（嵌套 `\left…\right` 被内层 `\right` 截断、非 raw 串 `\v` 被解释成控制字符 0x0B、raw 串里多写一个反斜杠、`\tfrac` 宏未登记）。详见 §4 第 18 条、§5 第 12—13 条、§10 第 22—25 条与 §9 的"《项目原理文档》构建"命令块。
 
 ## 1. 项目一句话目标
 
@@ -22,10 +22,12 @@
 
 - 功能闭环：官网 → 注册登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
 - 线上可访问：`https://www.fruitscope.cn`（Vercel 前端 + 阿里云 ECS 后端，浏览器经 Vercel 同源反代访问 `/api/*`）。
-- 上一版交接卡（`84975a8`）之后共 **2 个提交、61 个文件、+6407 / −264 行**，分两块：
-  - `1f59171` **后端方法论大补**：规则编译器 + 税务事件滚动时间窗 + 通用信用修复规划器 + DRO 鲁棒决策 + 可审计证据链 + 家庭联合优化 + PCI 换 Bradley–Terry + M3 换分层贝叶斯 + 退款逐数字条款映射 + 前端两页接入。`pytest` 113 → 205。
+- 上一版交接卡（`84975a8`）之后共 **3 个提交**，分三块：
+  - `1f59171` **后端方法论大补**（61 个文件、+6407 / −264 行）：规则编译器 + 税务事件滚动时间窗 + 通用信用修复规划器 + DRO 鲁棒决策 + 可审计证据链 + 家庭联合优化 + PCI 换 Bradley–Terry + M3 换分层贝叶斯 + 退款逐数字条款映射 + 前端两页接入。`pytest` 113 → 205。
   - `bee35b7` **手机端官网修复**：触屏禁用 Lenis、滚动监听兼容 `body`、入场动画改 IntersectionObserver、窄屏保留 sticky 叙事、横滑改原生触屏。
-- 未完成项集中在**部署合规**（域名备案）、**运维**（备份与口令）、**学术效度**（PCI v2 与旧 PCI 相关性 0.509，仍未达自定门槛 0.6），不阻塞演示，阻塞"正式上线"。
+  - `d0a93bc` **《项目原理文档》v1.3**（10 个文件、+960 / −138 行，含 `build/omml.py` 公式渲染修复）：**纯文档提交，未改任何业务代码**。
+- 未完成项集中在**部署合规**（域名备案）、**运维**（备份与口令）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关性 0.509，仍未达自定门槛 0.6），不阻塞演示，阻塞"正式上线"。
+- **接手人注意**：自 `bee35b7` 之后唯一的代码级变更是 0，`d0a93bc` 只动了 `build/` 与 `docs/`。§4 的代码条目全部仍然有效；文档相关的看第 18 条。
 
 ## 3. 工作区与关键目录
 
@@ -42,7 +44,7 @@
 | `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` / `materials` 五份，带文号与时效） |
 | `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 29 个文件）、结构化结果（`structured/`）、分析报告、`pci_v2.json`、`rule_baseline.json`、`rule_diff.json`、`audit_chain.jsonl` |
 | `backend/pipelines/` | 采集清洗链路（中文数字归一化、条款切分、要素抽取） |
-| `backend/tests/` | **21 个 `.py`（20 个测试模块 + `__init__` + `fixtures/`）、205 项全部通过**（本次实测 4.7s） |
+| `backend/tests/` | **22 个 `.py`（21 个测试模块 + `__init__` + `fixtures/`）、205 项全部通过**（本次实测 3.64s） |
 | `frontend/src/pages/` | **17 个 `.tsx`**（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
 | `frontend/src/portal/` | **对外官网**（独立分包）：`PortalPage.tsx` + `sections/`（6 章）+ `components/` + `decor/TaxArt.tsx`（背景大图）+ `portal.css` |
 | `frontend/src/motion/` | 动效库（`motion.css` + `ScrollFX.tsx`）：横向滚动、固定叙事、逐字/乱码/流光等 |
@@ -65,11 +67,13 @@
 2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录**（`sms_provider` 默认 `none`，开关需 `sms_dev_mode && DEBUG` 才回传 `dev_code`）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。见 `backend/app/core/security.py`、`models/user.py`。
 3. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
 4. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
-5. **四个可计算模型**：
-   - M1 政策复杂度指数 **PCI v2**（Bradley–Terry 成对比较，5 位评分者 × 29 份语料，bootstrap 200 次，固定 logistic 0–100 映射）。见 `engine/pci_v2.py`、`scripts/validate_pci_v2.py`、数据 `backend/data/pci_v2.json`。
-   - M2 信用时点决策（有限期状态枚举求最优停时）。见 `engine/credit_plan.py`。
-   - M3 触达漏斗**分层贝叶斯版**（Beta 先验 + log-normal kappa 超先验，层间只汇聚精度不汇聚均值，蒙特卡洛输出 P10/P50/P90 + 先验敏感性 + 先验预测覆盖率）。见 `engine/policy_funnel_bayes.py`。旧版 `policy_funnel.py` 仍在（作对照）。
-   - M4 **DRO 鲁棒决策**（期望 / CVaR 最坏 5% 尾部 / 最小最大后悔三目标）。见 `engine/decision_robust.py`。
+5. **六个可计算模型**（前三个回答"做什么"，后三个回答"怎么做最划算"，分工表见文档表 6-1）：
+   - M1 方法论 · 政策复杂度指数 **PCI v2**（Bradley–Terry 成对比较，5 位评分者 × 29 份语料，bootstrap 200 次，固定 logistic 0–100 映射）。见 `engine/pci_v2.py`、`scripts/validate_pci_v2.py`、数据 `backend/data/pci_v2.json`。
+   - M2 方法论 · 信用时点决策（有限期状态枚举求最优停时）。见 `engine/credit_plan.py`。
+   - M3 方法论 · 触达漏斗**分层贝叶斯版**（Beta 先验 + log-normal kappa 超先验，层间只汇聚精度不汇聚均值，蒙特卡洛输出 P10/P50/P90 + 先验敏感性 + 先验预测覆盖率）。见 `engine/policy_funnel_bayes.py`。旧版 `policy_funnel.py` 仍在（作对照）。
+   - M4 决策 · **修复规划**（预算约束下的组合优化，精确分支枚举 ≤4^6=4096，不引入 OR-Tools）。见 `engine/repair_planner.py`，详见 §4 第 8 条。
+   - M5 决策 · **DRO 鲁棒决策**（期望 / CVaR 最坏 5% 尾部 / 最小最大后悔三目标）。见 `engine/decision_robust.py`。
+   - M6 决策 · **家庭联合扣除优化**（扣除归属 + 年终奖单独/并入 + 养老金归属，精确枚举 ≤3^4）。见 `engine/household.py`，详见 §4 第 10 条。
 6. **规则工程层（新增）**：
    - **规则编译器** `engine/rules/compiler.py`：AST 白名单（禁函数调用/属性访问/下标/推导式/lambda，防规则 JSON 变 RCE 入口）→ 生效区间 + SHA-256 校验和 → 可执行表达式。四份规则集版本 `credit 2026.11.1` / `refund 2026.11.1` / `individual 2026.12.1` / `employer 2026.12.1`。
    - **规则基线 diff** `scripts/rule_diff.py` + `backend/data/rule_baseline.json`：当前与基线**一致**（`changed: []`）。脚本只报差异，不自动改规则、不自动跑测试。
@@ -79,17 +83,19 @@
 9. **可审计证据链** `backend/runtime/audit.py` + `app/api/v1/audit.py`：五接口 `GET /audit/rules`、`GET /audit/status`、`GET /audit/chain`、`POST /audit/verify`、`POST /audit/export`。canonical JSON + SHA-256 前序哈希链，**只存 input_hash / output_hash / 规则版本 / span / 引用，不存原始涉税数据**；PROV 导出是 W3C PROV-JSON 风格结构（不是电子签名，需不可否认要接 Sigstore / 可信时间戳）。前端页 `pages/AuditChain.tsx`（带 PROV 文件下载）。
 10. **家庭联合优化（C 端）** `engine/household.py` + `me.py`：`GET/PUT /me/household`、`POST /me/household/optimize`，`HouseholdProfile` 表持久化（`user_id` 主键 + `payload` Text）。最多 2 名成员、精确枚举 ≤3^4 组合，做扣除归属 + 年终奖单独/并入 + 养老金归属；**不做收入转移、不改工资发放方式**。前端页 `pages/Household.tsx`。
 11. **逐数字条款映射（Phase 4B）**：`engine/models.py` 新增 `TraceStep(label / value / formula / clause / rule_version / engine_function)`，`RefundResult.trace_steps`；`engine/refund.py` 的资格校验、可退基数、可退税额全部写入 `trace_steps`。`agents/tax_calc.py` 返回值新增 `"audit"` 键。
-12. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录**（`sms_provider` 默认 `none`，开关需 `sms_dev_mode && DEBUG` 才回传 `dev_code`）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。见 `backend/app/core/security.py`、`models/user.py`。
-13. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
-14. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
-15. **政策内容四件套**：政策长廊（12 条，`PolicyGallery.tsx`）、政策时间线（90 天内到期高亮，`PolicyTimeline.tsx`）、政策图谱（三层连线，`PolicyGraph.tsx`）、备查材料清单（`engine/materials.py`，并入综合报告 `Report.tsx`）。
-16. **扫描录入（真实 OCR）**：接百度智能云实识别（`ocr_provider=baidu`），接口**必须登录**、每用户每日 30 次、单图 4 MB 上限；识别文本经 `engine/ocr_parse.py` 抽字段回填。见 `app/api/v1/ocr.py`、`core/ocr.py`、`components/OcrImport.tsx`。
-17. **政策原文每日变更检测**：`scripts/policy_watch.py` 生成语料指纹，线上由 systemd `tax-policy-watch.timer` 每天 07:30 跑，状态写 `backend/data/policy_watch_state.json`。**只报警，不改规则库**——更新基线是人工动作（`--confirm`）。见 `DEPLOY.md` 第七节。
-18. **对外官网（`frontend/src/portal/`）**：6 章（首页 / 平台能力 / 产品实况 / 推演旅程 / 政策底座 / 平台边界）+ 顶部导航 + 右侧章节导轨 + 页脚。匿名访客落根路径先看官网，`?view=portal` 任何时候可看。Lenis 平滑滚动 + GSAP ScrollTrigger，21 项动效清单。
-19. **官网视觉五轮返工**：① 政务蓝金主题（衬线标题用 Noto Serif SC 子集 `portal-serif-sc.woff2`，22KB；真实截图卡；页脚只留邮箱）；② 深浅区块接缝 43px 短过渡带（oklab + 16 级色阶）；③ 背景纹样 + 推演旅程改仪表面板（`JourneyPipeline`）+ **税务主题背景大图**（`decor/TaxArt.tsx`）+ 章节大号描边编号；④ 手机端背景改"区块底部通铺图带"；⑤ **手机端动效全面修复**（见 §10 第 17 条）。
-20. **侧边栏重构**：抽成 `components/Sidebar.tsx` + `data/nav.ts`，图标换语义图标（lucide），补 `aria-current`、`:focus-visible` 焦点环、44/48px 触屏目标、`dialog` 语义抽屉。
-21. **《项目原理文档》v1.2**：**102 页、94 个公式、17 章 + 4 附录**，含经济学六条曲线与参数锚点表。产物 `docs/项目原理文档.docx` / `.pdf`，入口 `build/build_doc.py`。
-22. **部署落地**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。服务器直连 GitHub 失败时走 `_push_bundle.py`（本机脚本，仓库外）。
+12. **政策内容四件套**：政策长廊（12 条，`PolicyGallery.tsx`）、政策时间线（90 天内到期高亮，`PolicyTimeline.tsx`）、政策图谱（三层连线，`PolicyGraph.tsx`）、备查材料清单（`engine/materials.py`，并入综合报告 `Report.tsx`）。
+13. **扫描录入（真实 OCR）**：接百度智能云实识别（`ocr_provider=baidu`），接口**必须登录**、每用户每日 30 次、单图 4 MB 上限；识别文本经 `engine/ocr_parse.py` 抽字段回填。见 `app/api/v1/ocr.py`、`core/ocr.py`、`components/OcrImport.tsx`。
+14. **政策原文每日变更检测**：`scripts/policy_watch.py` 生成语料指纹，线上由 systemd `tax-policy-watch.timer` 每天 07:30 跑，状态写 `backend/data/policy_watch_state.json`。**只报警，不改规则库**——更新基线是人工动作（`--confirm`）。见 `DEPLOY.md` 第七节。
+15. **对外官网（`frontend/src/portal/`）**：6 章（首页 / 平台能力 / 产品实况 / 推演旅程 / 政策底座 / 平台边界）+ 顶部导航 + 右侧章节导轨 + 页脚。匿名访客落根路径先看官网，`?view=portal` 任何时候可看。Lenis 平滑滚动 + GSAP ScrollTrigger，21 项动效清单。
+16. **官网视觉五轮返工**：① 政务蓝金主题（衬线标题用 Noto Serif SC 子集 `portal-serif-sc.woff2`，22KB；真实截图卡；页脚只留邮箱）；② 深浅区块接缝 43px 短过渡带（oklab + 16 级色阶）；③ 背景纹样 + 推演旅程改仪表面板（`JourneyPipeline`）+ **税务主题背景大图**（`decor/TaxArt.tsx`）+ 章节大号描边编号；④ 手机端背景改"区块底部通铺图带"；⑤ **手机端动效全面修复**（见 §10 第 17 条）。
+17. **侧边栏重构**：抽成 `components/Sidebar.tsx` + `data/nav.ts`，图标换语义图标（lucide），补 `aria-current`、`:focus-visible` 焦点环、44/48px 触屏目标、`dialog` 语义抽屉。
+18. **《项目原理文档》v1.3**（`d0a93bc`）：**126 页、129 个编号公式、19 章 + 4 附录、592 个 OMML 公式块全部正确渲染**。相对 v1.2 的变化：
+    - **新增第 10 章「B 端决策：修复、预算与不确定性」**：组合优化（精确枚举 ≤4^6）、预算约束的阶跃形状、DRO 三目标、滚动时间窗事件代数。写进了那组反直觉实测：只修 D01+D02（零成本）→ 78 分 B 级 → 可退 1000 万；补 D03 花 50 万 → 仍是 1000 万。并明确界面必须同时说「补缴不增加退税额」和「社保是法定义务」。
+    - **新增第 11 章「可审计性：让每个数字都能被复核」**：逐数字条款映射（7 步 `TraceStep` 链路）、规则版本 + checksum、前序哈希链篡改检测、PROV 导出。并**如实写了"不可否认未实现"**。
+    - **第 6 章由"三个可计算模型"扩为"可计算模型"**（M1–M6 分工表），新增 6.2.8 PCI v2（BT，与旧 PCI 相关 0.509、与嵌套深度仅 0.186）、6.4.7—6.4.10 M3 分层贝叶斯、6.5 M6 家庭联合。
+    - **重编号 16—18 章 → 17—19 章**，`EQ_NAMES`、`chapter_titles`、全部交叉引用同步；15.1 测试分布由 72 项重写为 205 项（21 个文件逐项列出）；18.0.1 新增 v1.3 六条缺口；18.1 由三个负面结果扩为四个。
+    - **7.1 补写 M4—M6 与经济学曲线的定位关系**（M4 是 7.7 复杂度外部性在企业侧的镜像、M5 是 7.3 遵从曲线的不确定性版本、M6 是 7.2 拉弗曲线在家庭内部的重新分配）。
+19. **部署落地**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。服务器直连 GitHub 失败时走 `_push_bundle.py`（本机脚本，仓库外）。
 
 ## 5. 进行中 / 未完成
 
@@ -104,7 +110,8 @@
 9. **政策长廊截图不全**：`frontend/public/policies/` 只有 7 张（`b-01/b-02/b-04/b-05/b-06/c-04/c-06`），长廊数据 12 条，差 5 张。卡在需逐页人工核对截图与文号。
 10. **账号安全**：服务器 root 口令曾在聊天中明文出现，尚未更换，也未改密钥登录。
 11. **用户系统缺口**：邮箱验证、找回密码均未实现（`README.md` 已注明留待后续）。
-12. **文档落后于代码**：`README.md`、`docs/*.md`、《项目原理文档》都**没有官网、OCR、政策监测、审计链、家庭优化、规则编译器**这几块；`README.md` 第 81 行仍写"pytest 53 项"（实际 **205**）。
+12. **文档仍有两块没跟上**（《项目原理文档》已于 `d0a93bc` 升到 v1.3，这块已补齐）：① `README.md` 完全没有官网 / OCR / 政策监测 / 审计链 / 家庭优化 / 规则编译器章节，且第 81 行仍写"pytest 53 项"（实际 **205**）；② `docs/技术全景.md`、`docs/模型评估.md` 等过程文档没写规则编译器、审计链、时间窗、修复规划器四条新链路。**注意不要把这条当成"原理文档也落后"——原理文档已经是最新的了。**
+13. **原理文档构建链很脆**（`d0a93bc` 才踩完）：`build/omml.py` 的公式转换有三处已知陷阱（嵌套 `\left…\right`、非 raw 字符串的转义污染、未登记的宏），见 §10 第 22—24 条。改 `sec_*.py` 里的任何公式后，**必须重跑构建并用 OMML 残留扫描验证**，不能只看 PDF 截图或 `get_text()`。
 
 ## 6. 下一步（按优先级）
 
@@ -112,7 +119,7 @@
 2. **给 `/audit/*` 加登录门禁**：五个接口统一挂 `CurrentUser`，避免审计链接口裸奔（改动小，风险最低的合规修补）。
 3. **解除 502 根因**：备案通过后把 `api.fruitscope.cn` A 记录指向 `47.95.158.86`，`certbot --nginx -d api.fruitscope.cn` 签证书，再把 `vercel.json` 与 `frontend/vercel.json` 的 destination 换成 `https://api.fruitscope.cn/api/:path*`，去掉绕行。
 4. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
-5. **补文档缺口**：`README.md` 补官网 / 审计链 / 家庭优化章节并把测试数改 **205**；`docs/技术全景.md` 补 OCR、政策监测、规则编译器、审计链四条链路；《项目原理文档》下一版加 PCI v2 方法与官网信息架构。
+5. **补文档缺口**：`README.md` 补官网 / 审计链 / 家庭优化 / 规则编译器章节并把测试数改 **205**；`docs/技术全景.md` 补 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
 6. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
 7. **PCI v2 效度**：明确"与旧 PCI 相关"和"与人工评分相关"是两件不同的事，重新做一次独立人工标注再谈门槛；不要把 0.509 写成"效度达标"。
 8. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
@@ -143,7 +150,8 @@
 | `frontend/src/portal/PortalPage.tsx` | 官网装配 + Lenis/ScrollTrigger/触屏判定 | 可改 | 触屏 (`hover: none` / `pointer: coarse`) 必须跳过 Lenis；滚动容器要用 `getScroller()`；新增动效要在 `gsap.context` 里注册 |
 | `frontend/src/motion/useScrollProgress.ts` | 滚动进度读取 | 可改 | 必须同时监听 `scrollingElement` 与 `body`，并读 `body.scrollTop` |
 | `vercel.json` / `frontend/vercel.json` | 反代目标与 SPA 回退 | **谨慎** | 两份内容需保持一致；IP 硬编码，备案后要换 |
-| `build/build_doc.py` + `build/sec_*.py` | 文档装配与章节 | 可改 | 依赖本机 LibreOffice；公式编号按"章-序"自动分配 |
+| `build/build_doc.py` + `build/sec_*.py` | 文档装配与章节（11 个文件：`build_doc` + `docxkit` + `omml` + 6 个 `sec_*` + `sec_decision`） | 可改 | 依赖本机 LibreOffice（`/c/Program Files/LibreOffice/program/soffice.exe`，不在 PATH）；公式编号按"章-序"自动分配；**改公式必须重跑 OMML 残留扫描**（§10 第 22—25 条） |
+| `build/omml.py` | LaTeX 子集 → Word 原生 OMML | **谨慎** | 符号表是白名单，未登记的宏会**静默输出字面文本**；`\left…\right` 必须逐层递归配对；`EQ_NAMES` 与 `K.EQ_LOG` 数量不符会直接抛 `RuntimeError` |
 | `backend/tests/` | 引擎/模型/管道/OCR/监测/审计/规则编译/时间窗/家庭回归 | 可改 | 新增计算口径必须补测试，别只改代码 |
 
 ## 8. 规则与约束
@@ -205,6 +213,23 @@ npx vite preview --port 4180 --strictPort   # 本地起产物预览
 cd backend && python ../scripts/policy_watch.py --check     # 只看差异，不动基线
 python ../scripts/policy_watch.py --confirm                 # 人工核对后更新基线
 
+# ---------- 《项目原理文档》构建 ----------
+cd <repo> && D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe build/build_doc.py
+#   依赖：python-docx + pymupdf（装在 .venv-tax 里；pip 用阿里云镜像，清华镜像会 403）
+#   LibreOffice 不在 PATH，必须写全路径：
+"/c/Program Files/LibreOffice/program/soffice.exe" --headless --convert-to pdf --outdir docs docs/项目原理文档.docx
+
+# 公式渲染校验（唯一可信的方式：拆 oMath 块拼 m:t 文本，搜残留宏名 + 控制字符）
+D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -c "
+import re, zipfile
+xml = zipfile.ZipFile('docs/项目原理文档.docx').read('word/document.xml').decode('utf-8')
+blocks = re.findall(r'<m:oMath>.*?</m:oMath>', xml, re.S)
+bad = [b for b in blocks if re.search(r'(ight|othing|varnothing|Longrightarrow|mathrm|mathcal|frac|tfrac|subseteq|begin)',
+       ''.join(re.findall(r'<m:t[^>]*>(.*?)</m:t>', b)))]
+print('公式块', len(blocks), '坏块', len(bad))   # 基线：592 / 0
+"
+# 注意：不要用 pymupdf 的 page.get_text() 判断——它会把公式按字形拆散，读出来必然乱码，但画面是对的
+
 # ---------- 健康检查 ----------
 curl http://127.0.0.1:8000/api/v1/health
 curl "http://47.95.158.86/api/v1/health"
@@ -262,11 +287,20 @@ MSYS_NO_PATHCONV=1 DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scrip
 19. **审计链"8d23916…6fc4d3"这类链头是本地 `backend/data/audit_chain.jsonl` 的内容，绝不能出现在前端**：曾经 `/audit/status` 返回 `log_path`（绝对路径 `D:\...\backend\data\audit_chain.jsonl`），被前端原样显示，等于把服务器目录结构泄露给访客。已删除该字段并加回归测试 `test_status_does_not_expose_server_path`。**新增审计/诊断类接口时，默认不返回任何路径。**
 20. **PCI v2 的置信区间曾退化为 `[100,100]`**：原因是 bootstrap 每一轮内部都做 min-max 归一化，重采样后排序不变 → 分数被拉满。修法是 `_to_scores` 改用**固定 logistic 映射**（几何均值为 50），bootstrap 只重采样评分者、不重算映射。同类问题：任何"每轮重算归一化"的位置都会让 CI 失效。
 21. **家庭优化的 `savings` 不是 0 不代表算错**：基线假设"年终奖并入综合所得"，最优解若选"单独计税"就会产生差额（实测 2 人 + 年终奖 60000 + 1 孩 + 房贷，`savings=6210`）。写测试时要么把 `bonus` 设为 0，要么断言具体差额，**别断言 `savings == 0`**（踩过一次）。
+22. **`build/omml.py` 的 `\left … \right` 不能"遇到第一个 `\right` 就停"**：`\left\{\left(i,x_i\right):…\right\}` 这种嵌套里，内层的 `\right` 会被外层误当作自己的结尾，剩下半截表达式变成裸 token，渲染成 `A(x)={i,x_ight):x_eq ar nothing}` 这类乱码。修法是 `parse_seq_depth()`——**让 `parse_item()` 递归消费内层 `\left`（连同它自己的 `\right`）**，只在当前层 `\right` 出现时收尾。任何"预扫深度计数"的写法都不对，因为内层会自己配对。
+23. **非 raw 字符串里的 `$...$` 公式会被 Python 转义污染**：`"$x\neq\varnothing$"` 里的 `\v` 是**垂直制表符 0x0B**，`\n` 是换行、`\t` 是制表符、`\b` 退格、`\f` 换页。控制字符一进公式，OMML 就输出乱码。规矩：**写公式一律用 `r"..."`**；行内公式如果必须拼普通字符串，反斜杠要写成 `\\`。`d0a93bc` 修掉的正是 `sec_decision.py:57`（`\varnothing` 变成 `\x0barnothing`）与 `:267`（raw 串里多写了一个反斜杠，`\\right` 变成字面双反斜杠）。
+24. **判断公式渲没渲染对，不能看 `page.get_text()`，也不能只截图**：
+    - `pymupdf` 的 `get_text()` 对 Word 公式对象会**按字形拆散再重排**，读出来是乱码，但画面完全正常——按它判断会误判成"有 bug"。
+    - 只截图则容易漏掉单页之外的问题。
+    - 正确做法：拆 `word/document.xml` 里的 `<m:oMath>` 块、拼 `<m:t>` 文本，再搜残留宏名（`ight` / `othing` / `varnothing` / `mathrm` / `frac` / `subseteq`）和 <0x20 的控制字符。当前基线是 **592 块、零残留**，任何改动后都要回到这个数。
+    - 另：`ViewImage` 对**同名同尺寸**的图有缓存，重截图要换文件名，否则看到的是上一张。
+25. **`\tfrac` 之类的宏没登记就会原样输出**：`omml.py` 的 `SYMBOL` / 结构分支是白名单式的，`\tfrac` 曾经未支持（BT 的 MM 迭代公式直接显示成 `tfrac{12`）。加公式前先确认宏在不在表里；漏了不会报错，只会静默输出字面文本。
 
 ## 11. 新账号接手注意事项
 
 - **先读哪些文件（按顺序）**
-  1. `README.md` —— 全貌、定位、三个模型的结论与"不能破的边界"（注意其数字与官网/审计链/家庭优化章节已过时）。
+  1. `README.md` —— 全貌、定位、模型结论与"不能破的边界"（注意其数字与官网/审计链/家庭优化章节已过时，且仍写"三个模型"，实际是六个）。
+  1b. **`docs/项目原理文档.pdf`（v1.3，126 页）** —— 系统性理解这个项目最快的入口。第 5—6 章是引擎与六个模型，第 7—9 章是经济学解释层，第 10—11 章是 B 端决策与可审计性，第 12—19 章是系统、测试、创新、局限、部署。每个公式都对应代码里的真实变量名。
   2. `DEPLOY.md` **第四、七节** —— 真实拓扑（`/opt` 路径、systemd、nginx、反代）与政策监测 timer。前三节是通用模板。
   3. `backend/app/core/config.py` —— 全部环境变量与默认值，比文档准。
   4. `backend/engine/models.py` + `backend/app/schemas/requests.py` —— 数据结构，改接口前必看。**重点看 `TraceStep`**：所有对外数字都应该能追到条款。
@@ -303,3 +337,6 @@ MSYS_NO_PATHCONV=1 DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scrip
 - [ ] PCI v2 的 0.509（BT vs 旧 PCI）应如何对外表述：是"方法一致性"还是"效度"？文档口径需统一，不能含糊成"效度已达 0.51"。
 - [ ] 项目性质与验收标准（课程作业 / 大创 / 竞赛）及截止时间，仓库内无记录。
 - [ ] 百度 OCR 免费额度（1000 次/月）何时耗尽、超额后是否切 `http` 驱动。
+- [ ] **`d0a93bc` 与 `463a1f2` 都还没 push 到 `origin`**（本地领先远程 2 个提交）。是否需要推送、以及推送后是否需要跑 `/opt/deploy.sh`（本次是纯文档 + `build/` 改动，**不影响线上运行**，可不部署）。
+- [ ] 《项目原理文档》是否要加一节"官网信息架构"（目前 19 章里没有官网 / 前端工程之外的介绍，只在第 15 章讲了前端工程本身）。
+- [ ] 文档 v1.3 里"六个模型"的表述是否要与 `README.md`、官网文案统一（多处仍写"三个模型"，对外口径需一致）。
