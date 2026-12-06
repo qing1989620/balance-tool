@@ -29,9 +29,14 @@ export function useScrollProgress<T extends HTMLElement = HTMLDivElement>() {
     };
 
     compute();
+    // 手机端官网的实际滚动容器是 body；桌面某些布局也可能是 body。
+    // 只听 window.scroll 会漏掉 body 滚动事件，滚动叙事在手机上就“看起来没动”。
+    const scrollers = [document.scrollingElement, document.body].filter(Boolean) as HTMLElement[];
+    scrollers.forEach((scroller) => scroller.addEventListener("scroll", onScroll, { passive: true }));
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
+      scrollers.forEach((scroller) => scroller.removeEventListener("scroll", onScroll));
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (frame.current) cancelAnimationFrame(frame.current);
@@ -48,17 +53,23 @@ export function usePageScroll(): number {
     let raf = 0;
     const compute = () => {
       raf = 0;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      setP(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+      const body = document.body;
+      const de = document.documentElement;
+      const scroller = body.scrollHeight > body.clientHeight ? body : (document.scrollingElement ?? de);
+      const max = scroller.scrollHeight - window.innerHeight;
+      setP(max > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / max)) : 0);
     };
     const onScroll = () => {
       if (raf) return;
       raf = requestAnimationFrame(compute);
     };
     compute();
+    const scrollers = [document.scrollingElement, document.body].filter(Boolean) as HTMLElement[];
+    scrollers.forEach((scroller) => scroller.addEventListener("scroll", onScroll, { passive: true }));
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
+      scrollers.forEach((scroller) => scroller.removeEventListener("scroll", onScroll));
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (raf) cancelAnimationFrame(raf);

@@ -57,6 +57,12 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
   const [reducedMotion, setReducedMotion] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
+  // 手机/平板走原生触屏滚动。Lenis 的 syncTouch:false 只是不做触屏平滑，
+  // 但它仍会接管 wheel/scroll 状态；在触屏设备上会出现“滚动叙事不动”的假死。
+  // 这里直接禁用 Lenis，让 ScrollTrigger 回归原生 scroll 事件。
+  const [touchScroll] = useState(
+    () => window.matchMedia("(hover: none), (pointer: coarse)").matches,
+  );
 
   useEffect(() => {
     document.title = "税无遗策 — 把纳税信用规则，变成算得清的账";
@@ -66,15 +72,28 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
     return () => media.removeEventListener("change", onChange);
   }, []);
 
+  // 手机端官网的真实滚动容器是 body；取绝对 Y 要优先读 body.scrollTop。
+  const getScroller = useCallback(() => {
+    const body = document.body;
+    return body.scrollHeight > body.clientHeight
+      ? body
+      : (document.scrollingElement ?? document.documentElement);
+  }, []);
+
+  const pageScrollTop = useCallback(
+    () => getScroller().scrollTop,
+    [getScroller],
+  );
+
   const scrollToTargetY = useCallback(
     (targetY: number) => {
-      if (lenisRef.current && !reducedMotion) {
+      if (lenisRef.current && !reducedMotion && !touchScroll) {
         lenisRef.current.scrollTo(targetY, { duration: 0.92 });
       } else {
-        window.scrollTo({ top: targetY, behavior: reducedMotion ? "auto" : "smooth" });
+        getScroller().scrollTo({ top: targetY, behavior: reducedMotion ? "auto" : "smooth" });
       }
     },
-    [reducedMotion],
+    [getScroller, reducedMotion, touchScroll],
   );
 
   const scrollToChapter = useCallback(
@@ -86,9 +105,9 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
       const id = PORTAL_CHAPTERS[index]?.id;
       const el = id ? sectionRefs.current[id] : null;
       if (!el) return;
-      scrollToTargetY(el.getBoundingClientRect().top + window.scrollY);
+      scrollToTargetY(el.getBoundingClientRect().top + pageScrollTop());
     },
-    [scrollToTargetY],
+    [pageScrollTop, scrollToTargetY],
   );
 
   // 深链支持：/#features 这类锚点必须自己处理——
@@ -100,19 +119,19 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
     const timer = window.setTimeout(() => {
       const el = document.getElementById(hash);
       if (!el) return;
-      if (reducedMotion) {
-        el.scrollIntoView({ behavior: "auto", block: "start" });
+      if (reducedMotion || touchScroll) {
+        el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
       } else {
         lenisRef.current?.scrollTo(el, { immediate: true });
         ScrollTrigger.refresh();
       }
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [reducedMotion]);
+  }, [reducedMotion, touchScroll]);
 
   // Lenis 平滑滚动：与参考实现同款参数（0.95s、指数缓出）
   useEffect(() => {
-    if (reducedMotion) return;
+    if (reducedMotion || touchScroll) return;
     const lenis = new Lenis({ duration: 0.95, smoothWheel: true, syncTouch: false });
     lenisRef.current = lenis;
     // 关键：Lenis 接管滚动后，ScrollTrigger 不会自动感知位置变化，
@@ -130,99 +149,91 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, touchScroll]);
 
-  // 统一动效：入场显现 / 背景空心字视差 / 深度视差（照搬参考实现的三个 pattern）
+  // 统一动效：入场显现用 IntersectionObserver；视差用自研 scroll/rAF。
+  // 原因：官网手机端的滚动容器是 body，GSAP ScrollTrigger 默认跟 window 走，
+  // 会在触屏上漏掉滚动事件。IO + rAF 在 body / window 两种容器下都稳定。
   useEffect(() => {
     if (reducedMotion || !pageRef.current) return;
+    const page = pageRef.current;
+    const cleanups: Array<() => void> = [];
+
     const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>(".portal-reveal").forEach((el) => {
-        gsap.fromTo(
-          el,
-          { y: 26, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.72,
-            ease: "power3.out",
-            scrollTrigger: { trigger: el, start: "top 90%", once: true },
+      // 入场显现：元素进入视口才播放，兼容 body 滚动。
+      gsap.utils.toArray<HTMLElement>(".portal-reveal", page).forEach((el) => {
+        gsap.set(el, { y: 26, opacity: 0 });
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              gsap.to(el, { y: 0, opacity: 1, duration: 0.72, ease: "power3.out" });
+              io.disconnect();
+              break;
+            }
           },
+          { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
         );
+        io.observe(el);
+        cleanups.push(() => io.disconnect());
       });
 
-      gsap.utils.toArray<HTMLElement>("[data-stroke-parallax]").forEach((el) => {
-        const dir = Number(el.dataset.strokeParallax || 1);
-        gsap.fromTo(
-          el,
-          { xPercent: -4 * dir },
-          {
-            xPercent: 6 * dir,
-            ease: "none",
-            scrollTrigger: {
-              trigger: el.closest(".portal-section") ?? el,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.6,
-            },
-          },
-        );
-      });
+      // 视差：空心字 / 深度层 / 背景插画，统一按所在区块进度推进。
+      const parallaxEls = gsap.utils.toArray<HTMLElement>(
+        "[data-stroke-parallax], [data-parallax], [data-decor]",
+        page,
+      );
+      const updateParallax = () => {
+        frame = 0;
+        const vh = Math.max(1, window.innerHeight);
+        for (const el of parallaxEls) {
+          const container =
+            el.closest<HTMLElement>(".portal-section") ?? el.closest<HTMLElement>(".portal-band") ?? el;
+          const rect = container.getBoundingClientRect();
+          const progress = Math.min(1, Math.max(0, (vh - rect.top) / (rect.height + vh)));
 
-      gsap.utils.toArray<HTMLElement>("[data-parallax]").forEach((el) => {
-        const speed = Number(el.dataset.parallax || 0);
-        if (!speed) return;
-        gsap.fromTo(
-          el,
-          { y: -speed * 0.45 },
-          {
-            y: speed,
-            ease: "none",
-            scrollTrigger: {
-              trigger: el.closest(".portal-section") ?? el,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.55,
-            },
-          },
-        );
-      });
-
-      // 背景大图：两层同图不同速（远层 96 / 近层 34），滚动时相对错动。
-      // 位移只有幅值的 0.35 倍 —— .decor-layer 的 inset 是 -6%，
-      // 超出这个余量就会在区块边缘露出插画的直边。
-      gsap.utils.toArray<HTMLElement>("[data-decor]").forEach((el) => {
-        const amt = Number(el.dataset.decor || 0) * 0.35;
-        gsap.fromTo(
-          el,
-          { y: -amt },
-          {
-            y: amt,
-            ease: "none",
-            scrollTrigger: {
-              trigger: el.closest(".portal-band") ?? el,
-              start: "top bottom",
-              end: "bottom top",
-              scrub: 0.8,
-            },
-          },
-        );
+          if (el.dataset.strokeParallax !== undefined) {
+            const dir = Number(el.dataset.strokeParallax || 1);
+            gsap.set(el, { xPercent: -4 * dir + 10 * dir * progress });
+          } else if (el.dataset.parallax !== undefined) {
+            const speed = Number(el.dataset.parallax || 0);
+            if (speed) gsap.set(el, { y: -speed * 0.45 + speed * 1.45 * progress });
+          } else if (el.dataset.decor !== undefined) {
+            // 位移只有幅值的 0.35 倍：.decor-layer 的 inset:-6% 是余量。
+            const amt = Number(el.dataset.decor || 0) * 0.35;
+            gsap.set(el, { y: -amt + amt * 2 * progress });
+          }
+        }
+      };
+      let frame = 0;
+      const onScroll = () => {
+        if (frame) return;
+        frame = requestAnimationFrame(updateParallax);
+      };
+      updateParallax();
+      const scrollers = [document.scrollingElement, document.body].filter(Boolean) as HTMLElement[];
+      scrollers.forEach((scroller) => scroller.addEventListener("scroll", onScroll, { passive: true }));
+      window.addEventListener("resize", onScroll);
+      cleanups.push(() => {
+        scrollers.forEach((scroller) => scroller.removeEventListener("scroll", onScroll));
+        window.removeEventListener("resize", onScroll);
+        cancelAnimationFrame(frame);
       });
     }, pageRef);
 
-    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
-    // 保底：入场动画依赖 ScrollTrigger，任何边缘情况（字体晚到、深链跳转、
-    // 系统省电模式暂停 rAF）都可能让元素停在 opacity:0。营销页可以没有动画，
-    // 但绝不能没有内容 —— 3 秒后把仍然隐形的 .portal-reveal 强制显示。
+    // 保底：字体晚到、系统省电暂停 rAF 等边缘情况可能让 reveal 停在透明态。
+    // 营销页可以没有动画，但绝不能没有内容 —— 3 秒后强制显示。
     const safety = window.setTimeout(() => {
-      gsap.utils.toArray<HTMLElement>(".portal-reveal").forEach((el) => {
+      gsap.utils.toArray<HTMLElement>(".portal-reveal", page).forEach((el) => {
         if (Number(getComputedStyle(el).opacity) < 0.1) {
           gsap.set(el, { opacity: 1, y: 0 });
         }
       });
     }, 3000);
+
     return () => {
-      cancelAnimationFrame(raf);
       window.clearTimeout(safety);
+      cleanups.forEach((cleanup) => cleanup());
       ctx.revert();
     };
   }, [reducedMotion]);
@@ -247,10 +258,13 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
       if (!frame) frame = requestAnimationFrame(update);
     };
     update();
+    const scrollers = [document.scrollingElement, document.body].filter(Boolean) as HTMLElement[];
+    scrollers.forEach((scroller) => scroller.addEventListener("scroll", onScroll, { passive: true }));
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       cancelAnimationFrame(frame);
+      scrollers.forEach((scroller) => scroller.removeEventListener("scroll", onScroll));
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };

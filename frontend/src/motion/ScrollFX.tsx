@@ -265,6 +265,9 @@ export function HorizontalScroll({ children, className = "" }: { children: React
       onDragStart={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const el = ref.current;
+        // 触屏交给浏览器原生横向滑动：pointer 拖拽会和系统手势抢滚动，
+        // 表现为“滑动又卡又乱跳”。桌面鼠标没有原生横滑，仍走拖拽。
+        if (e.pointerType !== "mouse") return;
         if (!el) return;
         drag.current = { down: true, startX: e.clientX, scroll: el.scrollLeft };
         // 指针可能在捕获前就被释放（快速点击 / 合成事件），此时会抛 NotFoundError；

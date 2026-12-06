@@ -184,6 +184,11 @@
 }
 .portal-menu-toggle:hover { background: hsl(217 45% 30% / 0.5); }
 
+@keyframes portal-menu-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* ---------- 按钮 ---------- */
 .portal-button {
   display: inline-flex;
@@ -1402,7 +1407,10 @@
     box-shadow: 0 24px 50px -24px rgba(3, 9, 18, 0.8);
     display: none;
   }
-  .portal-navbar__nav.is-open { display: flex; }
+  .portal-navbar__nav.is-open {
+    display: flex;
+    animation: portal-menu-in 0.18s var(--ease-out-soft, cubic-bezier(.23, 1, .32, 1)) both;
+  }
   .portal-navbar__nav button {
     min-height: 44px;
     text-align: left;
@@ -1425,35 +1433,104 @@
   .portal-policy-card { flex-basis: 258px; }
   .portal-shot-card { flex-basis: min(480px, 88vw); }
   .portal-stroke { font-size: clamp(48px, 16vw, 92px); }
-  .deduct-stage { grid-template-columns: 1fr; gap: 18px; }
-  .deduct-sticky { min-height: auto; padding-top: 70px; }
-  .deduct-canvas { height: auto !important; position: static; }
-  .deduct-steps li { opacity: 1; transform: none; }
 
-  /* 旅程面板：手机上取消固定叙事，三段一次性铺开，仪表压到最上面 */
-  .jny { height: auto !important; }
-  .jny-sticky {
-    position: static;
-    height: auto;
-    gap: 22px;
-    padding: 0 0 8px;
+  /* 旅程面板：手机保留固定叙事，但只显示“当前一段”，其余交给阶段轨。
+     这样 100dvh 能装下：阶段轨 + 当前叙事 + 仪表，而不是把三段全铺开。 */
+  .jny {
+    height: calc(3 * 76dvh) !important;
   }
-  .jny-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 12px; }
+  .jny-sticky {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    gap: 14px;
+    padding: 62px 0 16px;
+  }
+  .jny-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 10px; }
   .jny-rail-name { font-size: 12px; }
-  .jny-main { grid-template-columns: 1fr; gap: 24px; align-items: start; }
-  .jny-copy { justify-content: flex-start; gap: 22px; }
+  .jny-main {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 12px;
+  }
+  /* 三段重叠在同一个格子：只有 active 占位，done/future 透明。
+     滚动推进时它就是一段真正的叙事切换，而不是“页面里多出几段字”。 */
+  .jny-copy {
+    display: grid;
+    align-content: center;
+    min-height: 0;
+  }
   .jny-copy::before { display: none; }
-  .jny-step { opacity: 1; transform: none; }
-  .jny-step.done { opacity: 1; }
-  .jny-step-body { max-width: none; }
-  .jny-panel { height: auto; gap: 12px; padding: 16px 14px; }
-  .jny-gauge { width: 148px; }
-  .jny-gauge-out { font-size: 26px; }
+  .jny-step {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(10px);
+    pointer-events: none;
+  }
+  .jny-step.active {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+  }
+  .jny-step-title { font-size: 16px; }
+  .jny-step-body { font-size: 12.5px; line-height: 1.7; }
+  .jny-panel {
+    height: 100%;
+    min-height: 0;
+    gap: 10px;
+    padding: 14px 14px 12px;
+  }
+  .jny-panel-head { padding-bottom: 9px; }
+  .jny-gauge { width: clamp(116px, 38vw, 148px); }
+  .jny-gauge-out { font-size: 28px; }
   .jny-gauge-out em { font-size: 11px; }
   .jny-gauge-name { font-size: 9.5px; }
-  .jny-stages li { padding: 7px 8px; }
-  .jny-meta { grid-template-columns: 1fr; gap: 6px; padding-top: 12px; }
-  .jny-meta li { padding: 0; border-left: 0; }
+  .jny-stages { gap: 4px; }
+  .jny-stages li { padding: 6px 8px; }
+  .jny-stage-note { font-size: 10px; }
+  .jny-meta { display: none; }
+
+  /* 滚动演示：手机也保留固定叙事；把卡片压矮、间距收紧，保证一屏能装下 */
+  .deduct-canvas {
+    height: 210dvh !important;
+    margin-top: 26px;
+  }
+  .deduct-sticky {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    gap: 14px;
+    padding: 58px 0 14px;
+  }
+  .deduct-stage { grid-template-columns: 1fr; gap: 12px; align-items: stretch; }
+  .deduct-score { padding: 18px 20px; border-radius: 16px; }
+  .deduct-score-value { font-size: clamp(52px, 14vw, 74px); }
+  .deduct-grade { margin-top: 6px; padding: 4px 13px; font-size: 12.5px; }
+  .deduct-steps { gap: 7px; }
+  .deduct-steps li {
+    padding: 9px 12px;
+    border-radius: 12px;
+  }
+  .deduct-steps li strong { font-size: 13px; }
+  .deduct-steps li span { font-size: 11px; }
+  .deduct-loss {
+    padding: 13px 16px;
+    border-radius: 14px;
+  }
+  .deduct-loss-value { font-size: clamp(28px, 8vw, 40px); }
+  .deduct-loss-value em { font-size: 15px; }
+  .deduct-loss-note { font-size: 10.5px; }
+
+  /* 触屏横向卡片：交给浏览器原生横向滑动，不要和 pointer 拖拽抢手势 */
+  .hscroll {
+    touch-action: pan-x pan-y;
+    cursor: auto;
+  }
+  .hscroll:active { cursor: auto; }
 }
 
 /* ---------- 手机端：背景大图改成"区块底部的一条通铺图带" ----------
@@ -1503,4 +1580,40 @@
      图带能露多高完全由这段留白决定，卡片是纸白的、会把它盖住。 */
   #features, #product, #showcase { padding-bottom: 112px; }
   .portal-hero { padding-bottom: 112px; }
+}
+
+/* ---------- 窄屏 + 减少动效：必须放在窄屏规则之后，否则会覆盖无障碍 ----------
+   宽屏的 reduce 规则在前面，窄屏的 sticky 规则在后面；两条都 important 时
+   按源顺序取胜，窄屏会把 reduce 的“铺开”顶回去。这里单独收口。 */
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .jny { height: auto !important; }
+  .jny-sticky {
+    position: static;
+    height: auto;
+    gap: 22px;
+    padding: 0 0 8px;
+  }
+  .jny-copy { display: flex; flex-direction: column; }
+  .jny-copy::before { display: block; }
+  .jny-step {
+    grid-area: auto;
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+  .deduct-canvas { height: auto !important; }
+  .deduct-sticky {
+    position: static;
+    height: auto;
+    gap: 18px;
+    padding: 0 0 8px;
+  }
+  .deduct-steps li {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .deduct-loss {
+    opacity: 1 !important;
+    border-color: hsl(8 70% 55% / 0.35);
+  }
 }

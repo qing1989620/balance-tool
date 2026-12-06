@@ -26,7 +26,8 @@ export function DeductionCanvas() {
   const scoreP = reduced ? 1 : Math.min(1, Math.max(0, progress / 0.55));
   const lossP = reduced ? 1 : Math.min(1, Math.max(0, (progress - 0.62) / 0.38));
   const score = reduced ? END_SCORE : Math.round(START_SCORE + (END_SCORE - START_SCORE) * scoreP);
-  const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : "D";
+  // 与 engine/credit.py 的 _resolve_grade 同口径：<40 D、<70 C、<90 B、>=90 A。
+  const grade = score < 40 ? "D" : score < 70 ? "C" : score < 90 ? "B" : "A";
   const loss = Math.round(LOSS_WAN * lossP);
   const activeStep = reduced ? STEPS.length : Math.min(STEPS.length, Math.floor(progress / 0.25) + (progress > 0 ? 1 : 0));
 
