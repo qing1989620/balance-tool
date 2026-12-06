@@ -1,9 +1,11 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-06** · 分支 `main` · 最新提交 `c2c3fea` · 工作区干净（`git status` 无输出）
-> 实测数据：`pytest -q` **113 passed**（1.8s）· `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-07** · 分支 `main` · 最新提交 `bee35b7`（`fix(portal): 手机端恢复滚动动效与原生触屏横滑`）· 工作区干净（`git status` 无输出）
+> 实测数据：`pytest -q` **205 passed**（4.70s）· `app.openapi()` **70 路径 / 74 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
+>
+> **本版相对上一版（`84975a8`）的实质变化**：新增 6 个引擎模块（规则编译器 `engine/rules/`、时间窗 `time_window`、修复规划 `repair_planner`、鲁棒决策 `decision_robust`、审计链 `runtime/audit`、家庭联合 `household`）、PCI 换成 Bradley–Terry（`pci_v2`）、M3 换成分层贝叶斯（`policy_funnel_bayes`）、退款逐数字条款映射（`TraceStep`）、前端两个新页面（`Household` / `AuditChain`）、**修复 `/audit/status` 泄露服务器路径**、**修复手机端官网动效全失效**。测试数 113 → 205。
 
 ## 1. 项目一句话目标
 
@@ -16,12 +18,14 @@
 
 ## 2. 当前阶段
 
-**开发基本完成 + 已上线试运行（灰度），尚未验收。官网（对外落地页）已完成四轮视觉返工并上线。**
+**开发完成 + 已上线试运行（灰度），尚未验收。官网已完成五轮返工并上线，手机端动效已修。**
 
-- 功能闭环：官网 → 注册登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 政策问答 / 个人工作台，前后端已打通。
+- 功能闭环：官网 → 注册登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
 - 线上可访问：`https://www.fruitscope.cn`（Vercel 前端 + 阿里云 ECS 后端，浏览器经 Vercel 同源反代访问 `/api/*`）。
-- 上一版交接卡（`c420a0e`）之后一共 **20 个提交**，分两块：前 11 个是功能补全（政策监测、真实 OCR、手机号验证码、时间线/图谱/备查材料/月度报表、修复档位规则库驱动、侧边栏重构），后 9 个（`ca17020`→`c2c3fea`）全在**对外官网**：落地页、政务蓝金改版、深浅过渡带、背景纹样、税务主题背景大图、手机端图带。**这两块都没有改动后端口径**（`pytest` 始终 113 全绿）。
-- 未完成项集中在**部署合规**（域名备案）、**运维**（备份）、**学术效度**（PCI 与人工评分相关性未达自定门槛），不阻塞演示，阻塞"正式上线"。
+- 上一版交接卡（`84975a8`）之后共 **2 个提交、61 个文件、+6407 / −264 行**，分两块：
+  - `1f59171` **后端方法论大补**：规则编译器 + 税务事件滚动时间窗 + 通用信用修复规划器 + DRO 鲁棒决策 + 可审计证据链 + 家庭联合优化 + PCI 换 Bradley–Terry + M3 换分层贝叶斯 + 退款逐数字条款映射 + 前端两页接入。`pytest` 113 → 205。
+  - `bee35b7` **手机端官网修复**：触屏禁用 Lenis、滚动监听兼容 `body`、入场动画改 IntersectionObserver、窄屏保留 sticky 叙事、横滑改原生触屏。
+- 未完成项集中在**部署合规**（域名备案）、**运维**（备份与口令）、**学术效度**（PCI v2 与旧 PCI 相关性 0.509，仍未达自定门槛 0.6），不阻塞演示，阻塞"正式上线"。
 
 ## 3. 工作区与关键目录
 
@@ -31,13 +35,15 @@
 | 目录 | 作用 |
 |---|---|
 | `backend/app/` | FastAPI 装配、路由（`api/v1/`）、配置（`core/`）、ORM 模型（`models/`）、请求体（`schemas/`） |
-| `backend/engine/` | **确定性计算引擎**，17 个纯函数模块（含 `ocr_parse` / `policy_watch` / `knowledge_graph` / `materials`）。所有数值只在这里产生 |
+| `backend/engine/` | **确定性计算引擎**，24 个 `.py`（22 个业务模块 + `__init__` + `rules/` 子包）。所有数值只在这里产生 |
+| `backend/engine/rules/` | **规则编译器**：`compiler.py`（AST 白名单校验 + 生效区间 + SHA-256 校验和），把 `rules/*.json` 变成可执行表达式 |
+| `backend/runtime/` | 运行时服务（非纯函数）：`audit.py`（可审计证据链）、`trace.py`、`tasks.py`、`permissions.py`、`registry.py` |
 | `backend/agents/` | LLM 层（2 个 Agent：`tax_calc`、`tax_qa`），只做意图理解与解释 |
-| `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` 四份，带文号与时效） |
-| `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 30 个文件）、结构化结果（`structured/` 29 份）、分析报告 |
+| `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` / `materials` 五份，带文号与时效） |
+| `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 29 个文件）、结构化结果（`structured/`）、分析报告、`pci_v2.json`、`rule_baseline.json`、`rule_diff.json`、`audit_chain.jsonl` |
 | `backend/pipelines/` | 采集清洗链路（中文数字归一化、条款切分、要素抽取） |
-| `backend/tests/` | **11 个测试文件、113 项全部通过**（本次实测 1.8s） |
-| `frontend/src/pages/` | 15 个页面（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
+| `backend/tests/` | **21 个 `.py`（20 个测试模块 + `__init__` + `fixtures/`）、205 项全部通过**（本次实测 4.7s） |
+| `frontend/src/pages/` | **17 个 `.tsx`**（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
 | `frontend/src/portal/` | **对外官网**（独立分包）：`PortalPage.tsx` + `sections/`（6 章）+ `components/` + `decor/TaxArt.tsx`（背景大图）+ `portal.css` |
 | `frontend/src/motion/` | 动效库（`motion.css` + `ScrollFX.tsx`）：横向滚动、固定叙事、逐字/乱码/流光等 |
 | `frontend/src/data/` | 政策数据（`policies.ts` 12 条）、`nav.ts`（侧边栏信息架构）、`policyMedia.ts`（截图映射） |
@@ -55,64 +61,90 @@
 
 ## 4. 已完成
 
-1. **双引擎架构落地**：`backend/engine/`（17 个模块）+ `backend/agents/`（仅 2 个 Agent），共 **58 个路径 / 61 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
+1. **双引擎架构落地**：`backend/engine/`（24 个 `.py`）+ `backend/runtime/` + `backend/agents/`（仅 2 个 Agent），共 **70 个路径 / 74 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
 2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录**（`sms_provider` 默认 `none`，开关需 `sms_dev_mode && DEBUG` 才回传 `dev_code`）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。见 `backend/app/core/security.py`、`models/user.py`。
 3. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
 4. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
-5. **三个可计算模型**：M1 政策复杂度指数 PCI（18 份语料排名）、M2 信用时点决策（有限期状态枚举求最优停时）、M3 触达漏斗（蒙特卡洛 P10/P50/P90）。见 `engine/pci.py`、`credit_plan.py`、`policy_funnel.py`。
-6. **政策内容四件套**：政策长廊（12 条，`PolicyGallery.tsx`）、政策时间线（90 天内到期高亮，`PolicyTimeline.tsx`）、政策图谱（三层连线，`PolicyGraph.tsx`）、备查材料清单（`engine/materials.py`，结果并入综合报告 `Report.tsx`）。
-7. **扫描录入（真实 OCR）**：接百度智能云实识别（`ocr_provider=baidu`），接口**必须登录**、每用户每日 30 次、单图 4 MB 上限；识别文本经 `engine/ocr_parse.py` 抽字段回填。见 `app/api/v1/ocr.py`、`core/ocr.py`、`components/OcrImport.tsx`。
-8. **政策原文每日变更检测**：`scripts/policy_watch.py` 生成语料指纹，线上由 systemd `tax-policy-watch.timer` 每天 07:30 跑，状态写 `backend/data/policy_watch_state.json`。**只报警，不改规则库**——更新基线是人工动作（`--confirm`）。见 `DEPLOY.md` 第七节。
-9. **对外官网（`frontend/src/portal/`）**：6 章（首页 / 平台能力 / 产品实况 / 推演旅程 / 政策底座 / 平台边界）+ 顶部导航 + 右侧章节导轨 + 页脚。匿名访客落根路径先看官网，`?view=portal` 任何时候可看。Lenis 平滑滚动 + GSAP ScrollTrigger，21 项动效清单。
-10. **官网视觉四轮返工**：① 政务蓝金主题（衬线标题用 Noto Serif SC 按字子集 `frontend/public/fonts/portal-serif-sc.woff2`，22KB；真实截图卡；页脚只留邮箱）；② 深浅区块接缝改成 43px 短过渡带（oklab + 16 级色阶）；③ 背景纹样（点阵/蓝图/账页/颗粒/同心环）+ 推演旅程改仪表面板（`JourneyPipeline`）+ **税务主题背景大图**（`decor/TaxArt.tsx`：折线图 / 报表账页 / 分档阶梯）+ 章节大号描边编号；④ 手机端背景改"区块底部通铺图带"。
-11. **侧边栏重构**：抽成 `components/Sidebar.tsx` + `data/nav.ts`，图标换语义图标（lucide），补 `aria-current`、`:focus-visible` 焦点环、44/48px 触屏目标、`dialog` 语义抽屉。
-12. **《项目原理文档》v1.2**：**102 页、94 个公式、17 章 + 4 附录**，含经济学六条曲线与参数锚点表。产物 `docs/项目原理文档.docx` / `.pdf`，入口 `build/build_doc.py`。
-13. **部署落地**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。
+5. **四个可计算模型**：
+   - M1 政策复杂度指数 **PCI v2**（Bradley–Terry 成对比较，5 位评分者 × 29 份语料，bootstrap 200 次，固定 logistic 0–100 映射）。见 `engine/pci_v2.py`、`scripts/validate_pci_v2.py`、数据 `backend/data/pci_v2.json`。
+   - M2 信用时点决策（有限期状态枚举求最优停时）。见 `engine/credit_plan.py`。
+   - M3 触达漏斗**分层贝叶斯版**（Beta 先验 + log-normal kappa 超先验，层间只汇聚精度不汇聚均值，蒙特卡洛输出 P10/P50/P90 + 先验敏感性 + 先验预测覆盖率）。见 `engine/policy_funnel_bayes.py`。旧版 `policy_funnel.py` 仍在（作对照）。
+   - M4 **DRO 鲁棒决策**（期望 / CVaR 最坏 5% 尾部 / 最小最大后悔三目标）。见 `engine/decision_robust.py`。
+6. **规则工程层（新增）**：
+   - **规则编译器** `engine/rules/compiler.py`：AST 白名单（禁函数调用/属性访问/下标/推导式/lambda，防规则 JSON 变 RCE 入口）→ 生效区间 + SHA-256 校验和 → 可执行表达式。四份规则集版本 `credit 2026.11.1` / `refund 2026.11.1` / `individual 2026.12.1` / `employer 2026.12.1`。
+   - **规则基线 diff** `scripts/rule_diff.py` + `backend/data/rule_baseline.json`：当前与基线**一致**（`changed: []`）。脚本只报差异，不自动改规则、不自动跑测试。
+   - **规则库审计** `engine/rule_audit.py`：29 份语料中规则型 19 份、叙事型 10 份、**已建模 8 份（覆盖率 42.1%）**；量化要素 693 项中已建模 80 项（11.5%）。
+7. **税务事件滚动时间窗** `engine/time_window.py`：36 个月回溯 + 2019-04-01 即征即退分界；给定事件账本与申请日算"窗口内有没有/有几条"，无事件日期时回退旧字段并在 `assumptions` 说明。**刻意不做**"连续 3 个月"（需要月度状态账本，不是单条事件能表达）。
+8. **通用信用修复规划器** `engine/repair_planner.py`：把 D01–D06 每个扣分项拆成可选修复动作，预算约束下精确分支枚举（≤4^6=4096 状态，不引入 OR-Tools）求净现金流最大。**不发明成本**：非 D03 项必须由调用方传 `costs`，否则按 0 计并明确提示会高估；40% 档需人工认定，不自动选。
+9. **可审计证据链** `backend/runtime/audit.py` + `app/api/v1/audit.py`：五接口 `GET /audit/rules`、`GET /audit/status`、`GET /audit/chain`、`POST /audit/verify`、`POST /audit/export`。canonical JSON + SHA-256 前序哈希链，**只存 input_hash / output_hash / 规则版本 / span / 引用，不存原始涉税数据**；PROV 导出是 W3C PROV-JSON 风格结构（不是电子签名，需不可否认要接 Sigstore / 可信时间戳）。前端页 `pages/AuditChain.tsx`（带 PROV 文件下载）。
+10. **家庭联合优化（C 端）** `engine/household.py` + `me.py`：`GET/PUT /me/household`、`POST /me/household/optimize`，`HouseholdProfile` 表持久化（`user_id` 主键 + `payload` Text）。最多 2 名成员、精确枚举 ≤3^4 组合，做扣除归属 + 年终奖单独/并入 + 养老金归属；**不做收入转移、不改工资发放方式**。前端页 `pages/Household.tsx`。
+11. **逐数字条款映射（Phase 4B）**：`engine/models.py` 新增 `TraceStep(label / value / formula / clause / rule_version / engine_function)`，`RefundResult.trace_steps`；`engine/refund.py` 的资格校验、可退基数、可退税额全部写入 `trace_steps`。`agents/tax_calc.py` 返回值新增 `"audit"` 键。
+12. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录**（`sms_provider` 默认 `none`，开关需 `sms_dev_mode && DEBUG` 才回传 `dev_code`）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。见 `backend/app/core/security.py`、`models/user.py`。
+13. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
+14. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
+15. **政策内容四件套**：政策长廊（12 条，`PolicyGallery.tsx`）、政策时间线（90 天内到期高亮，`PolicyTimeline.tsx`）、政策图谱（三层连线，`PolicyGraph.tsx`）、备查材料清单（`engine/materials.py`，并入综合报告 `Report.tsx`）。
+16. **扫描录入（真实 OCR）**：接百度智能云实识别（`ocr_provider=baidu`），接口**必须登录**、每用户每日 30 次、单图 4 MB 上限；识别文本经 `engine/ocr_parse.py` 抽字段回填。见 `app/api/v1/ocr.py`、`core/ocr.py`、`components/OcrImport.tsx`。
+17. **政策原文每日变更检测**：`scripts/policy_watch.py` 生成语料指纹，线上由 systemd `tax-policy-watch.timer` 每天 07:30 跑，状态写 `backend/data/policy_watch_state.json`。**只报警，不改规则库**——更新基线是人工动作（`--confirm`）。见 `DEPLOY.md` 第七节。
+18. **对外官网（`frontend/src/portal/`）**：6 章（首页 / 平台能力 / 产品实况 / 推演旅程 / 政策底座 / 平台边界）+ 顶部导航 + 右侧章节导轨 + 页脚。匿名访客落根路径先看官网，`?view=portal` 任何时候可看。Lenis 平滑滚动 + GSAP ScrollTrigger，21 项动效清单。
+19. **官网视觉五轮返工**：① 政务蓝金主题（衬线标题用 Noto Serif SC 子集 `portal-serif-sc.woff2`，22KB；真实截图卡；页脚只留邮箱）；② 深浅区块接缝 43px 短过渡带（oklab + 16 级色阶）；③ 背景纹样 + 推演旅程改仪表面板（`JourneyPipeline`）+ **税务主题背景大图**（`decor/TaxArt.tsx`）+ 章节大号描边编号；④ 手机端背景改"区块底部通铺图带"；⑤ **手机端动效全面修复**（见 §10 第 17 条）。
+20. **侧边栏重构**：抽成 `components/Sidebar.tsx` + `data/nav.ts`，图标换语义图标（lucide），补 `aria-current`、`:focus-visible` 焦点环、44/48px 触屏目标、`dialog` 语义抽屉。
+21. **《项目原理文档》v1.2**：**102 页、94 个公式、17 章 + 4 附录**，含经济学六条曲线与参数锚点表。产物 `docs/项目原理文档.docx` / `.pdf`，入口 `build/build_doc.py`。
+22. **部署落地**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。服务器直连 GitHub 失败时走 `_push_bundle.py`（本机脚本，仓库外）。
 
 ## 5. 进行中 / 未完成
 
 1. **域名备案未完成** → 后端只能用 `http://47.95.158.86` 经 Vercel 反代，跨境链路抖动会报 502 `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR`。卡在备案审批，不是代码问题。
-2. **规则库覆盖率低**：规则型文件建模 3 / 19（15.8%），量化要素建模率 4.5%。卡在"业务含义必须人工确认"，抽取器判断不了"50 万元"是门槛还是别的条件。
-3. **数据库无自动备份**：`/opt/tax-data/app.db` 单点，crontab 未配。卡在运维未排期。
-4. **政策长廊截图不全**：`frontend/public/policies/` 只有 7 张（`b-01/b-02/b-04/b-05/b-06/c-04/c-06`），长廊数据 12 条，差 5 张。卡在需逐页人工核对截图与文号。
-5. **PCI 效度未达标**：与 5 位评分者人工均分 Spearman 仅 **0.515**（自定门槛 0.6），已定性诊断"PCI 只测结构复杂度、不测概念抽象度"，卡在需新增术语抽象度指标后重跑。
-6. **账号安全**：服务器 root 口令曾在聊天中明文出现，尚未更换，也未改密钥登录。
-7. **用户系统缺口**：邮箱验证、找回密码均未实现（`README.md` 已注明留待后续）。
-8. **文档落后于代码**：`README.md`、`docs/*.md`、《项目原理文档》都**没有官网、OCR、政策监测**这三块；`README.md` 第 81 行仍写"pytest 53 项"（实际 113）。
+2. **PCI v2 效度仍未达标**：BT 分数与**旧 PCI** 的 Spearman 只有 **0.509**，与 `condition_density` 0.618、`definition_density` 0.589、`exception_density` 0.455、`concept_load` 0.403，而与 `clause_depth` 0.186、`numeric_density` 0.193、`reference_centrality` 0.055 几乎无关。自定门槛 0.6 仍未过。**另需注意**：两两胜负是由 5 位评分者的 1–10 分导出的，不是新的独立标注，因此 0.509 只能算"方法一致性"而非"构念效度"。29 份样本仍偏小。
+3. **规则库覆盖率低**（`engine/rule_audit.py` 实测）：29 份语料中规则型 19 份，**已建模仅 8 份（42.1%）**；量化要素 693 项中已建模 80 项（**11.5%**）。卡在"业务含义必须人工确认"，抽取器判断不了"50 万元"是门槛还是别的条件。
+4. **数据库无自动备份**：`/opt/tax-data/app.db` 单点，crontab 未配。卡在运维未排期。
+5. **`/audit/*` 五个接口没有 `CurrentUser` 登录门禁**：目前任何人都能读审计链与规则版本（链上只有哈希，无原始数据，泄露风险有限，但不合设计意图）。
+6. **家庭优化无历史版本**：`HouseholdProfile` 只存最新一份 `payload`，覆盖即丢，无审计轨迹、无对比。另外 `PUT /me/household` 与 `POST /me/household/optimize` 之间没有"先保存再算"的一致性保证。
+7. **报表页未消费 `trace_steps`**：逐数字条款映射后端已产出，但 `pages/Report.tsx` 还没把它渲染成"这个数字 → 哪条条款 → 哪个引擎函数"的对照表。
+8. **审计链本地只有 1 条记录**（链头 `8d23916…6fc4d3`）：本地 `audit_chain.jsonl` 是开发期产物，生产链长度 **待确认**。
+9. **政策长廊截图不全**：`frontend/public/policies/` 只有 7 张（`b-01/b-02/b-04/b-05/b-06/c-04/c-06`），长廊数据 12 条，差 5 张。卡在需逐页人工核对截图与文号。
+10. **账号安全**：服务器 root 口令曾在聊天中明文出现，尚未更换，也未改密钥登录。
+11. **用户系统缺口**：邮箱验证、找回密码均未实现（`README.md` 已注明留待后续）。
+12. **文档落后于代码**：`README.md`、`docs/*.md`、《项目原理文档》都**没有官网、OCR、政策监测、审计链、家庭优化、规则编译器**这几块；`README.md` 第 81 行仍写"pytest 53 项"（实际 **205**）。
 
 ## 6. 下一步（按优先级）
 
 1. **止血安全与数据**：换 root 口令 + 改密钥登录；给 `/opt/tax-data/app.db` 配每日 3:00 备份并**验证能恢复**（只备份不验证等于没备份）。
-2. **解除 502 根因**：备案通过后把 `api.fruitscope.cn` A 记录指向 `47.95.158.86`，`certbot --nginx -d api.fruitscope.cn` 签证书，再把 `vercel.json` 与 `frontend/vercel.json` 的 destination 换成 `https://api.fruitscope.cn/api/:path*`，去掉绕行。
-3. **补文档缺口**：`README.md` 补官网章节并把测试数改 113；`docs/技术全景.md` 补 OCR 与政策监测两条链路；《项目原理文档》下一版加官网信息架构与 OCR 解析口径。
-4. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
-5. **修 PCI 效度**：加术语抽象度指标（而非调权重），重跑 `scripts/validate_pci.py`，把新数值同步进 `README.md` 与 `docs/模型评估.md`。
-6. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
+2. **给 `/audit/*` 加登录门禁**：五个接口统一挂 `CurrentUser`，避免审计链接口裸奔（改动小，风险最低的合规修补）。
+3. **解除 502 根因**：备案通过后把 `api.fruitscope.cn` A 记录指向 `47.95.158.86`，`certbot --nginx -d api.fruitscope.cn` 签证书，再把 `vercel.json` 与 `frontend/vercel.json` 的 destination 换成 `https://api.fruitscope.cn/api/:path*`，去掉绕行。
+4. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
+5. **补文档缺口**：`README.md` 补官网 / 审计链 / 家庭优化章节并把测试数改 **205**；`docs/技术全景.md` 补 OCR、政策监测、规则编译器、审计链四条链路；《项目原理文档》下一版加 PCI v2 方法与官网信息架构。
+6. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
+7. **PCI v2 效度**：明确"与旧 PCI 相关"和"与人工评分相关"是两件不同的事，重新做一次独立人工标注再谈门槛；不要把 0.509 写成"效度达标"。
+8. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
 
 ## 7. 关键文件清单
 
 | 文件路径 | 作用 | 是否可改 | 注意事项 |
 |---|---|---|---|
-| `README.md` | 对外总说明、定位、模型结论 | 可改 | **数字过时**：写"pytest 53 项"（实际 113），且**完全没有官网章节** |
-| `DEPLOY.md` | 部署手册 | 可改 | 前半是通用模板（路径 `/srv`），**第四节才是真实部署**（`/opt`）；第七节是政策监测 timer |
+| `README.md` | 对外总说明、定位、模型结论 | 可改 | **数字过时**：写"pytest 53 项"（实际 205），且**完全没有官网 / 审计链 / 家庭优化章节** |
+| `DEPLOY.md` | 部署手册 | 可改 | 前半是通用模板（路径 `/srv` 与 `game-1.git` 都已过时），**第四节才是真实部署**（`/opt`）；第七节是政策监测 timer |
 | `HANDOFF.md` | 本交接卡 | 可改 | 交接完成后由接手人更新 |
 | `backend/app/core/config.py` | 配置中心（端口/CORS/LLM/SMS/OCR/PNA） | 可改 | 环境变量名必须保留 `AliasChoices` 双名兼容；`app_version` 目前 `0.2.0` |
-| `backend/app/core/db.py` | 建表 + 手写轻量迁移 `_migrate_lightweight()` | **谨慎** | 不是 Alembic。新增字段必须同步加 DDL，否则线上 500 |
+| `backend/app/core/db.py` | 建表 + 手写轻量迁移 `_migrate_lightweight()` | **谨慎** | 不是 Alembic。新增字段（含 `HouseholdProfile`）必须同步加 DDL，否则线上 500 |
 | `backend/app/core/ocr.py` | 百度 OCR 客户端 | 可改 | 密钥在 `backend/.env`；**没有 mock 驱动**（已刻意删除），`none` 按未开通处理 |
-| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（113 项） |
+| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**205 项**） |
+| `backend/engine/rules/compiler.py` | 规则编译器（AST 白名单 + 校验和） | **谨慎** | 白名单是安全边界：**不要为了图方便放开函数调用/属性访问/下标**，那等于让规则 JSON 变成任意代码执行入口 |
+| `backend/runtime/audit.py` | 可审计证据链 | **谨慎** | 只存哈希不存原始涉税数据；改 `_record_hash` 的字段集合会让**历史链全部失效** |
 | `backend/engine/credit_impact.py` | 修复档位→可退税额的换算 | 可改 | 档位表已改由 `rules/credit_rules.json` 驱动，别再写死 |
-| `backend/agents/tax_qa.py` / `tax_calc.py` | LLM 问答与解释 | 可改 | **不得让模型参与数值**；改调用要保留 timeout / retries |
-| `backend/rules/*.json` | 政策规则库 | **谨慎** | 每条须带文号 + 生效日；改完核对 `meta` 版本与 `GET /rules/summary` |
+| `backend/engine/household.py` | 家庭联合扣除优化 | 可改 | 精确枚举 ≤3^4；`bonus_owner` 有校验器；**不做收入转移** |
+| `backend/agents/tax_qa.py` / `tax_calc.py` | LLM 问答与解释 | 可改 | **不得让模型参与数值**；改调用要保留 timeout / retries；`tax_calc` 返回值含 `audit` 键，别丢 |
+| `backend/rules/*.json` | 政策规则库（5 份） | **谨慎** | 每条须带文号 + 生效日；改完核对 `meta` 版本与 `GET /rules/summary`，并跑 `scripts/rule_diff.py` 看 diff |
 | `frontend/src/App.tsx` | 页面路由、门禁、官网入口分流 | 可改 | 新增页面必须同时改 `data/nav.ts` 的 `PageKey` + `VALID_PAGES` + `NAV_GROUPS` 三处 |
 | `frontend/src/types.ts` | 类型与 `emptyProfile()` | 可改 | **`emptyProfile()` 必须全空**，禁止重新塞示例数据 |
 | `frontend/src/styles.css` | 主应用样式与设计令牌 | **谨慎** | 媒体查询块**必须放文件末尾**，否则被基础样式反向覆盖（踩过） |
 | `frontend/src/motion/motion.css` | 全局动效类（`.hscroll` 等） | **谨慎** | `.hscroll` **绝不能**写 `scroll-snap-type: x mandatory` 或 `scroll-behavior: smooth` |
-| `frontend/src/portal/portal.css` | 官网全部样式（含背景纹样与大图） | **谨慎** | 底色只能挂 `.portal-band`；`--p-seam-h` 不要拉长；`@media` 块留在末尾 |
+| `frontend/src/portal/portal.css` | 官网全部样式（含背景纹样与大图） | **谨慎** | 底色只能挂 `.portal-band`；`--p-seam-h` 不要拉长；`@media` 块留在末尾；**窄屏必须保留 `.jny` 的 sticky 叙事** |
 | `frontend/src/portal/decor/TaxArt.tsx` | 背景大图（折线图/账页/阶梯） | 可改 | 颜色只走 `--d-*` 变量；渐变 id 必须 `useId()` |
-| `frontend/src/portal/PortalPage.tsx` | 官网装配 + Lenis/ScrollTrigger | 可改 | 新增动效要在 `pageRef` 的 `gsap.context` 里注册，否则卸载不回收 |
+| `frontend/src/portal/PortalPage.tsx` | 官网装配 + Lenis/ScrollTrigger/触屏判定 | 可改 | 触屏 (`hover: none` / `pointer: coarse`) 必须跳过 Lenis；滚动容器要用 `getScroller()`；新增动效要在 `gsap.context` 里注册 |
+| `frontend/src/motion/useScrollProgress.ts` | 滚动进度读取 | 可改 | 必须同时监听 `scrollingElement` 与 `body`，并读 `body.scrollTop` |
 | `vercel.json` / `frontend/vercel.json` | 反代目标与 SPA 回退 | **谨慎** | 两份内容需保持一致；IP 硬编码，备案后要换 |
 | `build/build_doc.py` + `build/sec_*.py` | 文档装配与章节 | 可改 | 依赖本机 LibreOffice；公式编号按"章-序"自动分配 |
-| `backend/tests/` | 引擎/模型/管道/OCR/监测回归 | 可改 | 新增计算口径必须补测试，别只改代码 |
+| `backend/tests/` | 引擎/模型/管道/OCR/监测/审计/规则编译/时间窗/家庭回归 | 可改 | 新增计算口径必须补测试，别只改代码 |
 
 ## 8. 规则与约束
 
@@ -139,9 +171,11 @@
 
 - **必须遵守的规则**
   - 业务规则口径：住房租金必须**显式勾选** `has_housing_rent`，不得"没房贷=在租房"（曾导致空档案算出 18000 元）。
-  - 提交前 `pytest -q` 必须全绿（**当前 113 passed**）。
+  - 提交前 `pytest -q` 必须全绿（**当前 205 passed**）。
   - 改 `frontend/src` 后 `npm run build` 必须过（含 `tsc -b`）。
   - 线上更新只走 `git push origin main`（Vercel 自动构建前端）+ 服务器 `/opt/deploy.sh`（后端），不要手工改服务器文件。
+  - 规则 JSON 里**只能写表达式**，不能写任何可执行代码；编译器的 AST 白名单是安全边界，不要放宽。
+  - 审计链**只存哈希**，任何"顺手把原始输入也存一份方便调试"的改动都不许做。
 
 ## 9. 常用命令与验证方式
 
@@ -153,8 +187,15 @@ cd backend && D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m uvic
 cd frontend && npm ci && npm run dev        # http://127.0.0.1:5173
 # 官网：http://127.0.0.1:5173/?view=portal
 
-# ---------- 测试（后端 113 项）----------
+# ---------- 测试（后端 205 项）----------
 D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m pytest -q
+# 只看失败摘要：... -m pytest -q --tb=short 2>&1 | tail -20
+#   （注意：Windows/Git Bash 下 `... | tail -5` 偶尔拿到空输出且 Exit 0，别据此判断"没变化"）
+
+# ---------- 规则库与审计 ----------
+cd backend && python ../scripts/rule_diff.py          # 规则与基线 diff（只报差异，不自动改）
+python ../scripts/validate_pci_v2.py                  # 重算 BT 分数与相关系数 → data/pci_v2.json
+D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -c "import sys;sys.path.insert(0,'.');from engine import rule_audit;import json;print(json.dumps(rule_audit.audit()['coverage'],ensure_ascii=False))"
 
 # ---------- 前端构建（官网是独立分包）----------
 cd frontend && npm run build                # 产物 dist；PortalPage-*.{css,js} 是官网分包
@@ -185,6 +226,15 @@ nginx -t && systemctl reload nginx
 cp /opt/tax-data/app.db /opt/tax-data/backup/app-$(date +%F).db
 ```
 
+**服务器直连 GitHub 失败时的部署替代路径**（GitHub 时通时不通，报 `GnuTLS -110`）：
+
+```bash
+# 本机（仓库外脚本）：先打包 bundle，再推上去让服务器快进
+DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe _push_bundle.py
+# _dep.py 执行远程命令时必须屏蔽 MSYS 路径转换，否则 "/opt/deploy.sh" 会被改成 "D:/.../PortableGit/opt/deploy.sh"
+MSYS_NO_PATHCONV=1 DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe _dep.py "/opt/deploy.sh"
+```
+
 ## 10. 已知问题与坑
 
 1. **两个 git remote**：`origin` → `github.com/qing1989620/balance-tool.git`（**用户已明确：只推这个**），`game` → `game-1.git` 是历史遗留，`DEPLOY.md` 前半模板里的 `game-1.git` 是过时写法，别照抄。**服务器实际拉哪个 → 待确认**。
@@ -203,17 +253,28 @@ cp /opt/tax-data/app.db /opt/tax-data/backup/app-$(date +%F).db
 14. **背景大图（`decor/`）只能挂 `.portal-band`**：放 `.portal-section` 里会被 1080 内容栏裁成"中间一块线稿"。浅色区要把图压在**标题右侧那片空白**（放右下角会被纸白卡片整排盖死）；窄屏改"区块底部通铺图带"，能露多高由 `padding-bottom` 决定。
 15. **章节编号在标题左侧页边**（`right: calc(100%+14px)`，≥1280px）：放右侧会被背景大图横线穿过。`.portal-boundary` 若写回 `overflow: hidden` 会把编号剪没。
 16. **官网自动截图验证两个坑**：① 这个页面 `window.scrollTo / scrollBy` **不生效**，只有 `scrollIntoView` 能动；② `.portal-reveal` 有 3 秒兜底，截图前至少等 3.5 秒，否则拍到白页。Edge headless `--screenshot` 输出必须给绝对路径（否则报拒绝访问 0x5）。
+17. **手机端动效全失效是三个根因叠加，不是"手机上动效没做"**（`bee35b7` 一次修完，别再逐个"补动画"）：
+    - ① **Lenis 抢了触屏**：Lenis 在触屏上接管滚动后，`requestAnimationFrame` 驱动的进度与 GSAP ScrollTrigger 都收不到真实滚动量。修法：`window.matchMedia("(hover: none), (pointer: coarse)").matches` 为真时**根本不初始化 Lenis**。
+    - ② **ScrollTrigger 只跟 `window`**：桌面端 window 是滚动容器，手机端不是。`getScroller()` 必须先判断 `body.scrollHeight > body.clientHeight`，是则用 `body`，否则 `document.scrollingElement ?? documentElement`。
+    - ③ **窄屏 CSS 把 sticky 改 static**：为了防"移动端地址栏抖动"曾把 `.jny` 的 `position: sticky` 改成 `static`，结果 3×76dvh 的叙事区变成一长条纯色。修法：**窄屏保留 sticky**，`.jny-step` 叠放并加 `visibility` 控制显隐。
+    - 配套：入场动画从 ScrollTrigger 改成 **IntersectionObserver**（更省事且不受滚动容器影响）；`useScrollProgress` 必须同时监听 `scrollingElement` 与 `body` 并读 `body.scrollTop`；`.hscroll` 加 `touch-action: pan-x pan-y; cursor: auto;` 让横滑交回原生。
+18. **手机端"页面滚不动"先查滚动容器是谁**：`window.scrollTo` / `window.scrollY` 在这个页面读数恒为 0，真实滚动量在 `document.body.scrollTop`。Playwright 里验证滚动必须直接赋值 `body.scrollTop`，并配上真实 `mouse.wheel` / `mouse.down-move-up`（无头 Edge 的虚拟时钟下合成事件读数不可信）。
+19. **审计链"8d23916…6fc4d3"这类链头是本地 `backend/data/audit_chain.jsonl` 的内容，绝不能出现在前端**：曾经 `/audit/status` 返回 `log_path`（绝对路径 `D:\...\backend\data\audit_chain.jsonl`），被前端原样显示，等于把服务器目录结构泄露给访客。已删除该字段并加回归测试 `test_status_does_not_expose_server_path`。**新增审计/诊断类接口时，默认不返回任何路径。**
+20. **PCI v2 的置信区间曾退化为 `[100,100]`**：原因是 bootstrap 每一轮内部都做 min-max 归一化，重采样后排序不变 → 分数被拉满。修法是 `_to_scores` 改用**固定 logistic 映射**（几何均值为 50），bootstrap 只重采样评分者、不重算映射。同类问题：任何"每轮重算归一化"的位置都会让 CI 失效。
+21. **家庭优化的 `savings` 不是 0 不代表算错**：基线假设"年终奖并入综合所得"，最优解若选"单独计税"就会产生差额（实测 2 人 + 年终奖 60000 + 1 孩 + 房贷，`savings=6210`）。写测试时要么把 `bonus` 设为 0，要么断言具体差额，**别断言 `savings == 0`**（踩过一次）。
 
 ## 11. 新账号接手注意事项
 
 - **先读哪些文件（按顺序）**
-  1. `README.md` —— 全貌、定位、三个模型的结论与"不能破的边界"（注意其数字与官网章节已过时）。
+  1. `README.md` —— 全貌、定位、三个模型的结论与"不能破的边界"（注意其数字与官网/审计链/家庭优化章节已过时）。
   2. `DEPLOY.md` **第四、七节** —— 真实拓扑（`/opt` 路径、systemd、nginx、反代）与政策监测 timer。前三节是通用模板。
   3. `backend/app/core/config.py` —— 全部环境变量与默认值，比文档准。
-  4. `backend/engine/models.py` + `backend/app/schemas/requests.py` —— 数据结构，改接口前必看。
-  5. `frontend/src/App.tsx` + `frontend/src/data/nav.ts` —— 页面清单、导航分组、建档门禁、官网入口分流。
-  6. `frontend/src/portal/portal.css` 顶部变量区 —— 官网的配色/过渡/纹样全部集中在那里。
-  7. `docs/技术全景.md`、`docs/模型评估.md` —— 自评与已知短板（含负面结果）。
+  4. `backend/engine/models.py` + `backend/app/schemas/requests.py` —— 数据结构，改接口前必看。**重点看 `TraceStep`**：所有对外数字都应该能追到条款。
+  5. `backend/engine/rules/compiler.py` 顶部文档字符串 —— 规则层设计边界（为什么不用 Catala/DMN、AST 白名单限什么）。
+  6. `backend/runtime/audit.py` 顶部文档字符串 —— 审计链存什么、不存什么。
+  7. `frontend/src/App.tsx` + `frontend/src/data/nav.ts` —— 页面清单、导航分组、建档门禁、官网入口分流。
+  8. `frontend/src/portal/portal.css` 顶部变量区 —— 官网的配色/过渡/纹样全部集中在那里。
+  9. `docs/技术全景.md`、`docs/模型评估.md` —— 自评与已知短板（含负面结果）。
 
 - **不要先做什么**
   - 不要跑 `git clean` / `git checkout -- .`：会带走未入库的 DB、PDF、截图。
@@ -235,7 +296,10 @@ cp /opt/tax-data/app.db /opt/tax-data/backup/app-$(date +%F).db
 - [ ] `/opt/deploy.sh` 的实际内容与执行身份（DEPLOY.md 只记了路径，未记内容）。
 - [ ] 阿里云安全组入方向 443 是否已放行（DEPLOY.md 待办写"80/443 当前 80 不通"，但线上 80 已通，状态可能已变）。
 - [ ] `backend/data/app.db`（本地）里是否已有真实用户数据，还是只有开发期账号。
+- [ ] **生产环境审计链长度与链头**（本地只有 1 条记录、链头 `8d23916…6fc4d3`；生产 `/opt/tax-data/` 下是否有独立 `audit_chain.jsonl`、写了多少条）。
+- [ ] **`/audit/*` 是否要加登录门禁** —— 目前无鉴权，是有意（方便答辩演示）还是遗漏。
 - [ ] `TAX_AGENT_MODEL` 生产用的是 `deepseek-flash` 还是 `deepseek-v4-pro`（本地为 `flash`）。
-- [ ] 5 位 LLM 评分者的 prompt 与温度是否固定（影响 PCI 效度可复现性），见 `scripts/llm_rate_policies.py`。
+- [ ] 5 位 LLM 评分者的 prompt 与温度是否固定（影响 PCI v2 可复现性），见 `scripts/llm_rate_policies.py`。**注意 `pci_v2.json` 的 `notes` 明确写了"两两胜负由评分者的 1–10 分导出，不是新的独立标注"**——如果要做真正的构念效度，需要重新独立标注。
+- [ ] PCI v2 的 0.509（BT vs 旧 PCI）应如何对外表述：是"方法一致性"还是"效度"？文档口径需统一，不能含糊成"效度已达 0.51"。
 - [ ] 项目性质与验收标准（课程作业 / 大创 / 竞赛）及截止时间，仓库内无记录。
 - [ ] 百度 OCR 免费额度（1000 次/月）何时耗尽、超额后是否切 `http` 驱动。
