@@ -1,0 +1,82 @@
+/**
+ * 平台边界 + 页脚。
+ *
+ * 边界三条是平台反复强调的真实约束（不接电子税务局 / 数值只出自确定性引擎 /
+ * 演示示例不写档案），这里作为官网的"反向卖点"呈现——工具类产品的可信度
+ * 来自它承认自己不做什么。
+ */
+import { ArrowRight, Ban, Cpu, FileLock2 } from "lucide-react";
+import { portalAppHref } from "../PortalPage";
+
+const BOUNDARIES = [
+  {
+    icon: Ban,
+    title: "不接电子税务局",
+    body: "不做税企直连，不申请乐企接口。平台只读公开政策原文，不碰你的申报数据。",
+  },
+  {
+    icon: Cpu,
+    title: "算术不经过大模型",
+    body: "等级、退税额、净现金流全部由确定性引擎计算并配回归测试；模型只负责把结果解释成人话。",
+  },
+  {
+    icon: FileLock2,
+    title: "示例与档案严格分离",
+    body: "演示案例标注「非真实企业数据」且不落库；新注册用户档案为空，一切从你自己的数字开始。",
+  },
+] as const;
+
+export function BoundarySection() {
+  return (
+    <section className="portal-section portal-boundary" id="boundary">
+      <span className="portal-stroke portal-stroke--back" data-stroke-parallax="-1" aria-hidden="true">
+        边界即承诺
+      </span>
+
+      <header className="portal-section-head portal-reveal">
+        <p className="portal-kicker">平台边界</p>
+        <h2>
+          先说清楚<em>不做什么</em>
+        </h2>
+      </header>
+
+      <div className="portal-boundary-grid">
+        {BOUNDARIES.map((b) => {
+          const Icon = b.icon;
+          return (
+            <article className="portal-boundary-card portal-reveal" key={b.title}>
+              <span className="portal-boundary-icon">
+                <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <h3>{b.title}</h3>
+              <p>{b.body}</p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function PortalFooter({ authenticated }: { authenticated: boolean }) {
+  return (
+    <footer className="portal-footer">
+      <div className="portal-footer__cta portal-reveal">
+        <h2>用你自己的数字，试一次完整推演</h2>
+        <p>不需要企业名称与税号，四个数字就能出第一份结果。</p>
+        <a className="portal-button portal-button--primary" href={portalAppHref(authenticated)}>
+          {authenticated ? "回到工作台" : "免费开始测算"}
+          <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+        </a>
+      </div>
+
+      <div className="portal-footer__meta">
+        <span>税无遗策 · 政策适配与利益推演</span>
+        <span>规则库 v2026.11.1 · 国家税务总局公告 2025 年第 12 号</span>
+        <span>
+          等级与金额均为预计结果，以主管税务机关认定为准；平台不替代专业判断
+        </span>
+      </div>
+    </footer>
+  );
+}

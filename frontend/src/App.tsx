@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { api, getToken, setToken } from "./api";
 import { emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
 import { ScrollProgressBar } from "./motion";
@@ -22,6 +22,9 @@ import StackCarousel from "./components/StackCarousel";
 import Sidebar from "./components/Sidebar";
 import PolicyDetail from "./pages/PolicyDetail";
 import Report from "./pages/Report";
+
+/** 官网单独分包：访问工作台的用户不必下载官网的 gsap/lenis。 */
+const LazyPortalPage = lazy(() => import("./portal/PortalPage"));
 
 function initialPage(): PageKey {
   const p = new URLSearchParams(window.location.search).get("page");
@@ -177,6 +180,19 @@ export default function App() {
           正在验证登录状态
         </span>
       </div>
+    );
+  }
+
+  // 官网入口：
+  // - 显式 ?view=portal 任何时候可看（登录用户也能回官网）
+  // - 匿名访客落在根路径（没有 page 参数）→ 先看官网，而不是直接砸登录页
+  const urlParams = new URLSearchParams(window.location.search);
+  const portalRequested = urlParams.get("view") === "portal";
+  if (portalRequested || (!user && !urlParams.get("page"))) {
+    return (
+      <Suspense fallback={<div className="portal-boot" aria-hidden="true" />}>
+        <LazyPortalPage authenticated={Boolean(user)} />
+      </Suspense>
     );
   }
 

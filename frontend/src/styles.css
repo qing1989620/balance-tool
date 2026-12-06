@@ -87,6 +87,13 @@
   --ink: hsl(var(--color-text-primary));
   --ink-2: hsl(var(--color-text-secondary));
   --ink-3: hsl(var(--color-text-tertiary));
+
+  /* 动效库（motion.css）的旧 token：当年为另一套主题所写、从未被引用，
+     第一次真正用起来才发现 --brand / --brand-soft / --line 没有定义，
+     导致 StickyStory 的视觉面板边框与高亮全部失效。接到语义变量上。 */
+  --brand: hsl(var(--color-primary));
+  --brand-soft: hsl(var(--color-primary) / 0.12);
+  --line: hsl(var(--color-border-soft));
   --line: hsl(var(--color-border-soft));
   --brand: hsl(var(--color-primary));
   --brand-soft: hsl(var(--color-primary-soft));
