@@ -250,26 +250,31 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
       />
       <ChapterRail activeChapter={activeChapter} onChapterClick={scrollToChapter} />
 
+      {/* 每个区分两层：
+          .portal-band  —— 通铺整个视口宽度的底色层（data-band 决定深浅与过渡）；
+          .portal-section —— max-width:1080px 的居中内容栏。
+          底色绝对不能写在 .portal-section 上：它只有 1080px 宽，
+          宽屏下会变成"中间一块深色、两边纸白"的硬切。 */}
       <div className="portal-content">
-        <div ref={setSectionRef("hero")}>
+        <div className="portal-band" data-band="hero" ref={setSectionRef("hero")}>
           <HeroSection
             authenticated={authenticated}
             onExplore={() => scrollToChapter(1)}
           />
         </div>
-        <div ref={setSectionRef("features")}>
+        <div className="portal-band" data-band="features" ref={setSectionRef("features")}>
           <FeaturesSection />
         </div>
-        <div ref={setSectionRef("product")}>
+        <div className="portal-band" data-band="product" ref={setSectionRef("product")}>
           <ProductSection />
         </div>
-        <div ref={setSectionRef("journey")}>
+        <div className="portal-band" data-band="journey" ref={setSectionRef("journey")}>
           <JourneySection />
         </div>
-        <div ref={setSectionRef("showcase")}>
+        <div className="portal-band" data-band="showcase" ref={setSectionRef("showcase")}>
           <ShowcaseSection />
         </div>
-        <div ref={setSectionRef("boundary")}>
+        <div className="portal-band" data-band="boundary" ref={setSectionRef("boundary")}>
           <BoundarySection />
         </div>
       </div>

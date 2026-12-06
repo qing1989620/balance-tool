@@ -30,6 +30,49 @@
   --p-light-text: hsl(45 35% 94%);
   --p-light-text-2: hsl(215 25% 74%);
   --p-serif: "Portal Serif SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+
+  /* ---- 深浅区块的过渡 ---- */
+  /* 过渡长度：视口宽的 32%，夹在 260–520px。敢给这么长，是因为色带的缓动
+     做得够慢 —— 长 + 缓，眼睛才读不出"一条带子"，只读到"光变了"。 */
+  --p-seam-h: clamp(260px, 32vw, 520px);
+  /* 过渡的两端：下端 = 深色区块的收尾色，上端 = 纸白 */
+  --p-seam-dark: hsl(218 66% 10%);
+  --p-seam-light: hsl(45 45% 97%);
+
+  /* 缓动色带怎么来的：
+     ① 色阶按 12.5% 一级切，位置用 smoothstep 的反函数映射 —— 颜色走得慢的
+        地方位置挤在两头，于是起点和终点都有一截"几乎不动"的缓冲区，
+        接缝才不会被眼睛抓到一条起始线；
+     ② 每一级用 color-mix(in oklab) 取感知均匀的中间色，整条带子再声明
+        `in oklab` 插值。这一步是关键：HSL 的明度和人眼亮度不成线性，
+        按 hsl 等距铺色，暗部铺几段看着没变、亮部却突然发白，
+        正是"一块一块、太刻意"的根源。 */
+  --p-seam-to-paper: linear-gradient(
+    180deg in oklab,
+    var(--p-seam-dark) 0%,
+    color-mix(in oklab, var(--p-seam-dark) 87.5%, var(--p-seam-light)) 22.1%,
+    color-mix(in oklab, var(--p-seam-dark) 75%, var(--p-seam-light)) 32.6%,
+    color-mix(in oklab, var(--p-seam-dark) 62.5%, var(--p-seam-light)) 41.9%,
+    color-mix(in oklab, var(--p-seam-dark) 50%, var(--p-seam-light)) 50%,
+    color-mix(in oklab, var(--p-seam-dark) 37.5%, var(--p-seam-light)) 58.1%,
+    color-mix(in oklab, var(--p-seam-dark) 25%, var(--p-seam-light)) 67.4%,
+    color-mix(in oklab, var(--p-seam-dark) 12.5%, var(--p-seam-light)) 77.9%,
+    var(--p-seam-light) 100%
+  );
+  /* 纸白 → 深藏蓝：同一条曲线的镜像 */
+  --p-seam-to-navy: linear-gradient(
+    180deg in oklab,
+    var(--p-seam-light) 0%,
+    color-mix(in oklab, var(--p-seam-dark) 12.5%, var(--p-seam-light)) 22.1%,
+    color-mix(in oklab, var(--p-seam-dark) 25%, var(--p-seam-light)) 32.6%,
+    color-mix(in oklab, var(--p-seam-dark) 37.5%, var(--p-seam-light)) 41.9%,
+    color-mix(in oklab, var(--p-seam-dark) 50%, var(--p-seam-light)) 50%,
+    color-mix(in oklab, var(--p-seam-dark) 62.5%, var(--p-seam-light)) 58.1%,
+    color-mix(in oklab, var(--p-seam-dark) 75%, var(--p-seam-light)) 67.4%,
+    color-mix(in oklab, var(--p-seam-dark) 87.5%, var(--p-seam-light)) 77.9%,
+    var(--p-seam-dark) 100%
+  );
+
   position: relative;
   min-height: 100vh;
   background: var(--p-paper);
@@ -187,75 +230,90 @@
 .portal-rail__dot:hover .portal-rail__tip,
 .portal-rail__dot.is-active .portal-rail__tip { opacity: 1; }
 
-/* ---------- 区块骨架：深浅交替 ---------- */
+/* ---------- 区块骨架：内容栏 + 通铺底色层 ---------- */
 .portal-content { position: relative; }
+/* 内容栏：只负责宽度和留白，不带任何底色 */
 .portal-section {
   position: relative;
   max-width: 1080px;
   margin: 0 auto;
   padding: 110px 24px 90px;
 }
-
-/* 深色区块（首屏 / 旅程 / 边界） */
-#hero, #journey, #boundary {
-  background:
-    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px) 0 0 / 26px 26px,
-    linear-gradient(170deg, hsl(217 58% 15%) 0%, var(--p-navy) 55%, hsl(218 66% 10%) 100%);
-  color: var(--p-light-text);
+/* 底色层：通铺整个视口宽度。
+   底色一旦写在 .portal-section 上，就只有中间 1080px 有背景，
+   宽屏下深色首屏（全宽）与下面的纸白区块之间会出现两道硬边 ——
+   这就是"渐变只渐变一块、两边好大违和感"的根因。 */
+.portal-band {
+  position: relative;
+  isolation: isolate;
 }
-#hero, #boundary { max-width: none; }
+
+/* 首屏：深色，底部收在 hsl(218 66% 10%)，与后面能力区的过渡带起点严丝合缝 */
+[data-band="hero"] {
+  color: var(--p-light-text);
+  background-color: hsl(218 66% 10%);
+  background-image:
+    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px),
+    linear-gradient(170deg, hsl(217 58% 15%) 0%, var(--p-navy) 55%, hsl(218 66% 10%) 100%);
+  background-size: 26px 26px, 100% 100%;
+  background-repeat: repeat, no-repeat;
+}
+
+/* 深色区块（旅程 / 边界）：顶部接一截纸白→深蓝的过渡带。
+   底色必须是恒定的 hsl(218 66% 10%) —— 它就是过渡带的两端色，
+   底部一旦再压暗，下一段深→纸白的过渡带（从同一个色起）
+   就会在接缝处露出一道 1–2 级明度的台阶。纵深改用内嵌柔光，
+   柔光在上下左右四条边上都衰减到 0，不会污染接缝。 */
+[data-band="journey"],
+[data-band="boundary"] {
+  color: var(--p-light-text);
+  background-color: hsl(218 66% 10%);
+  background-image:
+    /* ① 网纹在最上层：给长渐变做轻微抖动，抹掉 8bit 色阶的条带 */
+    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px),
+    /* ② 过渡带 */
+    var(--p-seam-to-navy),
+    /* ③ 内嵌柔光：给区块一点纵深，边上衰减干净 */
+    radial-gradient(78% 46% at 50% 58%, hsl(217 58% 16% / 0.72) 0%, hsl(217 58% 16% / 0) 72%);
+  background-size: 26px 26px, 100% var(--p-seam-h), auto;
+  background-repeat: repeat, no-repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0;
+}
+
+/* 浅色区块（能力 / 政策）：顶部接一截深蓝→纸白的过渡带 */
+[data-band="features"],
+[data-band="showcase"] {
+  background-color: var(--p-paper);
+  background-image:
+    radial-gradient(rgba(30 58 95 / 0.05) 1px, transparent 1.4px),
+    var(--p-seam-to-paper);
+  background-size: 24px 24px, 100% var(--p-seam-h);
+  background-repeat: repeat, no-repeat;
+}
+
+/* 产品实况夹在两个浅色区块中间，不需要过渡带 */
+[data-band="product"] {
+  background-color: var(--p-paper);
+  background-image: radial-gradient(rgba(30 58 95 / 0.05) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  background-repeat: repeat;
+}
+
+/* 首屏和边界区以前为了做"通铺深色"写了 max-width: none，
+   于是宽屏下它们的内容从窗口边缘开始，和其他居中在 1080 栏的区块对不齐。
+   底色搬到 .portal-band 之后这个豁免就不需要了 —— 所有区块共用一条内容栏。 */
 #hero > *, #boundary > * { position: relative; z-index: 1; }
 /* 描边大字必须保持绝对定位：#hero > * 的 relative 会把它拉进文档流，
    两个 150px 的字直接把首屏撑高 250px，内容整体沉到折叠线以下 */
 #hero > .portal-stroke,
 #boundary > .portal-stroke { position: absolute; }
 
-/* ---------- 深浅区块之间的渐变过渡带 ----------
-   用户反馈硬切换太突兀：每个深→浅 / 浅→深的接缝放一条 150px 渐变，
-   颜色从上一区块的收尾色平滑过渡到下一区块的起色。
-   用 ::before 画在内容层之下；带内不放内容，标题统一从带下方开始。 */
-#features::before,
-#showcase::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 150px;
-  background: linear-gradient(
-    180deg,
-    hsl(218 66% 10%) 0%,
-    hsl(215 50% 38%) 40%,
-    hsl(215 30% 70%) 75%,
-    hsl(45 45% 97%) 100%
-  );
-  pointer-events: none;
-}
-#journey::before,
-#boundary::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 150px;
-  background: linear-gradient(
-    180deg,
-    hsl(45 45% 97%) 0%,
-    hsl(215 35% 62%) 42%,
-    hsl(216 55% 26%) 78%,
-    hsl(217 58% 15%) 100%
-  );
-  pointer-events: none;
-}
-#features, #showcase, #journey, #boundary { padding-top: 195px; }
-
-/* 浅色区块（能力 / 实况 / 政策） */
-#features, #product, #showcase {
-  background:
-    radial-gradient(rgba(30 58 95 / 0.05) 1px, transparent 1.4px) 0 0 / 24px 24px,
-    var(--p-paper);
-}
+/* 过渡带里不放正文：标题一律从色带下方起，落在纯色上，对比度才稳。
+   这既是排版留白，也是色带本身 —— 420px 的空白被渐变填满，不显空。 */
+#features,
+#showcase,
+#journey,
+#boundary { padding-top: calc(var(--p-seam-h) + 46px); }
 
 .portal-section-head { max-width: 640px; margin-bottom: 42px; }
 .portal-section-head h2 {
@@ -362,15 +420,15 @@
 .portal-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   max-width: 560px;
   margin: 0 0 18px;
 }
 .portal-metric {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 13px 15px;
+  gap: 10px;
+  padding: 13px 12px;
   border-radius: var(--radius-md);
   border: 1px solid hsl(217 45% 30%);
   background: hsl(217 55% 16% / 0.8);
@@ -384,7 +442,7 @@
 }
 .portal-metric dd { margin: 0; display: flex; flex-direction: column; line-height: 1.4; }
 .portal-metric dd strong { font-size: 12.5px; color: var(--p-light-text); }
-.portal-metric dd span { font-size: 11px; color: var(--p-light-text-2); }
+.portal-metric dd span { font-size: 11px; color: var(--p-light-text-2); text-wrap: pretty; }
 
 .portal-hero-notes {
   display: flex;
@@ -870,13 +928,13 @@
 
 /* ---------- 页脚（深色延续） ---------- */
 .portal-footer {
-  max-width: 1080px;
+  max-width: none;
   margin: 0 auto;
   padding: 20px 24px 46px;
+  /* 起点与 .portal-band[data-band="boundary"] 的收尾色一致，接缝不出台阶 */
   background:
     radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px) 0 0 / 26px 26px,
-    linear-gradient(180deg, hsl(218 66% 10%) 0%, hsl(219 70% 7%) 100%);
-  max-width: none;
+    linear-gradient(180deg, hsl(218 66% 10%) 0%, hsl(219 72% 6%) 100%);
 }
 .portal-footer__cta {
   text-align: center;
@@ -947,10 +1005,10 @@
   .portal-menu-toggle { display: grid; }
 
   .portal-rail { display: none; }
+  /* 窄屏把过渡带压短：手机一屏才 700 多 px，420px 的空带会挡路 */
+  .portal-page { --p-seam-h: 180px; }
   .portal-section { padding: 84px 18px 64px; }
-  /* 过渡带收窄，标题仍从带下方开始 */
-  #features::before, #showcase::before, #journey::before, #boundary::before { height: 118px; }
-  #features, #showcase, #journey, #boundary { padding-top: 160px; }
+  #features, #showcase, #journey, #boundary { padding-top: calc(var(--p-seam-h) + 34px); }
   .portal-hero { padding-top: 118px; min-height: auto; }
   .portal-hero-grid { grid-template-columns: 1fr; gap: 28px; }
   .portal-hero-visual { transform: none; }
