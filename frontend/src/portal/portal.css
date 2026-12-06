@@ -1455,3 +1455,52 @@
   .jny-meta { grid-template-columns: 1fr; gap: 6px; padding-top: 12px; }
   .jny-meta li { padding: 0; border-left: 0; }
 }
+
+/* ---------- 手机端：背景大图改成"区块底部的一条通铺图带" ----------
+   宽屏上插画压的是"标题右侧那片空白"，手机上没有那片空白 ——
+   标题和正文都是满宽的。沿用宽屏那套定位的后果是：三个纸白区各剩一个
+   200×70 的小方块杵在右上角，看着像画错了；而顶部留白又只有 30px
+   （#features / #showcase 的 padding-top 60px 里有 30px 是深→浅过渡带，
+   图压上去会踩到那条色带）。
+   所以窄屏统一改成分母更大的构图：通铺、出血到屏幕两侧、贴在区块底边，
+   朝上淡出，只露出图的下半截（折线图的基线/柱、账页的总计行和章、
+   台阶的底层踏面）。文字全程在干净底上，五个区块的位置也统一了。 */
+@media (max-width: 900px) {
+  /* 视差余量（-6%）在窄屏会把条带整体顶出区块，这里归零 */
+  .decor-layer { inset: 0; }
+
+  /* 手机屏小，"低语级"的线宽在 390×110 这点面积上等于没有，
+     所以窄屏单独把对比拉高一档（纸白区 0.34/0.22/0.13 → 0.45/0.32/0.20，
+     主色 0.56 → 0.72）。桌面那套值不要动，那是在大画幅上校过的。 */
+  [data-band="features"],
+  [data-band="product"],
+  [data-band="showcase"] {
+    --d-line: hsl(215 45% 38% / 0.45);
+    --d-line-2: hsl(215 45% 38% / 0.32);
+    --d-line-3: hsl(215 45% 38% / 0.2);
+    --d-accent: hsl(214 72% 44% / 0.72);
+  }
+  [data-band="hero"],
+  [data-band="boundary"] { --d-accent: hsl(43 85% 62% / 0.55); }
+
+  .decor-stage--hero .decor-art,
+  .decor-stage--features .decor-art,
+  .decor-stage--product .decor-art,
+  .decor-stage--showcase .decor-art,
+  .decor-stage--boundary .decor-art {
+    right: auto;
+    top: auto;
+    left: -15%;
+    bottom: -12px;
+    width: 130%;
+    mask-image: linear-gradient(180deg, transparent 6%, #000 46%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 6%, #000 46%);
+  }
+  /* 边界区保持镜像，跟首屏一样是"一正一反"的收尾 */
+  .decor-stage--boundary .decor-art { transform: scaleX(-1); }
+
+  /* 底部留白加宽，给图带留出可看的余地（64 → 112px）：
+     图带能露多高完全由这段留白决定，卡片是纸白的、会把它盖住。 */
+  #features, #product, #showcase { padding-bottom: 112px; }
+  .portal-hero { padding-bottom: 112px; }
+}
