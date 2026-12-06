@@ -1,13 +1,14 @@
 /**
  * 推演旅程：两段式。
- * 上半：固定式滚动叙事（StickyStory，信用→退税→现金流三节点）。
+ * 上半： JourneyPipeline —— 阶段轨 + 环形进度表 + 三段叙事（官网专用，
+ *       替代通用的 StickyStory：那个右半边只有一个空心圆，大片纯色显得空）。
  * 下半：DeductionCanvas 滚动演示——分数从 100 跌到 65 的过程，
  *       数字全部来自演示档案的真实引擎结果（与产品截图同一档案）。
  */
-import { StickyStory, type StoryStep } from "../../motion";
 import { DeductionCanvas } from "../components/DeductionCanvas";
+import { JourneyPipeline } from "../components/JourneyPipeline";
 
-const STEPS: StoryStep[] = [
+const STEPS = [
   {
     tag: "第 01 步 · 只填四个数",
     title: "不动真实涉税数据，也算得出来",
@@ -36,7 +37,7 @@ export function JourneySection() {
         <p className="portal-section-sub">往下滚动，跟着一次真实推演走完三步，再看分数是怎么跌下去的。</p>
       </header>
 
-      <StickyStory steps={STEPS} />
+      <JourneyPipeline steps={STEPS} />
 
       <DeductionCanvas />
     </section>

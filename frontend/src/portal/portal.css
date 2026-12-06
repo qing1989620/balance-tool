@@ -31,6 +31,20 @@
   --p-light-text-2: hsl(215 25% 74%);
   --p-serif: "Portal Serif SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
 
+  /* ---- 背景纹样（全部内联 SVG / 渐变，不额外发请求，改色只改这里） ----
+     一块纯色 + 一行小字，在大屏上就是"空"。这里给每个区块铺四层：
+     ① 点阵     —— 26px 级的细密网点，把纯色打毛，兼做过渡带的抖动；
+     ② 网格/竖线 —— 96px 蓝图网格（深色区）或 56px 账页竖线（纸白区），
+                    让留白有"制图 / 台账"的结构感，而不是白纸；
+     ③ 颗粒     —— feTurbulence 生成的细噪点，消掉大面积色块的塑料感；
+     ④ 大圆环   —— 同心环 + 十字准星，一次性压在屏幕边缘的留白里。 */
+  --p-pat-dots-dark: radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px);
+  --p-pat-dots-paper: radial-gradient(rgba(30 58 95 / 0.05) 1px, transparent 1.4px);
+  --p-pat-blueprint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath d='M.5 0V96M0 .5H96' fill='none' stroke='rgb(150,180,225)' stroke-opacity='.055'/%3E%3Ccircle cx='.5' cy='.5' r='1.5' fill='rgb(150,180,225)' fill-opacity='.13'/%3E%3C/svg%3E");
+  --p-pat-ledger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='56'%3E%3Cg fill='none' stroke='rgb(30,58,95)'%3E%3Cpath d='M.5 0V56' stroke-opacity='.10'/%3E%3Cpath d='M56.5 0V56M112.5 0V56M168.5 0V56M224.5 0V56' stroke-opacity='.055'/%3E%3C/g%3E%3C/svg%3E");
+  --p-pat-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+  --p-pat-ring-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='620'%3E%3Cg fill='none' stroke='rgb(30,58,95)' stroke-opacity='.075'%3E%3Ccircle cx='310' cy='310' r='290'/%3E%3Ccircle cx='310' cy='310' r='232' stroke-dasharray='3 11'/%3E%3Ccircle cx='310' cy='310' r='166'/%3E%3Ccircle cx='310' cy='310' r='94' stroke-opacity='.05'/%3E%3Cpath d='M310 6V38M310 582V614M6 310H38M582 310H614'/%3E%3C/g%3E%3C/svg%3E");
+
   /* ---- 深浅区块的过渡 ---- */
   /* 过渡长度：视口宽的 3%，夹在 34–50px —— 只是一条柔和的分界，不是一片渐变的空场。
      拉长过（520px）整段发空，压到 150px 还是嫌长，这里是它的三分之一。
@@ -267,15 +281,20 @@
   isolation: isolate;
 }
 
-/* 首屏：深色，底部收在 hsl(218 66% 10%)，与后面能力区的过渡带起点严丝合缝 */
+/* 首屏：深色，底部收在 hsl(218 66% 10%)，与后面能力区的过渡带起点严丝合缝。
+   叠层顺序（自上而下）：颗粒 → 点阵 → 蓝图网格 → 右上金色辉光 → 主体渐变。 */
 [data-band="hero"] {
   color: var(--p-light-text);
   background-color: hsl(218 66% 10%);
   background-image:
-    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px),
+    var(--p-pat-grain),
+    var(--p-pat-dots-dark),
+    var(--p-pat-blueprint),
+    radial-gradient(62% 52% at 84% 4%, hsl(43 70% 56% / 0.13) 0%, hsl(43 70% 56% / 0) 70%),
     linear-gradient(170deg, hsl(217 58% 15%) 0%, var(--p-navy) 55%, hsl(218 66% 10%) 100%);
-  background-size: 26px 26px, 100% 100%;
-  background-repeat: repeat, no-repeat;
+  background-size: 256px 256px, 26px 26px, 96px 96px, auto, 100% 100%;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
 }
 
 /* 深色区块（旅程 / 边界）：顶部接一截纸白→深蓝的过渡带。
@@ -288,34 +307,50 @@
   color: var(--p-light-text);
   background-color: hsl(218 66% 10%);
   background-image:
-    /* ① 网纹在最上层：给长渐变做轻微抖动，抹掉 8bit 色阶的条带 */
-    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px),
-    /* ② 过渡带 */
+    /* ① 颗粒 + 网纹在最上层：给长渐变做轻微抖动，抹掉 8bit 色阶的条带 */
+    var(--p-pat-grain),
+    var(--p-pat-dots-dark),
+    /* ② 蓝图网格：暗处也要有"图纸"结构，否则整屏纯色很空 */
+    var(--p-pat-blueprint),
+    /* ③ 过渡带 */
     var(--p-seam-to-navy),
-    /* ③ 内嵌柔光：给区块一点纵深，边上衰减干净 */
+    /* ④ 内嵌柔光：给区块一点纵深，边上衰减干净 */
     radial-gradient(78% 46% at 50% 58%, hsl(217 58% 16% / 0.72) 0%, hsl(217 58% 16% / 0) 72%);
-  background-size: 26px 26px, 100% var(--p-seam-h), auto;
-  background-repeat: repeat, no-repeat, no-repeat;
-  background-position: 0 0, 0 0, 0 0;
+  background-size: 256px 256px, 26px 26px, 96px 96px, 100% var(--p-seam-h), auto;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
 }
+/* 深色区不放大圆环：旅程面板本身就是一个大圆表，背后再压一个环，
+   两个圆会撞在一起、读起来像画错了。深色区靠网格 + 颗粒 + 柔光就够。 */
 
-/* 浅色区块（能力 / 政策）：顶部接一截深蓝→纸白的过渡带 */
+/* 浅色区块（能力 / 政策）：顶部接一截深蓝→纸白的过渡带。
+   纸白区不能只有白色：账页竖线 + 大圆环，才像"报表"而不是"白纸"。
+   圆环只露一个四分之一弧，压在区块角上，读起来是刻意的水印而不是糊了一块。 */
 [data-band="features"],
 [data-band="showcase"] {
   background-color: var(--p-paper);
   background-image:
-    radial-gradient(rgba(30 58 95 / 0.05) 1px, transparent 1.4px),
+    var(--p-pat-grain),
+    var(--p-pat-dots-paper),
+    var(--p-pat-ledger),
+    var(--p-pat-ring-paper),
     var(--p-seam-to-paper);
-  background-size: 24px 24px, 100% var(--p-seam-h);
-  background-repeat: repeat, no-repeat;
+  background-size: 256px 256px, 24px 24px, 56px 56px, 620px 620px, 100% var(--p-seam-h);
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0, right -230px bottom -210px, 0 0;
 }
 
-/* 产品实况夹在两个浅色区块中间，不需要过渡带 */
+/* 产品实况夹在两个浅色区块中间，不需要过渡带；圆环挪到左上角，与上面那块错开 */
 [data-band="product"] {
   background-color: var(--p-paper);
-  background-image: radial-gradient(rgba(30 58 95 / 0.05) 1px, transparent 1.4px);
-  background-size: 24px 24px;
-  background-repeat: repeat;
+  background-image:
+    var(--p-pat-grain),
+    var(--p-pat-dots-paper),
+    var(--p-pat-ledger),
+    var(--p-pat-ring-paper);
+  background-size: 256px 256px, 24px 24px, 56px 56px, 620px 620px;
+  background-repeat: repeat, repeat, repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0, left -260px top -240px;
 }
 
 /* 首屏和边界区以前为了做"通铺深色"写了 max-width: none，
@@ -333,7 +368,31 @@
 #journey,
 #boundary { padding-top: calc(var(--p-seam-h) + 40px); }
 
-.portal-section-head { max-width: 640px; margin-bottom: 42px; }
+.portal-section-head { position: relative; max-width: 640px; margin-bottom: 42px; }
+
+/* 章节编号：标题行右半边本来是空的，压一个大号描边数字进去，
+   既填了空白，又让"第几章"这件事在视觉上立起来。
+   只装在桌面宽度（≥1000px），窄屏标题会顶到右边，反而挤。 */
+@media (min-width: 1000px) {
+  .portal-section-head::after {
+    position: absolute;
+    left: 700px;
+    top: -18px;
+    font-family: var(--p-serif);
+    font-size: clamp(76px, 9vw, 124px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: transparent;
+    pointer-events: none;
+    user-select: none;
+  }
+  #features .portal-section-head::after { content: "02"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.17); }
+  #product .portal-section-head::after { content: "03"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.17); }
+  #journey .portal-section-head::after { content: "04"; -webkit-text-stroke: 1px hsl(43 70% 56% / 0.22); }
+  #showcase .portal-section-head::after { content: "05"; -webkit-text-stroke: 1px hsl(215 45% 40% / 0.17); }
+  #boundary .portal-section-head::after { content: "06"; -webkit-text-stroke: 1px hsl(43 70% 56% / 0.22); }
+}
 .portal-section-head h2 {
   margin: 10px 0 12px;
   font-size: clamp(26px, 4.4vw, 40px);
@@ -659,39 +718,261 @@
   font-weight: 600;
 }
 
-/* ---------- 推演旅程（深色） ---------- */
-.portal-journey .story { margin-top: 12px; }
-.portal-journey .story-visual {
-  background: radial-gradient(circle at 50% 42%, hsl(217 55% 20%) 0%, hsl(217 66% 12%) 100%);
-  border: 1px solid hsl(43 70% 56% / 0.4);
-  box-shadow: 0 30px 70px -38px rgba(3, 9, 18, 0.85);
+/* ---------- 推演旅程：阶段轨 + 仪表盘（深色） ---------- */
+.jny { position: relative; margin-top: 10px; }
+.jny-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 92px 0 42px;
 }
-.portal-journey .story-core {
-  background: hsl(217 58% 17%);
-  border-color: hsl(43 70% 56% / 0.35);
+
+/* 顶部阶段轨：三格均分，底部一条金色进度 */
+.jny-rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0 0 14px;
+  list-style: none;
+  border-bottom: 1px solid hsl(217 45% 30% / 0.75);
 }
-.portal-journey .story-node { background: hsl(217 58% 17%); border-color: hsl(217 45% 30%); }
-.portal-journey .story-node[data-on="true"] {
-  background: hsl(43 70% 56% / 0.2);
-  border-color: hsl(43 70% 56% / 0.55);
-  color: var(--p-gold-bright);
+.jny-rail li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  opacity: 0.36;
+  transition: opacity var(--motion-normal) var(--ease-out-soft);
 }
-.portal-journey .story-index { border-color: hsl(217 45% 30%); }
-.portal-journey .story-step.active .story-index {
+.jny-rail li.done { opacity: 0.62; }
+.jny-rail li.on { opacity: 1; }
+.jny-rail-no {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--p-light-text-2);
+}
+.jny-rail li.on .jny-rail-no { color: var(--p-gold-bright); }
+.jny-rail-name { font-size: 13px; color: var(--p-light-text); letter-spacing: 0.02em; }
+.jny-rail-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--p-gold) 0%, var(--p-gold-bright) 100%);
+  box-shadow: 0 0 14px hsl(43 70% 56% / 0.6);
+}
+
+.jny-main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  gap: 60px;
+  /* 拉伸而不是居中：100vh 的固定叙事里，居中会在上下各留一大条纯色，
+     把内容拉到满高，空的地方才被真正用掉 */
+  align-items: stretch;
+}
+
+/* 左：三段叙事（一条竖向时间轴串起来） */
+.jny-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 30px;
+  padding: 4px 0;
+}
+/* 时间轴主干：从第一个编号到最后一个编号 */
+.jny-copy::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 26px;
+  bottom: 26px;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    hsl(43 70% 56% / 0.45) 0%,
+    hsl(217 45% 34% / 0.55) 42%,
+    hsl(217 45% 34% / 0.2) 100%
+  );
+}
+.jny-step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  opacity: 0.3;
+  transform: translateX(0);
+  transition: opacity var(--motion-normal) var(--ease-out-soft),
+    transform var(--motion-normal) var(--ease-out-soft);
+}
+.jny-step.done { opacity: 0.56; }
+.jny-step.active { opacity: 1; transform: translateX(10px); }
+.jny-step-no {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  color: var(--p-light-text-2);
+  border: 1px solid hsl(217 45% 30%);
+  border-radius: 6px;
+  transition: all var(--motion-normal) var(--ease-out-soft);
+}
+.jny-step.active .jny-step-no {
   color: var(--p-gold-bright);
   border-color: hsl(43 70% 56% / 0.55);
   background: hsl(43 70% 56% / 0.14);
 }
-.portal-journey .story-title { color: var(--p-light-text); }
-.portal-journey .story-step.active .story-index { color: var(--p-gold-bright); }
-.portal-journey .story-core-value { color: var(--p-gold-bright); }
-
-/* motion.css 在 ≤1100px 把视觉面板整个 display:none（那是给主应用窄内容区准备的）；
-   官网的叙事首屏就是这个面板，950–1100 宽度下必须保留，900 以下随官网断点隐藏 */
-@media (min-width: 901px) {
-  .portal-journey .story-sticky { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
-  .portal-journey .story-right { display: grid; place-items: center; }
+.jny-step-tag {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--p-gold);
+  margin-bottom: 5px;
 }
+.jny-step-title { font-size: 17px; font-weight: 620; color: var(--p-light-text); margin-bottom: 6px; }
+.jny-step-body { font-size: 13.5px; line-height: 1.78; color: var(--p-light-text-2); max-width: 520px; }
+
+/* 右：仪表面板（拉满整个叙事高度） */
+.jny-panel {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head"
+    "gauge"
+    "stages";
+  gap: 14px;
+  padding: 20px 20px 18px;
+  border-radius: 22px;
+  border: 1px solid hsl(217 45% 32% / 0.9);
+  background:
+    radial-gradient(130% 100% at 12% 0%, hsl(217 56% 21% / 0.92) 0%, hsl(217 62% 13% / 0.94) 62%),
+    hsl(218 60% 11%);
+  box-shadow:
+    0 44px 90px -56px rgba(2, 7, 14, 0.95),
+    inset 0 1px 0 hsl(43 70% 56% / 0.16);
+}
+.jny-panel-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid hsl(217 45% 30% / 0.6);
+}
+.jny-panel-kicker { font-size: 12px; letter-spacing: 0.08em; color: var(--p-light-text); }
+.jny-panel-tag { font-size: 10.5px; color: var(--p-light-text-2); letter-spacing: 0.02em; }
+
+.jny-gauge {
+  grid-area: gauge;
+  position: relative;
+  width: min(200px, 100%);
+  aspect-ratio: 1;
+  place-self: center;
+}
+.jny-gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.jny-gauge-ticks {
+  fill: none;
+  stroke: hsl(217 45% 38%);
+  stroke-width: 5;
+  stroke-dasharray: 1.5 12.9;
+}
+.jny-gauge-track { fill: none; stroke: hsl(217 50% 22%); stroke-width: 8; }
+.jny-gauge-bar {
+  fill: none;
+  stroke: var(--p-gold);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.12s linear;
+  filter: drop-shadow(0 0 7px hsl(43 70% 56% / 0.55));
+}
+.jny-gauge-core {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  text-align: center;
+}
+.jny-gauge-out {
+  font-size: 38px;
+  line-height: 1;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: var(--p-light-text);
+  font-variant-numeric: tabular-nums;
+}
+.jny-gauge-out em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--p-gold-bright);
+  margin-left: 2px;
+}
+.jny-gauge-name { font-size: 10.5px; color: var(--p-light-text-2); letter-spacing: 0.04em; }
+
+.jny-stages {
+  grid-area: stages;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jny-stages li {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  opacity: 0.4;
+  transition: all var(--motion-normal) var(--ease-out-soft);
+}
+.jny-stages li.done { opacity: 0.66; }
+.jny-stages li.on {
+  opacity: 1;
+  border-color: hsl(43 70% 56% / 0.38);
+  background: hsl(43 70% 56% / 0.09);
+}
+.jny-stage-no {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: var(--p-gold);
+  padding-top: 2px;
+}
+.jny-stage-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jny-stage-name { font-size: 12.5px; color: var(--p-light-text); }
+.jny-stage-note { font-size: 11px; line-height: 1.55; color: var(--p-light-text-2); }
+
+/* 底部口径条：把视口下缘的空白填掉 */
+.jny-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 14px 0 0;
+  list-style: none;
+  border-top: 1px solid hsl(217 45% 30% / 0.55);
+}
+.jny-meta li {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--p-light-text-2);
+  padding: 0 16px;
+  border-left: 1px solid hsl(217 45% 30% / 0.45);
+}
+.jny-meta li:first-child { padding-left: 0; border-left: 0; }
 
 /* 信用推演示意画布 */
 .deduct-canvas { position: relative; margin-top: 40px; }
@@ -955,9 +1236,16 @@
   margin: 0 auto;
   padding: 20px 24px 46px;
   /* 起点与 .portal-band[data-band="boundary"] 的收尾色一致，接缝不出台阶 */
-  background:
-    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px) 0 0 / 26px 26px,
+  background-color: hsl(219 72% 7%);
+  background-image:
+    var(--p-pat-grain),
+    radial-gradient(rgba(120 150 200 / 0.07) 1px, transparent 1.4px),
+    var(--p-pat-blueprint),
+    radial-gradient(60% 90% at 50% 0%, hsl(43 70% 56% / 0.07) 0%, hsl(43 70% 56% / 0) 70%),
     linear-gradient(180deg, hsl(218 66% 10%) 0%, hsl(219 72% 6%) 100%);
+  background-size: 256px 256px, 26px 26px, 96px 96px, auto, 100% 100%;
+  background-repeat: repeat, repeat, repeat, no-repeat, no-repeat;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
 }
 .portal-footer__cta {
   text-align: center;
@@ -999,6 +1287,11 @@
   .portal-scroll-hint__dot,
   .portal-hero-visual__tag i { animation: none; }
   .portal-reveal { opacity: 1 !important; transform: none !important; }
+
+  /* 不做滚动叙事，三段直接铺开（进度条与仪表读 useReducedMotion 会给终态） */
+  .jny { height: auto !important; }
+  .jny-sticky { position: static; height: auto; padding: 0; }
+  .jny-step { opacity: 1; transform: none; }
 }
 
 /* ---------- 窄屏 ---------- */
@@ -1045,4 +1338,29 @@
   .deduct-sticky { min-height: auto; padding-top: 70px; }
   .deduct-canvas { height: auto !important; position: static; }
   .deduct-steps li { opacity: 1; transform: none; }
+
+  /* 旅程面板：手机上取消固定叙事，三段一次性铺开，仪表压到最上面 */
+  .jny { height: auto !important; }
+  .jny-sticky {
+    position: static;
+    height: auto;
+    gap: 22px;
+    padding: 0 0 8px;
+  }
+  .jny-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 12px; }
+  .jny-rail-name { font-size: 12px; }
+  .jny-main { grid-template-columns: 1fr; gap: 24px; align-items: start; }
+  .jny-copy { justify-content: flex-start; gap: 22px; }
+  .jny-copy::before { display: none; }
+  .jny-step { opacity: 1; transform: none; }
+  .jny-step.done { opacity: 1; }
+  .jny-step-body { max-width: none; }
+  .jny-panel { height: auto; gap: 12px; padding: 16px 14px; }
+  .jny-gauge { width: 148px; }
+  .jny-gauge-out { font-size: 26px; }
+  .jny-gauge-out em { font-size: 11px; }
+  .jny-gauge-name { font-size: 9.5px; }
+  .jny-stages li { padding: 7px 8px; }
+  .jny-meta { grid-template-columns: 1fr; gap: 6px; padding-top: 12px; }
+  .jny-meta li { padding: 0; border-left: 0; }
 }
