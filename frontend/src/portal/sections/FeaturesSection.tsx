@@ -55,7 +55,7 @@ export function FeaturesSection() {
     <section className="portal-section portal-features" id="features">
       <header className="portal-section-head portal-reveal">
         <p className="portal-kicker">平台能力</p>
-        <h2>
+        <h2 className="portal-display">
           六个模块，一条链路：<em>从规则到钱</em>
         </h2>
         <p className="portal-section-sub">

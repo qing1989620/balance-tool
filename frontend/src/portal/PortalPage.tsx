@@ -24,6 +24,7 @@ import { PortalNav } from "./components/PortalNav";
 import { ChapterRail } from "./components/ChapterRail";
 import { HeroSection } from "./sections/HeroSection";
 import { FeaturesSection } from "./sections/FeaturesSection";
+import { ProductSection } from "./sections/ProductSection";
 import { JourneySection } from "./sections/JourneySection";
 import { ShowcaseSection } from "./sections/ShowcaseSection";
 import { BoundarySection, PortalFooter } from "./sections/BoundarySection";
@@ -34,6 +35,7 @@ gsap.registerPlugin(ScrollTrigger);
 export const PORTAL_CHAPTERS = [
   { id: "hero", label: "首页" },
   { id: "features", label: "平台能力" },
+  { id: "product", label: "产品实况" },
   { id: "journey", label: "推演旅程" },
   { id: "showcase", label: "政策底座" },
   { id: "boundary", label: "平台边界" },
@@ -257,6 +259,9 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
         </div>
         <div ref={setSectionRef("features")}>
           <FeaturesSection />
+        </div>
+        <div ref={setSectionRef("product")}>
+          <ProductSection />
         </div>
         <div ref={setSectionRef("journey")}>
           <JourneySection />

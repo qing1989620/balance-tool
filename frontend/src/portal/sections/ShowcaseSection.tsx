@@ -18,7 +18,7 @@ export function ShowcaseSection() {
     <section className="portal-section portal-showcase" id="showcase">
       <header className="portal-section-head portal-reveal">
         <p className="portal-kicker">政策底座</p>
-        <h2>
+        <h2 className="portal-display">
           推演的每一句话，都<em>能翻回原文</em>
         </h2>
         <p className="portal-section-sub">

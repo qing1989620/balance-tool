@@ -1,11 +1,11 @@
 /**
- * 推演旅程：固定式滚动叙事（清单 05）。
- *
- * 三步来自演示案例的真实流程：填四个数 → 看扣在哪/少拿多少 → 三条路选净现金流。
- * 视觉直接用现成的 StickyStory——它的三枚节点（信用/退税/现金流）与旅程天然同构，
- * 且内部已处理 prefers-reduced-motion（直接定格在完成态）。
+ * 推演旅程：两段式。
+ * 上半：固定式滚动叙事（StickyStory，信用→退税→现金流三节点）。
+ * 下半：DeductionCanvas 滚动演示——分数从 100 跌到 65 的过程，
+ *       数字全部来自演示档案的真实引擎结果（与产品截图同一档案）。
  */
 import { StickyStory, type StoryStep } from "../../motion";
+import { DeductionCanvas } from "../components/DeductionCanvas";
 
 const STEPS: StoryStep[] = [
   {
@@ -30,13 +30,15 @@ export function JourneySection() {
     <section className="portal-section portal-journey" id="journey">
       <header className="portal-section-head portal-reveal">
         <p className="portal-kicker">推演旅程</p>
-        <h2>
+        <h2 className="portal-display">
           从「不知道扣在哪」到<em>选对路径</em>
         </h2>
-        <p className="portal-section-sub">往下滚动，跟着一次真实推演走完三步。</p>
+        <p className="portal-section-sub">往下滚动，跟着一次真实推演走完三步，再看分数是怎么跌下去的。</p>
       </header>
 
       <StickyStory steps={STEPS} />
+
+      <DeductionCanvas />
     </section>
   );
 }

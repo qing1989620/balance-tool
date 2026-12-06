@@ -35,7 +35,7 @@ export function BoundarySection() {
 
       <header className="portal-section-head portal-reveal">
         <p className="portal-kicker">平台边界</p>
-        <h2>
+        <h2 className="portal-display">
           先说清楚<em>不做什么</em>
         </h2>
       </header>
@@ -75,6 +75,9 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
         <span>规则库 v2026.11.1 · 国家税务总局公告 2025 年第 12 号</span>
         <span>
           等级与金额均为预计结果，以主管税务机关认定为准；平台不替代专业判断
+        </span>
+        <span>
+          联系邮箱：<a className="portal-mail" href="mailto:19896209412@163.com">19896209412@163.com</a>
         </span>
       </div>
     </footer>

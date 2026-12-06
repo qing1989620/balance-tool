@@ -62,7 +62,9 @@ export function useSpringNumber(target: number, options: { stiffness?: number; d
     let last = performance.now();
 
     const tick = (now: number) => {
-      const dt = Math.min(0.032, (now - last) / 1000);
+      // 双向钳制：上限防掉帧大步长积分发散，下限防时钟回退（虚拟时间/休眠恢复）
+      // 产生负 dt 让弹簧数值爆炸——真实浏览器不发生，但一旦发生数字会飞到几百。
+      const dt = Math.min(0.032, Math.max(0, (now - last) / 1000));
       last = now;
       const s = state.current;
       const a = (target - s.x) * stiffness - s.v * damping;
