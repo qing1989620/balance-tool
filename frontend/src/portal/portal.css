@@ -32,45 +32,63 @@
   --p-serif: "Portal Serif SC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
 
   /* ---- 深浅区块的过渡 ---- */
-  /* 过渡长度：视口宽的 9%，夹在 100–150px —— 只占一屏的一小截。
-     拉太长（试过 460px）整段会显得空，像一层雾；这里要的是"一条柔和的分界"，
-     不是"一片渐变的空场"。长度压短后，靠缓动而不是靠距离去消除生硬感。 */
-  --p-seam-h: clamp(100px, 9vw, 150px);
+  /* 过渡长度：视口宽的 3%，夹在 34–50px —— 只是一条柔和的分界，不是一片渐变的空场。
+     拉长过（520px）整段发空，压到 150px 还是嫌长，这里是它的三分之一。
+     长度越短，越不能靠"距离"去藏色阶，只能靠缓动 + 加密色阶去藏生硬感。 */
+  --p-seam-h: clamp(34px, 3vw, 50px);
   /* 过渡的两端：下端 = 深色区块的收尾色，上端 = 纸白 */
   --p-seam-dark: hsl(218 66% 10%);
   --p-seam-light: hsl(45 45% 97%);
 
   /* 缓动色带怎么来的：
-     ① 色阶按 12.5% 一级切，位置用 smoothstep 的反函数映射 —— 颜色走得慢的
+     ① 色阶按 6.25% 一级切（16 级），位置用 smoothstep 的反函数映射 —— 颜色走得慢的
         地方位置挤在两头，于是起点和终点都有一截"几乎不动"的缓冲区，
         接缝才不会被眼睛抓到一条起始线；
      ② 每一级用 color-mix(in oklab) 取感知均匀的中间色，整条带子再声明
         `in oklab` 插值。这一步是关键：HSL 的明度和人眼亮度不成线性，
         按 hsl 等距铺色，暗部铺几段看着没变、亮部却突然发白，
-        正是"一块一块、太刻意"的根源。 */
+        正是"一块一块、太刻意"的根源；
+     ③ 色阶必须跟着长度一起加密：带子只有 43px 时，8 级（每级约 5px、跨 ~10 个
+        RGB 阶）会显出等高线一样的横线，16 级（每级约 2.7px、跨 ~5 阶）才化开。 */
   --p-seam-to-paper: linear-gradient(
     180deg in oklab,
     var(--p-seam-dark) 0%,
+    color-mix(in oklab, var(--p-seam-dark) 93.75%, var(--p-seam-light)) 15.2%,
     color-mix(in oklab, var(--p-seam-dark) 87.5%, var(--p-seam-light)) 22.1%,
+    color-mix(in oklab, var(--p-seam-dark) 81.25%, var(--p-seam-light)) 27.7%,
     color-mix(in oklab, var(--p-seam-dark) 75%, var(--p-seam-light)) 32.6%,
-    color-mix(in oklab, var(--p-seam-dark) 62.5%, var(--p-seam-light)) 41.9%,
+    color-mix(in oklab, var(--p-seam-dark) 68.75%, var(--p-seam-light)) 37.2%,
+    color-mix(in oklab, var(--p-seam-dark) 62.5%, var(--p-seam-light)) 41.6%,
+    color-mix(in oklab, var(--p-seam-dark) 56.25%, var(--p-seam-light)) 45.8%,
     color-mix(in oklab, var(--p-seam-dark) 50%, var(--p-seam-light)) 50%,
-    color-mix(in oklab, var(--p-seam-dark) 37.5%, var(--p-seam-light)) 58.1%,
+    color-mix(in oklab, var(--p-seam-dark) 43.75%, var(--p-seam-light)) 54.2%,
+    color-mix(in oklab, var(--p-seam-dark) 37.5%, var(--p-seam-light)) 58.4%,
+    color-mix(in oklab, var(--p-seam-dark) 31.25%, var(--p-seam-light)) 62.8%,
     color-mix(in oklab, var(--p-seam-dark) 25%, var(--p-seam-light)) 67.4%,
+    color-mix(in oklab, var(--p-seam-dark) 18.75%, var(--p-seam-light)) 72.3%,
     color-mix(in oklab, var(--p-seam-dark) 12.5%, var(--p-seam-light)) 77.9%,
+    color-mix(in oklab, var(--p-seam-dark) 6.25%, var(--p-seam-light)) 84.8%,
     var(--p-seam-light) 100%
   );
   /* 纸白 → 深藏蓝：同一条曲线的镜像 */
   --p-seam-to-navy: linear-gradient(
     180deg in oklab,
     var(--p-seam-light) 0%,
+    color-mix(in oklab, var(--p-seam-dark) 6.25%, var(--p-seam-light)) 15.2%,
     color-mix(in oklab, var(--p-seam-dark) 12.5%, var(--p-seam-light)) 22.1%,
+    color-mix(in oklab, var(--p-seam-dark) 18.75%, var(--p-seam-light)) 27.7%,
     color-mix(in oklab, var(--p-seam-dark) 25%, var(--p-seam-light)) 32.6%,
-    color-mix(in oklab, var(--p-seam-dark) 37.5%, var(--p-seam-light)) 41.9%,
+    color-mix(in oklab, var(--p-seam-dark) 31.25%, var(--p-seam-light)) 37.2%,
+    color-mix(in oklab, var(--p-seam-dark) 37.5%, var(--p-seam-light)) 41.6%,
+    color-mix(in oklab, var(--p-seam-dark) 43.75%, var(--p-seam-light)) 45.8%,
     color-mix(in oklab, var(--p-seam-dark) 50%, var(--p-seam-light)) 50%,
-    color-mix(in oklab, var(--p-seam-dark) 62.5%, var(--p-seam-light)) 58.1%,
+    color-mix(in oklab, var(--p-seam-dark) 56.25%, var(--p-seam-light)) 54.2%,
+    color-mix(in oklab, var(--p-seam-dark) 62.5%, var(--p-seam-light)) 58.4%,
+    color-mix(in oklab, var(--p-seam-dark) 68.75%, var(--p-seam-light)) 62.8%,
     color-mix(in oklab, var(--p-seam-dark) 75%, var(--p-seam-light)) 67.4%,
+    color-mix(in oklab, var(--p-seam-dark) 81.25%, var(--p-seam-light)) 72.3%,
     color-mix(in oklab, var(--p-seam-dark) 87.5%, var(--p-seam-light)) 77.9%,
+    color-mix(in oklab, var(--p-seam-dark) 93.75%, var(--p-seam-light)) 84.8%,
     var(--p-seam-dark) 100%
   );
 
@@ -1010,8 +1028,8 @@
   .portal-menu-toggle { display: grid; }
 
   .portal-rail { display: none; }
-  /* 窄屏再压短一点，手机一屏才 700 多 px */
-  .portal-page { --p-seam-h: 88px; }
+  /* 窄屏同比例缩到三分之一：88px → 30px（手机屏窄，再长就挡路了） */
+  .portal-page { --p-seam-h: 30px; }
   .portal-section { padding: 84px 18px 64px; }
   #features, #showcase, #journey, #boundary { padding-top: calc(var(--p-seam-h) + 30px); }
   .portal-hero { padding-top: 118px; min-height: auto; }
