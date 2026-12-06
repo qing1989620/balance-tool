@@ -36,9 +36,12 @@ SYMBOL = {
     "approx": "≈", "equiv": "≡", "sim": "∼", "propto": "∝",
     "in": "∈", "notin": "∉", "subset": "⊂", "supset": "⊃",
     "subseteq": "⊆", "supseteq": "⊇", "cup": "∪", "cap": "∩",
-    "emptyset": "∅", "forall": "∀", "exists": "∃",
+    "emptyset": "∅", "varnothing": "∅", "nothing": "∅", "forall": "∀", "exists": "∃",
     "to": "→", "rightarrow": "→", "Rightarrow": "⇒", "leftarrow": "←",
-    "infty": "∞", "partial": "∂", "nabla": "∇",
+    "Longrightarrow": "⟹", "Longleftarrow": "⟸", "Leftrightarrow": "⟺",
+    "longrightarrow": "⟶", "longmapsto": "⟼", "mapsto": "↦",
+    "iff": "⟺", "implies": "⟹",
+    "infty": "∞", "partial": "∂", "nabla": "∇", "ell": "ℓ",
     "ldots": "…", "cdots": "⋯", "dots": "…",
     "quad": "\u2003", "qquad": "\u2003\u2003",
     "lfloor": "⌊", "rfloor": "⌋", "lceil": "⌈", "rceil": "⌉",
@@ -113,6 +116,28 @@ class _Conv:
             parts.append(self.parse_item())
         return "".join(parts)
 
+    def parse_seq_depth(self) -> str:
+        """读取 \\left ... \\right 之间的内容。
+
+        关键：判断「这是我的 \\right 还是内层的」不能靠预扫深度，
+        因为内层 \\left 会被 parse_item 递归消费掉（连同它自己的 \\right）。
+        因此这里只用「嵌套计数器」判断当前这层的收尾：
+        遇到 \\left 时计数 +1（内层会自行配对并把计数减回来），
+        遇到 \\right 时计数 -1，减到 0 就是外层这一了。
+        """
+        depth = 1
+        parts: list[str] = []
+        while True:
+            tok = self.peek()
+            if tok is None:
+                break
+            if tok == "\\right":
+                depth -= 1
+                if depth == 0:
+                    break
+            parts.append(self.parse_item())
+        return "".join(parts)
+
     def parse_group(self) -> str:
         """读一个花括号组，或一个带上下标的原子。"""
         if self.peek() == "{":
@@ -142,7 +167,15 @@ class _Conv:
                 if depth == 0:
                     self.take()
                     break
-            buf.append(self.take())
+            tok = self.take()
+            # 组内若还有嵌套命令，按语义求值（\mathrm{req} 才能得到 req 而不是 \mathrm），
+            # 否则 `x_{i}` 这类会退化成字面花括号，再被 Word 渲染成乱码。
+            if tok.startswith("\\") and tok[1:] in SYMBOL and tok[1:] not in GREEK:
+                buf.append(SYMBOL[tok[1:]])
+            elif tok.startswith("\\") and tok[1:] in GREEK:
+                buf.append(GREEK[tok[1:]])
+            else:
+                buf.append(tok)
         return "".join(buf)
 
     def parse_rows(self) -> list[str]:
@@ -199,7 +232,7 @@ class _Conv:
             return ""
 
         # 分式
-        if tok in ("\\frac", "\\dfrac"):
+        if tok in ("\\frac", "\\dfrac", "\\tfrac"):
             self.take()
             num = self.parse_group()
             den = self.parse_group()
@@ -248,7 +281,7 @@ class _Conv:
         if tok == "\\left":
             self.take()
             beg = self.take() if self.peek() else "("
-            body = self.parse_seq(stop=("\\right",))
+            body = self.parse_seq_depth()
             end = ")"
             if self.peek() == "\\right":
                 self.take()

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docxkit as K
 import sec_back
 import sec_data
+import sec_decision
 import sec_econ
 import sec_front
 import sec_model
@@ -26,7 +27,7 @@ import sec_sys
 
 META = {
     "doc_no": "TCA-TECH-2026-001",
-    "version": "v1.2",
+    "version": "v1.3",
     "author": "项目技术组",
     "date": "2026 年 12 月",
 }
@@ -53,6 +54,7 @@ def _assemble(resolve: dict | None, frozen_log: list | None, toc_entries: list):
     sec_data.build(doc)
     sec_model.build(doc)
     sec_econ.build(doc)
+    sec_decision.build(doc)
     sec_sys.build(doc)
     sec_back.build(doc)
     return doc
