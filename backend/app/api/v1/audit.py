@@ -2,6 +2,10 @@
 
 只暴露哈希、规则版本、span 与引用；不暴露原始涉税输入/输出。
 
+五个接口统一要求登录（`CurrentUser`）：审计链虽然只有哈希、没有原始涉税数据，
+但它暴露的是"某租户何时跑过什么计算"，属于运营信息，不该匿名可读。
+之前裸奔的写法让任何访客都能拉走整条链。
+
 - `GET /audit/rules` —— 当前四份规则集版本与校验和
 - `GET /audit/status` —— 链长度、链头、完整性
 - `GET /audit/chain?limit=20` —— 最近 N 条记录（哈希级）
@@ -15,6 +19,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from app.api.auth_deps import CurrentUser
 from engine.rules import rule_versions
 from runtime.audit import default_chain, to_prov, verify_records
 
@@ -22,12 +27,12 @@ router = APIRouter(prefix="/audit", tags=["audit"])
 
 
 @router.get("/rules")
-def audit_rules() -> list[dict[str, Any]]:
+def audit_rules(user: CurrentUser) -> list[dict[str, Any]]:
     return rule_versions()
 
 
 @router.get("/status")
-def audit_status() -> dict[str, Any]:
+def audit_status(user: CurrentUser) -> dict[str, Any]:
     """审计状态。只暴露哈希与完整性，不暴露服务器文件路径。"""
     chain = default_chain()
     records = chain.records()
@@ -41,12 +46,12 @@ def audit_status() -> dict[str, Any]:
 
 
 @router.get("/chain")
-def audit_chain(limit: int = 20) -> list[dict[str, Any]]:
+def audit_chain(user: CurrentUser, limit: int = 20) -> list[dict[str, Any]]:
     return default_chain().records(limit=max(1, min(200, int(limit))))
 
 
 @router.post("/verify")
-def audit_verify(payload: dict[str, Any]) -> dict[str, Any]:
+def audit_verify(payload: dict[str, Any], user: CurrentUser) -> dict[str, Any]:
     records = payload.get("records")
     if not isinstance(records, list):
         raise HTTPException(status_code=400, detail="records 必须是数组")
@@ -54,7 +59,7 @@ def audit_verify(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 @router.post("/export")
-def audit_export(payload: dict[str, Any]) -> dict[str, Any]:
+def audit_export(payload: dict[str, Any], user: CurrentUser) -> dict[str, Any]:
     record = payload.get("record", payload)
     if not isinstance(record, dict) or not record.get("record_id"):
         raise HTTPException(status_code=400, detail="缺少 record（需含 record_id）")

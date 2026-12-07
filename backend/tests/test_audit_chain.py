@@ -24,11 +24,39 @@ def test_status_does_not_expose_server_path() -> None:
     """审计状态绝不能把服务器文件路径带回前端。"""
     from app.api.v1.audit import audit_status
 
-    response = audit_status()
+    # 第一个参数是鉴权依赖，函数体不使用；直接调用时显式传 None，
+    # 门禁本身由下面的接口级测试覆盖。
+    response = audit_status(user=None)  # type: ignore[arg-type]
     assert "log_path" not in response
     assert "head" in response
     assert "records" in response
 
+
+def test_audit_endpoints_require_login() -> None:
+    """五个审计接口都必须登录后才能访问。
+
+    只装配 audit 路由，不导入 app.main —— 否则会触发 init_db() 碰真实
+    backend/data/app.db，测试不该有这种副作用。
+    """
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.v1 import audit as audit_api
+
+    probe = FastAPI()
+    probe.include_router(audit_api.router, prefix="/api/v1")
+    client = TestClient(probe)
+
+    cases = [
+        ("get", "/api/v1/audit/rules"),
+        ("get", "/api/v1/audit/status"),
+        ("get", "/api/v1/audit/chain"),
+        ("post", "/api/v1/audit/verify"),
+        ("post", "/api/v1/audit/export"),
+    ]
+    for method, path in cases:
+        response = getattr(client, method)(path)
+        assert response.status_code == 401, f"{method.upper()} {path} 未登录时应返回 401"
 
 def make_record(tenant: str = "t1", action: str = "decision.full") -> dict:
     trace = Trace(tenant_id=tenant)
