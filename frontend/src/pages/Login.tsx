@@ -5,6 +5,7 @@ import DemoModal from "../components/DemoModal";
 
 type Mode = "login" | "register";
 type Way = "password" | "phone";
+type AuthUser = { id: string; username: string; display_name: string };
 
 /** 平台能力画报：让新访客在登录前就知道这里有四个东西，而不是一堆政策条文。 */
 const CAPABILITIES = [
@@ -30,7 +31,7 @@ const CAPABILITIES = [
   },
 ];
 
-export default function Login({ onDone }: { onDone: () => void }) {
+export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) {
   const [way, setWay] = useState<Way>("password");
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
@@ -108,7 +109,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
           ? await api.login(username.trim(), password, onRetry)
           : await api.register(username.trim(), password, displayName.trim());
       setToken(res.token);
-      onDone();
+      onDone(res.user);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       if (mode === "register" && (status === 0 || status === 502 || status === 503 || status === 504)) {
@@ -158,7 +159,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
     try {
       const res = await api.smsLogin(phone.trim(), code.trim(), onRetry);
       setToken(res.token);
-      onDone();
+      onDone(res.user);
     } catch (e) {
       setError(errText(e));
       if (e instanceof ApiError && e.status === 0) setLinkBad(true);

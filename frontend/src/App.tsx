@@ -1,5 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from "react";
-import { api, getToken, setToken } from "./api";
+import { ApiError, api, getToken, setToken } from "./api";
 import { emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
 import { ScrollProgressBar } from "./motion";
 import { VALID_PAGES, type PageKey } from "./data/nav";
@@ -27,6 +27,11 @@ import AuditChain from "./pages/AuditChain";
 
 /** 官网单独分包：访问工作台的用户不必下载官网的 gsap/lenis。 */
 const LazyPortalPage = lazy(() => import("./portal/PortalPage"));
+
+export type AuthUser = { id: string; username: string; display_name: string };
+
+/** 登录态缓存：链路抖动时先用它把界面撑起来，不必对着 boot 屏干等。 */
+const USER_CACHE_KEY = "tca_user";
 
 function initialPage(): PageKey {
   const p = new URLSearchParams(window.location.search).get("page");
@@ -95,7 +100,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [navOpen, setNavOpen] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [user, setUser] = useState<{ id: string; username: string; display_name: string } | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [booting, setBooting] = useState(true);
 
   // 档案按用户隔离存在本地：刷新不丢，换账号不串
@@ -135,10 +140,33 @@ export default function App() {
       setBooting(false);
       return;
     }
+    // 先用缓存的用户信息渲染：链路抖动时不该让用户对着 boot 屏干等二十秒
+    const cached = localStorage.getItem(USER_CACHE_KEY);
+    if (cached) {
+      try {
+        setUser(JSON.parse(cached) as AuthUser);
+        setBooting(false);
+      } catch {
+        /* 缓存坏了当没有，等真实校验结果 */
+      }
+    }
     api
       .me()
-      .then(setUser)
-      .catch(() => setToken(""))
+      .then((u) => {
+        setUser(u);
+        localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+      })
+      .catch((e) => {
+        // 只有"凭证确实无效"才登出。
+        // 原实现是任何失败都 setToken("") —— 于是 /me 超时也会把已登录的用户踢回登录页，
+        // 再登录又超时，形成"永远登不进去"的循环。
+        const status = e instanceof ApiError ? e.status : 0;
+        if (status === 401) {
+          setToken("");
+          localStorage.removeItem(USER_CACHE_KEY);
+          setUser(null);
+        }
+      })
       .finally(() => setBooting(false));
   }, []);
 
@@ -151,6 +179,7 @@ export default function App() {
       /* 忽略：令牌可能已过期 */
     }
     setToken("");
+    localStorage.removeItem(USER_CACHE_KEY);
     setUser(null);
     navigate("dashboard");
   };
@@ -202,11 +231,10 @@ export default function App() {
     return (
       <div className="gate">
         <Login
-          onDone={() => {
-            api
-              .me()
-              .then(setUser)
-              .catch(() => setToken(""));
+          onDone={(u) => {
+            // 登录响应里已经带了 user，直接用；再发一次 /me 等于多赌一次跨境链路
+            setUser(u);
+            localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
           }}
         />
       </div>
