@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, api, errText, setToken } from "../api";
+import { ApiError, api, errText, setToken, type RetryHook } from "../api";
 import { Reveal, SplitText } from "../motion";
 import DemoModal from "../components/DemoModal";
 
@@ -43,11 +43,44 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const [devCode, setDevCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [retryTip, setRetryTip] = useState("");
+  const [linkBad, setLinkBad] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [demoOpen, setDemoOpen] = useState(
     // ?demo=1 直接展开演示：答辩现场不必先找按钮
     () => new URLSearchParams(window.location.search).get("demo") === "1"
   );
   const timer = useRef<number | null>(null);
+
+  const onRetry: RetryHook = (attempted, total) => {
+    // attempted 是已失败次数；下一次就是 attempted + 1
+    setRetryTip(`连接较慢，正在重试（第 ${attempted + 1}/${total} 次）…`);
+  };
+
+  /**
+   * 登录前先探一次链路。
+   *
+   * 页面经 Vercel 边缘反代到源站，跨境链路抖动时 POST 会挂到超时才失败，
+   * 用户填完密码等 20 秒才看到"超时"。先探一次 GET /health，如果连不上就
+   * 提前在表单上方提示，比事后报错有用。
+   */
+  const checkLink = async () => {
+    setChecking(true);
+    setLinkBad(false);
+    try {
+      await api.health();
+    } catch {
+      setLinkBad(true);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    void checkLink();
+    // 只在首次挂载时探一次，不做轮询：轮询会在弱网下反而加重负担
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -68,10 +101,11 @@ export default function Login({ onDone }: { onDone: () => void }) {
       return;
     }
     setLoading(true);
+    setRetryTip("");
     try {
       const res =
         mode === "login"
-          ? await api.login(username.trim(), password)
+          ? await api.login(username.trim(), password, onRetry)
           : await api.register(username.trim(), password, displayName.trim());
       setToken(res.token);
       onDone();
@@ -81,9 +115,12 @@ export default function Login({ onDone }: { onDone: () => void }) {
         setError("提交时网络中断，无法确认是否注册成功。请先试着登录；若提示账号不存在，再重新注册。");
       } else {
         setError(errText(e));
+        // 超时类失败往往说明链路此刻不可用，顺手把预检提示点亮
+        if (status === 0) setLinkBad(true);
       }
     } finally {
       setLoading(false);
+      setRetryTip("");
     }
   };
 
@@ -117,14 +154,17 @@ export default function Login({ onDone }: { onDone: () => void }) {
       return;
     }
     setLoading(true);
+    setRetryTip("");
     try {
-      const res = await api.smsLogin(phone.trim(), code.trim());
+      const res = await api.smsLogin(phone.trim(), code.trim(), onRetry);
       setToken(res.token);
       onDone();
     } catch (e) {
       setError(errText(e));
+      if (e instanceof ApiError && e.status === 0) setLinkBad(true);
     } finally {
       setLoading(false);
+      setRetryTip("");
     }
   };
 
@@ -224,6 +264,27 @@ export default function Login({ onDone }: { onDone: () => void }) {
           </div>
 
           <div className="login-form">
+            {linkBad && !error ? (
+              <div className="callout warn" style={{ marginBottom: 8 }}>
+                当前网络到服务器的连接不稳定，登录可能失败。
+                <button
+                  onClick={checkLink}
+                  disabled={checking}
+                  style={{
+                    marginLeft: 8,
+                    background: "none",
+                    border: "none",
+                    padding: 0,
+                    font: "inherit",
+                    color: "inherit",
+                    textDecoration: "underline",
+                    cursor: "pointer",
+                  }}
+                >
+                  {checking ? "检测中…" : "重新检测"}
+                </button>
+              </div>
+            ) : null}
             {way === "password" ? (
               <>
                 <label className="field">
@@ -262,7 +323,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
                 {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
 
                 <button className="btn" onClick={submitPassword} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
-                  {loading ? "处理中…" : mode === "login" ? "登录" : "注册并登录"}
+                  {loading ? retryTip || "处理中…" : mode === "login" ? "登录" : "注册并登录"}
                 </button>
 
                 <div className="login-switch">
@@ -321,7 +382,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
                 {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
 
                 <button className="btn" onClick={submitPhone} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
-                  {loading ? "验证中…" : "登录 / 自动注册"}
+                  {loading ? retryTip || "验证中…" : "登录 / 自动注册"}
                 </button>
 
                 <div className="login-note">

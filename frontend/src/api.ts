@@ -114,27 +114,52 @@ function friendlyMessage(status: number, body: string): string {
 const RETRYABLE = new Set([502, 503, 504]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const method = (init?.method ?? "GET").toUpperCase();
-  // 注册不可重试：失败原因可能是「已创建但响应丢失」，重试会变成重复注册
-  const retryLimit = method === "GET" ? 2 : path.includes("/auth/register") ? 0 : 1;
+/**
+ * 重试回调：让页面能显示"第 2/3 次尝试"，而不是让用户对着静止的按钮干等。
+ * 参数 (已尝试次数, 总次数)。
+ */
+export type RetryHook = (attempt: number, total: number) => void;
+
+interface RequestOptions extends RequestInit {
+  /** 单次请求上限，默认 20s。认证类传短值，让失败尽快暴露。 */
+  timeoutMs?: number;
+  onRetry?: RetryHook;
+}
+
+/**
+ * 认证类请求的超时。
+ *
+ * 后端登录只要 8ms、境内直连 160ms，正常跨境也就 1–2s；原值 20s 只会在
+ * 链路挂住时让用户白等 40s（20s × 2 次）才看到"超时"。压到 7s 后，
+ * 失败与重试都能在可接受的时间内发生。
+ */
+const AUTH_TIMEOUT_MS = 7_000;
+
+async function request<T>(path: string, init?: RequestOptions): Promise<T> {
+  const { timeoutMs = 20_000, onRetry, ...rest } = init ?? {};
+  const method = (rest.method ?? "GET").toUpperCase();
+  // 注册不可重试：失败原因可能是「已创建但响应丢失」，重试会变成重复注册。
+  // 只有认证类放宽到 3 次（超时已压到 7s，总等待可控）；
+  // 其余 POST 保持 1 次——decision/full 之类是 20s 长超时，重 3 次会让失败等 60s。
+  const retryLimit =
+    method === "GET" ? 2 : path.includes("/auth/register") ? 0 : path.startsWith("/auth/") ? 2 : 1;
+  const total = retryLimit + 1;
 
   let lastError: unknown = null;
 
   for (let attempt = 0; attempt <= retryLimit; attempt += 1) {
     const controller = new AbortController();
-    // 单次请求 20 秒上限：边缘到源站卡住时，宁可快速失败也不要让用户干等
-    const timer = window.setTimeout(() => controller.abort(), 20_000);
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const token = getToken();
       const res = await fetch(url(path), {
-        ...init,
+        ...rest,
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(init?.headers ?? {}),
+          ...(rest.headers ?? {}),
         },
       });
       window.clearTimeout(timer);
@@ -143,6 +168,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         const text = await res.text();
         if (RETRYABLE.has(res.status) && attempt < retryLimit) {
           lastError = new ApiError(friendlyMessage(res.status, text), res.status, path);
+          onRetry?.(attempt + 1, total);
           await sleep(400 * (attempt + 1));
           continue;
         }
@@ -155,10 +181,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       window.clearTimeout(timer);
       if (err instanceof DOMException && err.name === "AbortError") {
         if (attempt < retryLimit) {
-          await sleep(300);
+          onRetry?.(attempt + 1, total);
+          await sleep(400 * (attempt + 1));
           continue;
         }
-        throw new ApiError("请求超时，后端暂时没有响应，请稍后重试", 0, path);
+        throw new ApiError(
+          `与服务器连接超时（已尝试 ${total} 次）。请切换网络（例如 5G 与 Wi-Fi 互换）后重试，或稍后再试。`,
+          0,
+          path
+        );
       }
       // 网络层失败（断网、边缘节点连不到源站）也值得重试
       const isNetwork =
@@ -166,6 +197,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         (err instanceof Error && /Failed to fetch|NetworkError|load failed/i.test(err.message));
       if (isNetwork && attempt < retryLimit) {
         lastError = err;
+        onRetry?.(attempt + 1, total);
         await sleep(400 * (attempt + 1));
         continue;
       }
@@ -181,8 +213,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     : new ApiError("网络连接失败，请稍后重试", 0, path);
 }
 
-const post = <T>(path: string, body: unknown) =>
-  request<T>(path, { method: "POST", body: JSON.stringify(body) });
+const post = <T>(path: string, body: unknown, options?: RequestOptions) =>
+  request<T>(path, { ...options, method: "POST", body: JSON.stringify(body) });
 
 export interface LlmHealth {
   ok: boolean;
@@ -243,23 +275,31 @@ export const api = {
     post<Record<string, unknown>>("/audit/export", { record }),
   graph: () => request<GraphResult>("/analysis/graph"),
   // ---- 认证 ----
+  // 认证类一律用短超时：链路挂住时要快速失败并允许重试，而不是让用户干等。
   register: (username: string, password: string, displayName = "") =>
     post<{ token: string; user: { id: string; username: string; display_name: string } }>(
       "/auth/register",
-      { username, password, display_name: displayName }
+      { username, password, display_name: displayName },
+      { timeoutMs: AUTH_TIMEOUT_MS }
     ),
-  login: (username: string, password: string) =>
+  login: (username: string, password: string, onRetry?: RetryHook) =>
     post<{ token: string; user: { id: string; username: string; display_name: string } }>(
       "/auth/login",
-      { username, password }
+      { username, password },
+      { timeoutMs: AUTH_TIMEOUT_MS, onRetry }
     ),
   logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<{ id: string; username: string; display_name: string }>("/auth/me"),
-  sendSms: (phone: string) => post<SmsSendResult>("/auth/sms/send", { phone }),
-  smsLogin: (phone: string, code: string) =>
+  /** 登录前的链路预检：比让用户填完密码才发现连不上更友好。 */
+  health: (onRetry?: RetryHook) =>
+    request<{ status: string }>("/health", { timeoutMs: 4_000, onRetry }),
+  sendSms: (phone: string) =>
+    post<SmsSendResult>("/auth/sms/send", { phone }, { timeoutMs: AUTH_TIMEOUT_MS }),
+  smsLogin: (phone: string, code: string, onRetry?: RetryHook) =>
     post<{ token: string; user: { id: string; username: string; display_name: string }; created: boolean }>(
       "/auth/sms/login",
-      { phone, code }
+      { phone, code },
+      { timeoutMs: AUTH_TIMEOUT_MS, onRetry }
     ),
 
   // ---- C 端 ----
