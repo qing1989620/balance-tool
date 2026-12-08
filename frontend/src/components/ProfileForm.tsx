@@ -3,6 +3,7 @@ import type { DeductionInput, Industry, Profile } from "../types";
 import { DEDUCTION_LABELS } from "../types";
 import { Field } from "./Field";
 import OcrImport from "./OcrImport";
+import ScanEntryCard from "./ScanEntryCard";
 
 const INDUSTRIES: Industry[] = [
   "制造业",
@@ -48,11 +49,7 @@ export function ProfileForm({
 
   return (
     <>
-      <div className="ocr-toggle-row">
-        <button className="link-btn" onClick={() => setOcrOpen((v) => !v)}>
-          {ocrOpen ? "收起扫描录入" : "有报表/发票照片？上传自动识别 →"}
-        </button>
-      </div>
+      <ScanEntryCard open={ocrOpen} onToggle={() => setOcrOpen((v) => !v)} />
       {ocrOpen ? <OcrImport onApply={applyOcr} /> : null}
 
       <div className="form-grid">

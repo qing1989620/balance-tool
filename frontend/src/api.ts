@@ -345,6 +345,26 @@ export const api = {
   adoption: (group = "medium", t0 = 60, k = 0.045, horizon = 180) =>
     request<EconResult>(`/econ/adoption?group=${group}&t0=${t0}&k=${k}&horizon=${horizon}`),
   salience: (s = 0.6) => request<EconResult>(`/econ/salience?s=${s}`),
+
+  // ---- 问答会话与笔记（落库，跨设备同步） ----
+  qaSessions: () => request<{ items: QaSessionDto[] }>("/qa/sessions"),
+  qaCreateSession: (title = "新的对话") =>
+    request<QaSessionDto>("/qa/sessions", { method: "POST", body: JSON.stringify({ title }) }),
+  qaDeleteSession: (id: string) =>
+    request<{ deleted: string }>(`/qa/sessions/${id}`, { method: "DELETE" }),
+  qaAddMessage: (
+    sessionId: string,
+    body: { role: "user" | "assistant"; text: string; answer?: unknown }
+  ) =>
+    request<QaMessageDto>(`/qa/sessions/${sessionId}/messages`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  qaNotes: () => request<{ items: QaNoteDto[] }>("/qa/notes"),
+  qaAddNote: (body: { session_id: string; message_id: string; text: string; doc_no: string }) =>
+    request<QaNoteDto>("/qa/notes", { method: "POST", body: JSON.stringify(body) }),
+  qaDeleteNote: (id: string) =>
+    request<{ deleted: string }>(`/qa/notes/${id}`, { method: "DELETE" }),
   refundPV: (body: Record<string, number | boolean>) =>
     post<EconResult>("/econ/refund-pv", body),
   fiscalDrag: (body: Record<string, number>) => post<EconResult>("/econ/fiscal-drag", body),
@@ -373,6 +393,28 @@ export async function ocrExtract(file: File): Promise<OcrResult> {
 }
 
 export const runFull = api.full;
+export interface QaMessageDto {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  answer: TaxAnswer | null;
+  created_at: string;
+}
+export interface QaSessionDto {
+  id: string;
+  title: string;
+  updated_at: string;
+  msgs: QaMessageDto[];
+}
+export interface QaNoteDto {
+  id: string;
+  session_id: string;
+  message_id: string;
+  text: string;
+  doc_no: string;
+  created_at: string;
+}
+
 export const askPolicy = api.ask;
 export const getTools = api.tools;
 export const getRules = api.rules;

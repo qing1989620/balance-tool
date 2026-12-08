@@ -12,7 +12,7 @@ import { ScrambleText, ShimmerText, SplitText, AnimatedNumber, Parallax } from "
 
 const METRICS = [
   { value: 29, label: "份政策原文", sub: "自动检测原文变化" },
-  { value: 113, label: "项回归测试", sub: "规则口径被测试锁住" },
+  { value: 206, label: "项回归测试", sub: "规则口径被测试锁住" },
   { value: 15, label: "个推演页面", sub: "信用 · 退税 · 现金流" },
 ] as const;
 

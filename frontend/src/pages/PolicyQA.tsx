@@ -1,7 +1,21 @@
-import { useEffect, useState } from "react";
-import { askPolicy, errText } from "../api";
-import type { TaxAnswer } from "../types";
-import { Reveal, ScrambleText, SplitText, Stagger, Typewriter } from "../motion";
+/**
+ * 政策问答：对话式工作台。
+ *
+ * 会话与笔记存在服务端（qa_sessions / qa_messages / qa_notes），
+ * 同一账号在手机和电脑上看到同一份历史；不再依赖浏览器本地存储。
+ *
+ * 回答仍然只来自本地规则库：每条结论必须带政策文号与条款，检索不到就说没有依据。
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  api,
+  askPolicy,
+  errText,
+  type QaMessageDto,
+  type QaNoteDto,
+  type QaSessionDto,
+} from "../api";
+import { Reveal, SplitText } from "../motion";
 
 const SAMPLES = [
   "因留抵税额导致连续零申报，会影响评 A 吗？",
@@ -10,36 +24,233 @@ const SAMPLES = [
   "修复信用最快需要多久？",
 ];
 
-export default function PolicyQA() {
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<TaxAnswer | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+const CONF_TEXT: Record<string, string> = { high: "高置信", medium: "中置信", low: "低置信" };
 
-  const ask = async (q?: string) => {
-    const text = (q ?? question).trim();
-    if (!text) return;
-    setQuestion(text);
-    setLoading(true);
-    setError("");
+function groupBasis(basis: NonNullable<QaMessageDto["answer"]>["basis"]) {
+  const map = new Map<string, { docNo: string; clauses: string[]; quote: string }>();
+  basis.forEach((b) => {
+    const cur = map.get(b.doc_no) ?? { docNo: b.doc_no, clauses: [], quote: b.quote };
+    if (b.clause && !cur.clauses.includes(b.clause)) cur.clauses.push(b.clause);
+    map.set(b.doc_no, cur);
+  });
+  return [...map.values()];
+}
+
+const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
+
+export default function PolicyQA() {
+  const [sessions, setSessions] = useState<QaSessionDto[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [notes, setNotes] = useState<QaNoteDto[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [booting, setBooting] = useState(true);
+  const [error, setError] = useState("");
+  const [drawer, setDrawer] = useState<"sessions" | "notes" | null>(null);
+  const [flash, setFlash] = useState("");
+  const [phase, setPhase] = useState(0);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const active = useMemo(() => sessions.find((s) => s.id === activeId) ?? null, [sessions, activeId]);
+
+  /* 首屏：把该账号的会话与笔记一次性取回；没有会话就建一个，避免对着空壳 */
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [s, n] = await Promise.all([api.qaSessions(), api.qaNotes()]);
+        if (!alive) return;
+        setNotes(n.items);
+        if (s.items.length) {
+          setSessions(s.items);
+          setActiveId(s.items[0].id);
+        } else {
+          const fresh = await api.qaCreateSession();
+          if (!alive) return;
+          setSessions([fresh]);
+          setActiveId(fresh.id);
+        }
+      } catch (e) {
+        if (alive) setError(errText(e));
+      } finally {
+        if (alive) setBooting(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [active?.msgs.length, loading]);
+
+  /* 单次问答约 8—12 秒，等待期间给分段反馈，避免看起来卡死 */
+  useEffect(() => {
+    if (!loading) {
+      setPhase(0);
+      return;
+    }
+    const t1 = window.setTimeout(() => setPhase(1), 3200);
+    const t2 = window.setTimeout(() => setPhase(2), 7200);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [loading]);
+
+  const toast = (text: string) => {
+    setFlash(text);
+    window.setTimeout(() => setFlash(""), 1600);
+  };
+
+  const newSession = async () => {
     try {
-      setAnswer(await askPolicy(text));
+      const fresh = await api.qaCreateSession();
+      setSessions((prev) => [fresh, ...prev]);
+      setActiveId(fresh.id);
+      setInput("");
+      setError("");
+      setDrawer(null);
     } catch (e) {
       setError(errText(e));
-    } finally {
-      setLoading(false);
     }
   };
 
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("demo") === "1") {
-      void ask(SAMPLES[0]);
+  const removeSession = async (id: string) => {
+    try {
+      await api.qaDeleteSession(id);
+    } catch (e) {
+      setError(errText(e));
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const rest = sessions.filter((s) => s.id !== id);
+    setNotes((prev) => prev.filter((n) => n.session_id !== id));
+    if (rest.length) {
+      setSessions(rest);
+      if (id === activeId) setActiveId(rest[0].id);
+    } else {
+      const fresh = await api.qaCreateSession();
+      setSessions([fresh]);
+      setActiveId(fresh.id);
+    }
+  };
 
-  const confidenceClass =
-    answer?.confidence === "high" ? "badge good" : answer?.confidence === "medium" ? "badge warn" : "badge bad";
+  const patchSession = (id: string, fn: (s: QaSessionDto) => QaSessionDto) =>
+    setSessions((prev) => prev.map((s) => (s.id === id ? fn(s) : s)));
+
+  const ask = async (q?: string) => {
+    const text = (q ?? input).trim();
+    if (!text || loading || !activeId) return;
+    setInput("");
+    setError("");
+
+    const sid = activeId;
+    // 先落用户消息，拿到服务端 id；失败就整体中止，不留下半条对话
+    let userMsg: QaMessageDto;
+    try {
+      userMsg = await api.qaAddMessage(sid, { role: "user", text });
+    } catch (e) {
+      setError(errText(e));
+      return;
+    }
+    patchSession(sid, (s) => ({
+      ...s,
+      title: s.msgs.length === 0 && s.title === "新的对话" ? text.slice(0, 18) : s.title,
+      msgs: [...s.msgs, userMsg],
+    }));
+
+    setLoading(true);
+    try {
+      const answer = await askPolicy(text);
+      const saved = await api.qaAddMessage(sid, {
+        role: "assistant",
+        text: answer.conclusion,
+        answer,
+      });
+      patchSession(sid, (s) => ({ ...s, msgs: [...s.msgs, saved] }));
+    } catch (e) {
+      const msg = errText(e);
+      setError(msg);
+      const fallback = `这次没能给出结论：${msg}。可以换个问法，或先到「政策图谱」确认这条政策是否已建模。`;
+      try {
+        const saved = await api.qaAddMessage(sid, { role: "assistant", text: fallback });
+        patchSession(sid, (s) => ({ ...s, msgs: [...s.msgs, saved] }));
+      } catch {
+        patchSession(sid, (s) => ({
+          ...s,
+          msgs: [
+            ...s.msgs,
+            {
+              id: `local-${Date.now()}`,
+              role: "assistant",
+              text: fallback,
+              answer: null,
+              created_at: new Date().toISOString(),
+            },
+          ],
+        }));
+      }
+    } finally {
+      setLoading(false);
+      setDrawer(null);
+    }
+  };
+
+  const saveNote = async (msg: QaMessageDto) => {
+    if (notes.some((n) => n.message_id === msg.id)) {
+      toast("这条已经存过了");
+      return;
+    }
+    try {
+      const note = await api.qaAddNote({
+        session_id: activeId,
+        message_id: msg.id,
+        text: msg.answer?.conclusion ?? msg.text,
+        doc_no: msg.answer?.basis[0]?.doc_no ?? "未标注出处",
+      });
+      setNotes((prev) => [note, ...prev]);
+      toast("已存入笔记");
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
+  const deleteNote = async (id: string) => {
+    try {
+      await api.qaDeleteNote(id);
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
+  const jumpTo = (n: QaNoteDto) => {
+    setActiveId(n.session_id);
+    setDrawer(null);
+    window.setTimeout(() => {
+      const el = document.getElementById(`qa-msg-${n.message_id}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.classList.add("qa-flash");
+      window.setTimeout(() => el?.classList.remove("qa-flash"), 1400);
+    }, 140);
+  };
+
+  const copyAnswer = async (msg: QaMessageDto) => {
+    const a = msg.answer;
+    const body = a
+      ? `${a.conclusion}\n\n依据：\n${a.basis.map((b) => `· ${b.doc_no} ${b.clause}：${b.quote}`).join("\n")}`
+      : msg.text;
+    try {
+      await navigator.clipboard.writeText(body);
+      toast("已复制结论与依据");
+    } catch {
+      toast("复制失败，可手动选中文本");
+    }
+  };
+
+  const hasMsgs = (active?.msgs.length ?? 0) > 0;
 
   return (
     <>
@@ -47,90 +258,208 @@ export default function PolicyQA() {
         <SplitText as="h1" text="政策问答" step={62} />
         <Reveal variant="blur" delay={200} as="p">
           只依据本地规则库回答，每条结论必须带政策文号与条款；检索不到就明说，不猜。
-          当前未配置模型时退回检索模式，仍然可用。
+          会话与笔记存在账号下，手机和电脑看到的是同一份。
         </Reveal>
       </div>
 
-      <div className="card">
-        <div className="card-title">提问</div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <input
-            style={{
-              flex: 1,
-              height: 40,
-              padding: "0 12px",
-              border: "1px solid var(--line)",
-              borderRadius: 9,
-              fontSize: 14,
-              outline: "none",
-            }}
-            placeholder="例如：社保欠缴修复后多久能恢复信用等级？"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && ask()}
-          />
-          <button className="btn" onClick={() => ask()} disabled={loading}>
-            {loading ? <ScrambleText text="检索中…" speed={55} /> : "提问"}
+      <div className="qa-shell">
+        <aside className={`qa-side${drawer === "sessions" ? " open" : ""}`}>
+          <button className="qa-new" onClick={() => void newSession()}>
+            <span>＋</span> 新建对话
           </button>
-        </div>
+          <div className="qa-side-label">历史会话</div>
+          <ul className="qa-list">
+            {sessions.map((s) => (
+              <li key={s.id} className={s.id === activeId ? "on" : ""}>
+                <button
+                  className="qa-item"
+                  onClick={() => {
+                    setActiveId(s.id);
+                    setDrawer(null);
+                  }}
+                >
+                  <span className="qa-item-title">{s.title}</span>
+                  <span className="qa-item-sub">
+                    {s.msgs.length ? `${Math.ceil(s.msgs.length / 2)} 轮` : "空对话"} ·{" "}
+                    {fmtDay(s.updated_at)}
+                  </span>
+                </button>
+                <button
+                  className="qa-del"
+                  onClick={() => void removeSession(s.id)}
+                  aria-label="删除会话"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
 
-        <div className="toolbar" style={{ marginTop: 14, marginBottom: 0 }}>
-          {SAMPLES.map((s) => (
-            <button key={s} className="chip" onClick={() => ask(s)}>
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {error ? <div className="callout bad">{error}</div> : null}
-
-      {answer ? (
-        <Reveal variant="clip" className="card">
-          <div className="card-title">
-            回答
-            <span className={confidenceClass}>置信度 {answer.confidence}</span>
-          </div>
-          <div style={{ fontSize: 15, fontWeight: 550, marginBottom: 12 }}>
-            <Typewriter text={answer.conclusion} speed={26} />
-          </div>
-
-          {answer.basis.length > 0 ? (
-            <>
-              <div className="muted" style={{ marginBottom: 8 }}>政策依据</div>
-              <Stagger step={90} variant="fade-up" className="qa-list">
-                {answer.basis.map((b, i) => (
-                  <div className="qa-item" key={i}>
-                    <div className="qa-q" style={{ fontSize: 13.5 }}>{b.doc_no}</div>
-                    {b.clause ? <div className="qa-cite">{b.clause}</div> : null}
-                    {b.quote ? <div className="qa-a">{b.quote}</div> : null}
-                  </div>
-                ))}
-              </Stagger>
-            </>
-          ) : (
-            <div className="callout warn">未检索到政策依据，建议人工查询官方原文。</div>
-          )}
-
-          {answer.caveats.length > 0 ? (
-            <>
-              <div className="divider" />
-              <div className="muted" style={{ marginBottom: 8 }}>适用条件与不确定性</div>
-              <ul style={{ margin: 0, paddingLeft: 18, color: "var(--ink-2)", fontSize: 13 }}>
-                {answer.caveats.map((c, i) => (
-                  <li key={i}>{c}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-
-          {answer.needs_human_review ? (
-            <div className="callout warn" style={{ marginTop: 14 }}>
-              本回答需持牌代账人员复核后方可用于业务判断，不构成税务意见。
+        <section className="qa-main card">
+          <div className="qa-main-head">
+            <div className="qa-main-title">
+              <strong>{active?.title ?? "新的对话"}</strong>
+              <span className="qa-main-sub">
+                {booting
+                  ? "正在加载历史…"
+                  : hasMsgs
+                    ? `${Math.ceil((active?.msgs.length ?? 0) / 2)} 轮对话`
+                    : "从一个具体问题开始"}
+              </span>
             </div>
-          ) : null}
-        </Reveal>
-      ) : null}
+            <div className="qa-head-actions">
+              <button className="qa-ghost" onClick={() => setDrawer("sessions")}>
+                会话
+              </button>
+              <button className="qa-ghost" onClick={() => setDrawer("notes")}>
+                笔记 {notes.length}
+              </button>
+            </div>
+          </div>
+
+          <div className="qa-stream">
+            {!hasMsgs && !booting && (
+              <div className="qa-empty">
+                <p className="qa-empty-title">可以从这几类问题开始</p>
+                <div className="qa-samples">
+                  {SAMPLES.map((s) => (
+                    <button key={s} className="qa-sample" onClick={() => void ask(s)}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <p className="qa-empty-note">
+                  平台只回答已建模的政策范围；问到没覆盖的内容，会直接告诉你「没有依据」。
+                </p>
+              </div>
+            )}
+
+            {active?.msgs.map((m) =>
+              m.role === "user" ? (
+                <div key={m.id} id={`qa-msg-${m.id}`} className="qa-row me">
+                  <div className="qa-bubble me">{m.text}</div>
+                </div>
+              ) : (
+                <div key={m.id} id={`qa-msg-${m.id}`} className="qa-row bot">
+                  <div className="qa-bubble bot">
+                    <p className="qa-answer">{m.answer?.conclusion ?? m.text}</p>
+
+                    {m.answer?.basis.length ? (
+                      <details className="qa-fold">
+                        <summary>
+                          依据 {groupBasis(m.answer.basis).length} 条
+                          <span className="qa-fold-hint">展开看文号与条款</span>
+                        </summary>
+                        <ul className="qa-basis">
+                          {groupBasis(m.answer.basis).map((b, i) => (
+                            <li key={i}>
+                              <code>{b.docNo}</code>
+                              {b.clauses.length ? <span>{b.clauses.join("；")}</span> : null}
+                              {b.quote ? <em>{b.quote}</em> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+
+                    {m.answer?.caveats.length ? (
+                      <details className="qa-fold">
+                        <summary>适用条件与不确定性 {m.answer.caveats.length} 条</summary>
+                        <ul className="qa-caveats">
+                          {m.answer.caveats.map((c, i) => (
+                            <li key={i}>{c}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+
+                    <div className="qa-meta">
+                      {m.answer ? (
+                        <span className={`qa-conf ${m.answer.confidence}`}>
+                          {CONF_TEXT[m.answer.confidence]}
+                        </span>
+                      ) : null}
+                      {m.answer?.needs_human_review ? (
+                        <span className="qa-flag">建议人工复核</span>
+                      ) : null}
+                      <span className="qa-meta-actions">
+                        <button onClick={() => void copyAnswer(m)}>复制</button>
+                        <button onClick={() => void saveNote(m)}>存笔记</button>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )
+            )}
+
+            {loading && (
+              <div className="qa-row bot">
+                <div className="qa-bubble bot loading">
+                  <span className="dot" />
+                  <span className="dot" />
+                  <span className="dot" />
+                  {["正在检索规则库…", "正在整理依据与条款…", "正在生成结论…"][phase] ??
+                    "正在检索规则库…"}
+                </div>
+              </div>
+            )}
+            {error ? <div className="callout bad">{error}</div> : null}
+            <div ref={endRef} />
+          </div>
+
+          <form
+            className="qa-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ask();
+            }}
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="例如：社保欠缴修复后多久能恢复信用等级？"
+              aria-label="输入问题"
+            />
+            <button type="submit" disabled={loading || !input.trim() || booting}>
+              {loading ? "检索中" : "提问"}
+            </button>
+          </form>
+          {flash ? <div className="qa-flash-tip">{flash}</div> : null}
+        </section>
+
+        <aside className={`qa-notes${drawer === "notes" ? " open" : ""}`}>
+          <div className="qa-side-label">
+            笔记本 <span className="badge">{notes.length}</span>
+          </div>
+          {notes.length === 0 ? (
+            <p className="qa-notes-empty">
+              在任意一条回答上点「存笔记」，这里会按时间倒序收好；点一条就能跳回原来的对话。
+            </p>
+          ) : (
+            <ul className="qa-note-list">
+              {notes.map((n) => (
+                <li key={n.id}>
+                  <button className="qa-note" onClick={() => jumpTo(n)}>
+                    <span className="qa-note-doc">{n.doc_no}</span>
+                    <span className="qa-note-text">{n.text}</span>
+                    <span className="qa-note-time">{fmtDay(n.created_at)}</span>
+                  </button>
+                  <button
+                    className="qa-del"
+                    onClick={() => void deleteNote(n.id)}
+                    aria-label="删除笔记"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+
+        {drawer ? <div className="qa-scrim" onClick={() => setDrawer(null)} /> : null}
+      </div>
     </>
   );
 }

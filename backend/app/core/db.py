@@ -119,7 +119,7 @@ def init_db() -> None:
     global _initialized
     if _initialized:
         return
-    from app.models import user  # noqa: F401, PLC0415
+    from app.models import qa, user  # noqa: F401, PLC0415
 
     Base.metadata.create_all(bind=engine)
     _migrate_lightweight()

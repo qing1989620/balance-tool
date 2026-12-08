@@ -42,11 +42,17 @@ export default function StackCarousel({ onOpen }: { onOpen: (id: string) => void
       aria-label="政策轮播"
     >
       <div className="stack-head">
+        <span className="stack-eyebrow">Policy Brief</span>
         <h2>政策速览</h2>
         <p>从原文里挑出的七条，与平台能直接算的部分一一对应。</p>
       </div>
 
       <div className="stack-stage">
+        <div className="stack-aura" aria-hidden="true">
+          <i className="a1" />
+          <i className="a2" />
+          <i className="a3" />
+        </div>
         {items.map(({ policy, media }, i) => {
           let off = i - index;
           const n = items.length;
