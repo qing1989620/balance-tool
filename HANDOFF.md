@@ -1,11 +1,16 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-07** · 分支 `main` · 最新提交 `d0a93bc`（`docs(原理文档): 升到 v1.3，补六模型与两章，修公式渲染缺陷`）· 工作区干净（`git status` 无输出）
-> 实测数据：`pytest -q` **205 passed**（3.64s）· `app.openapi()` **70 路径 / 74 操作** · `npm run build` 通过（`tsc -b` + vite）· 《项目原理文档》**v1.3 / 126 页 / 129 个编号公式 / 19 章 + 4 附录 / 592 个 OMML 公式块零缺陷**
+> 扫描时点：**2026-12-09** · 分支 `main` · 最新提交 `75e41f0`（`feat(qa): 会话与笔记落库，同一账号跨设备同步`）· 工作区干净，**本地 / GitHub / 服务器三处 HEAD 已一致**
+> 实测数据：`pytest -q` **206 passed**（8.73s）· `app.openapi()` **75 路径 / 82 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
-> **本版相对上一版（`bee35b7` 时点）的实质变化**：代码一行未改，**只更新了《项目原理文档》**（`d0a93bc`）。文档从 v1.2 升到 **v1.3**：新增第 10 章「B 端决策」与第 11 章「可审计性」，第 6 章由"三个模型"扩为"六个模型"（补 M4 修复规划 / M5 鲁棒决策 / M6 家庭联合，并新增 PCI v2 Bradley–Terry 与 M3 分层贝叶斯的完整方法节），全书重编号为 19 章，测试分布表由 72 项重写为 205 项；同时**修掉四处公式渲染缺陷**（嵌套 `\left…\right` 被内层 `\right` 截断、非 raw 串 `\v` 被解释成控制字符 0x0B、raw 串里多写一个反斜杠、`\tfrac` 宏未登记）。详见 §4 第 18 条、§5 第 12—13 条、§10 第 22—25 条与 §9 的"《项目原理文档》构建"命令块。
+> **本版相对上一版（`d0a93bc` 时点）的实质变化**：这一轮全部是**线上可用性与界面**的活，代码改动集中在 `frontend/src`、`backend/app/models/qa.py` 与 `backend/app/api/v1/qa.py`。
+> ① **IP 直连上线**：`http://47.95.158.86` 直接可访问完整平台（nginx 托管前端静态 + 同源反代 `/api/`），不再只能经 Vercel 绕行，备案不再是"能不能用"的前置条件。
+> ② **政策问答从单轮升级为三栏对话工作台**，并把会话与笔记**落库**（三张新表 + 8 个接口），同一账号跨设备同步。
+> ③ **四处界面重做**：政策速览（配色/光晕/动效）、政策图谱（三列泳道重写）、经济学工作台（等高对齐）、OCR 入口独立成组件。
+> ④ 顺带修掉官网 hero 把"回归测试 113 项"硬编码的老数据（应为 **206**）。
+> 详见 §4 第 20—25 条、§10 第 26—30 条。
 
 ## 1. 项目一句话目标
 
@@ -18,16 +23,16 @@
 
 ## 2. 当前阶段
 
-**开发完成 + 已上线试运行（灰度），尚未验收。官网已完成五轮返工并上线，手机端动效已修。**
+**开发完成 + 已上线试运行（灰度），尚未验收。当前主入口是 IP 直连，域名等备案。**
 
 - 功能闭环：官网 → 注册登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
-- 线上可访问：`https://www.fruitscope.cn`（Vercel 前端 + 阿里云 ECS 后端，浏览器经 Vercel 同源反代访问 `/api/*`）。
-- 上一版交接卡（`84975a8`）之后共 **3 个提交**，分三块：
-  - `1f59171` **后端方法论大补**（61 个文件、+6407 / −264 行）：规则编译器 + 税务事件滚动时间窗 + 通用信用修复规划器 + DRO 鲁棒决策 + 可审计证据链 + 家庭联合优化 + PCI 换 Bradley–Terry + M3 换分层贝叶斯 + 退款逐数字条款映射 + 前端两页接入。`pytest` 113 → 205。
-  - `bee35b7` **手机端官网修复**：触屏禁用 Lenis、滚动监听兼容 `body`、入场动画改 IntersectionObserver、窄屏保留 sticky 叙事、横滑改原生触屏。
-  - `d0a93bc` **《项目原理文档》v1.3**（10 个文件、+960 / −138 行，含 `build/omml.py` 公式渲染修复）：**纯文档提交，未改任何业务代码**。
-- 未完成项集中在**部署合规**（域名备案）、**运维**（备份与口令）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关性 0.509，仍未达自定门槛 0.6），不阻塞演示，阻塞"正式上线"。
-- **接手人注意**：自 `bee35b7` 之后唯一的代码级变更是 0，`d0a93bc` 只动了 `build/` 与 `docs/`。§4 的代码条目全部仍然有效；文档相关的看第 18 条。
+- **线上主入口**：`http://47.95.158.86`（公网 IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`，无域名无 HTTPS）。`https://www.fruitscope.cn`（Vercel）仍在运行，作为备用入口，两处指向同一后端。
+- 上一版交接卡（`d0a93bc`）之后共 **6 个提交**，本轮真正落地的是 `75e41f0`（21 个文件、+2198 / −306 行）：
+  - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
+  - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
+  - **界面重做**：政策速览（`StackCarousel` + `styles.css` 光晕/网格/动效）、政策图谱（`PolicyGraph.tsx` 全量重写为三列泳道）、经济学工作台（`.grid-3 > .card` 等高节奏）、OCR 入口（新组件 `ScanEntryCard.tsx`）。
+- 未完成项仍是**部署合规**（域名备案）、**运维**（备份与口令）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达门槛），不阻塞演示，阻塞"正式上线"。
+- **接手人注意**：`75e41f0` 之后没有任何未提交改动；本地、GitHub、服务器三处 HEAD 同为 `75e41f0`。§4 的代码条目全部有效。
 
 ## 3. 工作区与关键目录
 
@@ -44,7 +49,7 @@
 | `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` / `materials` 五份，带文号与时效） |
 | `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 29 个文件）、结构化结果（`structured/`）、分析报告、`pci_v2.json`、`rule_baseline.json`、`rule_diff.json`、`audit_chain.jsonl` |
 | `backend/pipelines/` | 采集清洗链路（中文数字归一化、条款切分、要素抽取） |
-| `backend/tests/` | **22 个 `.py`（21 个测试模块 + `__init__` + `fixtures/`）、205 项全部通过**（本次实测 3.64s） |
+| `backend/tests/` | **22 个 `.py`（21 个测试模块 + `__init__` + `fixtures/`）、206 项全部通过**（本次实测 8.73s） |
 | `frontend/src/pages/` | **17 个 `.tsx`**（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
 | `frontend/src/portal/` | **对外官网**（独立分包）：`PortalPage.tsx` + `sections/`（6 章）+ `components/` + `decor/TaxArt.tsx`（背景大图）+ `portal.css` |
 | `frontend/src/motion/` | 动效库（`motion.css` + `ScrollFX.tsx`）：横向滚动、固定叙事、逐字/乱码/流光等 |
@@ -97,9 +102,16 @@
     - **7.1 补写 M4—M6 与经济学曲线的定位关系**（M4 是 7.7 复杂度外部性在企业侧的镜像、M5 是 7.3 遵从曲线的不确定性版本、M6 是 7.2 拉弗曲线在家庭内部的重新分配）。
 19. **部署落地**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。服务器直连 GitHub 失败时走 `_push_bundle.py`（本机脚本，仓库外）。
 
+20. **IP 直连上线（`75e41f0`）**：`http://47.95.158.86` 直接访问完整平台。nginx 两站点并存——`tax-api`（`default_server`、`server_name _`，只反代 `/api/`）与 `tax-credit`（`server_name 47.95.158.86` 精确匹配 IP，`root /var/www/tax-credit`、`try_files $uri $uri/ /index.html` 回落前端路由、`/assets/` 长缓存、`index.html` no-cache、`/api/` 反代 `127.0.0.1:8000`）。前端 `VITE_API_BASE_URL` 留空走同源相对路径，因此无跨域。部署脚本 `deploy/_deploy_ip.py`（备份旧配置 → 递归上传 dist → 启用 → `nginx -t` → reload → 自检），幂等可重跑。
+21. **政策问答升级为三栏对话工作台**：左「会话列表」— 中「消息流」— 右「笔记本」。回答卡含结论、按文号合并后折叠的依据、折叠的适用条件、置信度徽标、复制、存笔记；等待分三段文案（检索规则库 → 整理依据 → 生成结论），因为 `qa/ask` 实测约 10 秒。小屏 <1180px 左右两栏变抽屉。
+22. **问答会话与笔记落库（`75e41f0`）**：`qa_sessions` / `qa_messages` / `qa_notes` 三表（`backend/app/models/qa.py`），`answer_json` 原样存结构化答案以还原完整回答卡；`qa.py` 八个接口（会话列表/新建/详情/删除、追加消息、笔记列表/新增/删除）。隔离靠 `CurrentUser` + 归属校验，别人的会话返回 **404 而非 403**（避免用状态码探测）。删会话时**显式级联删**消息与笔记——SQLite 默认不启用外键。首条用户消息自动把会话标题改成问题前 18 字。前端 `PolicyQA.tsx` 不再读写 localStorage。
+23. **政策图谱重写**：从"卡片中心发散的扇形连线"改为**三列泳道**（可享权益 / 规则库 / 政策原文），四个规则库各一个域色（青绿 176 / 砖红 20 / 靛蓝 222 / 琥珀 38），政策按真实挂靠关系排进泳道、连线水平出线不交叉。悬停高亮完整路径（政策 → 规则库 → 权益），其余淡出。**未挂靠的 21 份不进画布**，只在侧栏列出。修了一处数据误判：`edges` 里 `target` 有两种（`rule-*` 是挂靠，其余是**政策引用政策**），原实现把两类混为一谈，导致 29 份只渲染出 22 个节点。
+24. **政策速览视觉升级**：新增 `POLICY BRIEF` eyebrow；卡片圆角 22px、三层阴影、顶边渐变高光条；舞台三团彩色光晕（青绿 0.72 / 砖红 0.36 / 暖黄 0.26，`blur(48px)`）+ 三色各自动画（16s / 21s / 18s 漂移）；渐隐点阵网格；侧卡景深（降透明 + 轻模糊）替代暖白纱；数字下划线；区块底部渐变分隔线。**配色教训**：暖色面积过大整区发黄显脏，必须以主色为主、暖色点缀。
+25. **经济学工作台排版规整 + OCR 入口组件化**：`.grid-3 > .card` 改 flex column + `height:100%`，`.card-title` / `.seg-group` / `svg` / `.econ-big` / `p` 统一 margin 节奏，`.econ-source`（details）`margin-top:auto` 贴底，使同行卡片的"文献依据"按钮落在同一条线上（实测两行卡片高度分别 333 / 264 完全一致）。OCR 入口从一行文字链接改为独立卡片 `components/ScanEntryCard.tsx`（虚线边框 + 图标块 + 胶囊按钮 + 整卡可点 + 键盘可达）。
+
 ## 5. 进行中 / 未完成
 
-1. **域名备案未完成** → 后端只能用 `http://47.95.158.86` 经 Vercel 反代，跨境链路抖动会报 502 `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR`。卡在备案审批，不是代码问题。
+1. **域名备案仍未完成**（但已不阻塞使用）：主入口已改为 IP 直连 `http://47.95.158.86`，Vercel 那条跨境链路只作备用，抖动时才会出现 502 `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR`。备案下来后按 §6 第 1 条切域名 + 443 即可。**当前没有 HTTPS**，浏览器会显示"不安全"，答辩演示需提前说明或准备信任凭据。
 2. **PCI v2 效度仍未达标**：BT 分数与**旧 PCI** 的 Spearman 只有 **0.509**，与 `condition_density` 0.618、`definition_density` 0.589、`exception_density` 0.455、`concept_load` 0.403，而与 `clause_depth` 0.186、`numeric_density` 0.193、`reference_centrality` 0.055 几乎无关。自定门槛 0.6 仍未过。**另需注意**：两两胜负是由 5 位评分者的 1–10 分导出的，不是新的独立标注，因此 0.509 只能算"方法一致性"而非"构念效度"。29 份样本仍偏小。
 3. **规则库覆盖率低**（`engine/rule_audit.py` 实测）：29 份语料中规则型 19 份，**已建模仅 8 份（42.1%）**；量化要素 693 项中已建模 80 项（**11.5%**）。卡在"业务含义必须人工确认"，抽取器判断不了"50 万元"是门槛还是别的条件。
 4. **数据库无自动备份**：`/opt/tax-data/app.db` 单点，crontab 未配。卡在运维未排期。
@@ -110,16 +122,19 @@
 9. **政策长廊截图不全**：`frontend/public/policies/` 只有 7 张（`b-01/b-02/b-04/b-05/b-06/c-04/c-06`），长廊数据 12 条，差 5 张。卡在需逐页人工核对截图与文号。
 10. **账号安全**：服务器 root 口令曾在聊天中明文出现，尚未更换，也未改密钥登录。
 11. **用户系统缺口**：邮箱验证、找回密码均未实现（`README.md` 已注明留待后续）。
-12. **文档仍有两块没跟上**（《项目原理文档》已于 `d0a93bc` 升到 v1.3，这块已补齐）：① `README.md` 完全没有官网 / OCR / 政策监测 / 审计链 / 家庭优化 / 规则编译器章节，且第 81 行仍写"pytest 53 项"（实际 **205**）；② `docs/技术全景.md`、`docs/模型评估.md` 等过程文档没写规则编译器、审计链、时间窗、修复规划器四条新链路。**注意不要把这条当成"原理文档也落后"——原理文档已经是最新的了。**
+12. **文档仍有两块没跟上**（《项目原理文档》已于 `d0a93bc` 升到 v1.3，这块已补齐）：① `README.md` 完全没有官网 / OCR / 政策监测 / 审计链 / 家庭优化 / 规则编译器章节，且第 81 行仍写"pytest 53 项"（实际 **206**）；② `docs/技术全景.md`、`docs/模型评估.md` 等过程文档没写规则编译器、审计链、时间窗、修复规划器四条新链路。**注意不要把这条当成"原理文档也落后"——原理文档已经是最新的了。**
 13. **原理文档构建链很脆**（`d0a93bc` 才踩完）：`build/omml.py` 的公式转换有三处已知陷阱（嵌套 `\left…\right`、非 raw 字符串的转义污染、未登记的宏），见 §10 第 22—24 条。改 `sec_*.py` 里的任何公式后，**必须重跑构建并用 OMML 残留扫描验证**，不能只看 PDF 截图或 `get_text()`。
+
+14. **问答同步仍有边界**：会话与笔记已落库、可跨设备；但**回答本身不做缓存**，同一问题每次都要重跑 `qa/ask`（约 10 秒）。若要提速可加"问题指纹 → 答案"缓存，但必须带上规则版本号，否则政策变了会返回旧答案。
+15. **政策图谱的 21 份未挂靠政策没有详情入口**：目前只在右栏列表里显示 id 与标题，点不进去；`cites`（政策引用政策）关系只画了极淡虚线弧，没有可读的"谁引用了谁"面板。
 
 ## 6. 下一步（按优先级）
 
-1. **止血安全与数据**：换 root 口令 + 改密钥登录；给 `/opt/tax-data/app.db` 配每日 3:00 备份并**验证能恢复**（只备份不验证等于没备份）。
-2. **给 `/audit/*` 加登录门禁**：五个接口统一挂 `CurrentUser`，避免审计链接口裸奔（改动小，风险最低的合规修补）。
-3. **解除 502 根因**：备案通过后把 `api.fruitscope.cn` A 记录指向 `47.95.158.86`，`certbot --nginx -d api.fruitscope.cn` 签证书，再把 `vercel.json` 与 `frontend/vercel.json` 的 destination 换成 `https://api.fruitscope.cn/api/:path*`，去掉绕行。
+1. **备案后切域名 + HTTPS**：`api.fruitscope.cn` A 记录指向 `47.95.158.86` → `certbot --nginx -d api.fruitscope.cn` → 把 `nginx-tax-credit.conf` 的 `server_name` 换成域名并加 443 → Vercel 的 `rewrites` destination 同步换掉。**在此之前 `http://` 明文传输，登录口令会裸奔**，演示环境可接受、正式环境不可。
+2. **止血安全与数据**：换 root 口令 + 改密钥登录；给 `/opt/tax-data/app.db` 配每日 3:00 备份并**验证能恢复**（只备份不验证等于没备份）。
+3. **给 `/audit/*` 加登录门禁**：五个接口统一挂 `CurrentUser`，避免审计链接口裸奔（改动小，风险最低的合规修补）。
 4. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
-5. **补文档缺口**：`README.md` 补官网 / 审计链 / 家庭优化 / 规则编译器章节并把测试数改 **205**；`docs/技术全景.md` 补 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
+5. **补文档缺口**：`README.md` 补官网 / 审计链 / 家庭优化 / 规则编译器章节并把测试数改 **206**；`docs/技术全景.md` 补 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
 6. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
 7. **PCI v2 效度**：明确"与旧 PCI 相关"和"与人工评分相关"是两件不同的事，重新做一次独立人工标注再谈门槛；不要把 0.509 写成"效度达标"。
 8. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
@@ -128,13 +143,19 @@
 
 | 文件路径 | 作用 | 是否可改 | 注意事项 |
 |---|---|---|---|
-| `README.md` | 对外总说明、定位、模型结论 | 可改 | **数字过时**：写"pytest 53 项"（实际 205），且**完全没有官网 / 审计链 / 家庭优化章节** |
+| `README.md` | 对外总说明、定位、模型结论 | 可改 | **数字过时**：写"pytest 53 项"（实际 206），且**完全没有官网 / 审计链 / 家庭优化章节** |
 | `DEPLOY.md` | 部署手册 | 可改 | 前半是通用模板（路径 `/srv` 与 `game-1.git` 都已过时），**第四节才是真实部署**（`/opt`）；第七节是政策监测 timer |
 | `HANDOFF.md` | 本交接卡 | 可改 | 交接完成后由接手人更新 |
 | `backend/app/core/config.py` | 配置中心（端口/CORS/LLM/SMS/OCR/PNA） | 可改 | 环境变量名必须保留 `AliasChoices` 双名兼容；`app_version` 目前 `0.2.0` |
 | `backend/app/core/db.py` | 建表 + 手写轻量迁移 `_migrate_lightweight()` | **谨慎** | 不是 Alembic。新增字段（含 `HouseholdProfile`）必须同步加 DDL，否则线上 500 |
 | `backend/app/core/ocr.py` | 百度 OCR 客户端 | 可改 | 密钥在 `backend/.env`；**没有 mock 驱动**（已刻意删除），`none` 按未开通处理 |
-| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**205 项**） |
+| `backend/app/models/qa.py` | 问答会话 / 消息 / 笔记三表 | 可改 | 新增字段要同步 `_migrate_lightweight()`；删会话的级联删写在路由里，不靠外键 |
+| `backend/app/api/v1/qa.py` | 问答 + 会话与笔记共 8 个接口 | 可改 | 会话归属校验返回 **404 而非 403**；`answer_json` 原样存结构化答案以还原回答卡 |
+| `frontend/src/pages/PolicyQA.tsx` | 问答三栏工作台 | 可改 | 服务端存储，已不再使用 localStorage；发消息要先落 user 消息再调 ask |
+| `frontend/src/components/ScanEntryCard.tsx` | OCR 入口卡（独立组件） | 可改 | 与 `ProfileForm` 配合；展开后渲染 `OcrImport` |
+| `deploy/nginx-tax-credit.conf` | IP 直连的 nginx 站点 | 改后必须 `nginx -t` | **不能带 `default_server`**，否则与 `tax-api` 冲突报 duplicate |
+| `deploy/_deploy_ip.py` | 前端 dist + nginx 一键部署 | 可改 | 幂等可重跑；SFTP `mkdir` 前要先 `stat`，否则已存在目录报错 |
+| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**206 项**） |
 | `backend/engine/rules/compiler.py` | 规则编译器（AST 白名单 + 校验和） | **谨慎** | 白名单是安全边界：**不要为了图方便放开函数调用/属性访问/下标**，那等于让规则 JSON 变成任意代码执行入口 |
 | `backend/runtime/audit.py` | 可审计证据链 | **谨慎** | 只存哈希不存原始涉税数据；改 `_record_hash` 的字段集合会让**历史链全部失效** |
 | `backend/engine/credit_impact.py` | 修复档位→可退税额的换算 | 可改 | 档位表已改由 `rules/credit_rules.json` 驱动，别再写死 |
@@ -179,7 +200,7 @@
 
 - **必须遵守的规则**
   - 业务规则口径：住房租金必须**显式勾选** `has_housing_rent`，不得"没房贷=在租房"（曾导致空档案算出 18000 元）。
-  - 提交前 `pytest -q` 必须全绿（**当前 205 passed**）。
+  - 提交前 `pytest -q` 必须全绿（**当前 206 passed**）。
   - 改 `frontend/src` 后 `npm run build` 必须过（含 `tsc -b`）。
   - 线上更新只走 `git push origin main`（Vercel 自动构建前端）+ 服务器 `/opt/deploy.sh`（后端），不要手工改服务器文件。
   - 规则 JSON 里**只能写表达式**，不能写任何可执行代码；编译器的 AST 白名单是安全边界，不要放宽。
@@ -260,6 +281,27 @@ DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe _push
 MSYS_NO_PATHCONV=1 DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe _dep.py "/opt/deploy.sh"
 ```
 
+**IP 直连部署（改了前端就重跑，幂等）**：
+
+```bash
+cd D:/qing_zhuomian_/草稿区/1/tax-credit-agent/frontend && VITE_API_BASE_URL= npm run build
+DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe deploy/_deploy_ip.py
+curl -s http://47.95.158.86/api/v1/health   # 期望 {"status":"ok",...}
+```
+
+**服务器与 GitHub 对齐（服务器连不上 GitHub 时）**：
+
+```bash
+# 本机：只打包增量
+git bundle create _update.bundle <服务器当前HEAD>..main
+# sftp 传到服务器 /tmp/update.bundle，然后：
+cd /opt/tax-credit-agent \
+  && git fetch /tmp/update.bundle main:refs/heads/_incoming \
+  && git reset --hard _incoming && git branch -D _incoming
+systemctl restart tax-api && sleep 3
+# 注意：fetch 失败时绝不要直接 git reset --hard origin/main（见 §10 第 28 条）
+```
+
 ## 10. 已知问题与坑
 
 1. **两个 git remote**：`origin` → `github.com/qing1989620/balance-tool.git`（**用户已明确：只推这个**），`game` → `game-1.git` 是历史遗留，`DEPLOY.md` 前半模板里的 `game-1.git` 是过时写法，别照抄。**服务器实际拉哪个 → 待确认**。
@@ -295,6 +337,12 @@ MSYS_NO_PATHCONV=1 DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scrip
     - 正确做法：拆 `word/document.xml` 里的 `<m:oMath>` 块、拼 `<m:t>` 文本，再搜残留宏名（`ight` / `othing` / `varnothing` / `mathrm` / `frac` / `subseteq`）和 <0x20 的控制字符。当前基线是 **592 块、零残留**，任何改动后都要回到这个数。
     - 另：`ViewImage` 对**同名同尺寸**的图有缓存，重截图要换文件名，否则看到的是上一张。
 25. **`\tfrac` 之类的宏没登记就会原样输出**：`omml.py` 的 `SYMBOL` / 结构分支是白名单式的，`\tfrac` 曾经未支持（BT 的 MM 迭代公式直接显示成 `tfrac{12`）。加公式前先确认宏在不在表里；漏了不会报错，只会静默输出字面文本。
+
+26. **CSS 变量名写错会让 SVG 变成黑色方块**：项目里白底变量是 `--color-surface`（值为 `0 0% 100%`，用时要写 `hsl(var(--color-surface))`）。本轮误写成不存在的 `var(--surface)`，`background` 失效还能被父级白底掩盖，但 SVG 的 `fill` 拿不到值会**退化成黑色**，整个图谱卡片全黑。改 SVG 颜色前先确认变量真实名字。
+27. **本地反代不转发 POST body 会让所有 POST 变 422**：用 Python `BaseHTTPRequestHandler` 做截图用反代时，必须先从 `Content-Length` 读 `rfile` 再转发；漏了这一步，后端收到的 body 是 null，报 `{"detail":[{"type":"missing","loc":["body"]}]}`，看起来像前端没传参。同理 `http.server` 对 POST 不处理会返回 501。
+28. **服务器 `git fetch` 失败时绝不能 `git reset --hard origin/main`**：服务器上 `origin/main` 是**上次 fetch 成功时的陈旧引用**，reset 会把工作树**回退**到那个旧提交（本轮就这么把刚 sftp 覆盖的三个文件退回旧版，接口立刻 502）。正确做法是走 §9 的 bundle 路径，`git fetch <bundle> main:refs/heads/_incoming` 成功后再 reset。
+29. **`systemctl restart tax-api` 之后立刻 curl 会拿到 502**：uvicorn 还没起监听，nginx 反代 8000 失败。等 2—3 秒再探测；判断"是否真挂了"要看 `journalctl -u tax-api` 有没有 `Application startup complete`。
+30. **政策速览的光晕配色比例**：暖黄面积过大（640×340、透明度 0.45）会把整块舞台染黄发闷，正确配比是**青绿为主（0.72）、砖红次之（0.36）、暖黄只做点缀（0.26、面积压到 520×300）**。改配色后务必用 1440 宽度截图复核，不要凭想象。
 
 ## 11. 新账号接手注意事项
 
@@ -337,6 +385,9 @@ MSYS_NO_PATHCONV=1 DEPLOY_PASS=xxx D:/qing_zhuomian_/草稿区/1/.venv-tax/Scrip
 - [ ] PCI v2 的 0.509（BT vs 旧 PCI）应如何对外表述：是"方法一致性"还是"效度"？文档口径需统一，不能含糊成"效度已达 0.51"。
 - [ ] 项目性质与验收标准（课程作业 / 大创 / 竞赛）及截止时间，仓库内无记录。
 - [ ] 百度 OCR 免费额度（1000 次/月）何时耗尽、超额后是否切 `http` 驱动。
-- [ ] **`d0a93bc` 与 `463a1f2` 都还没 push 到 `origin`**（本地领先远程 2 个提交）。是否需要推送、以及推送后是否需要跑 `/opt/deploy.sh`（本次是纯文档 + `build/` 改动，**不影响线上运行**，可不部署）。
+- [x] ~~`d0a93bc` 与 `463a1f2` 还没 push~~ —— 已在 `75e41f0` 一并推送，本地 / GitHub / 服务器三处 HEAD 一致。
+- [ ] **HTTPS 何时能上**：现在 `http://47.95.158.86` 是明文，登录口令与 token 在链路上可见。备案下来前若要给评委演示，是否接受明文，或是否需要先用自签证书过渡。
+- [ ] **问答是否需要答案缓存**：同一问题每次都跑 10 秒。若加缓存，键必须是「问题指纹 + 规则版本」，否则政策更新后会返回旧答案。
+- [ ] **政策图谱 21 份未挂靠政策要不要给详情入口**：现在只在侧栏列 id 与标题，点了没下文。
 - [ ] 《项目原理文档》是否要加一节"官网信息架构"（目前 19 章里没有官网 / 前端工程之外的介绍，只在第 15 章讲了前端工程本身）。
 - [ ] 文档 v1.3 里"六个模型"的表述是否要与 `README.md`、官网文案统一（多处仍写"三个模型"，对外口径需一致）。
