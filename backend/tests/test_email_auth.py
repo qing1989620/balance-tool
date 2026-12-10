@@ -176,3 +176,18 @@ def test_invalid_email_is_rejected(client: TestClient) -> None:
         json={"email": "not-an-email", "purpose": "login"},
     )
     assert response.status_code == 400
+
+
+def test_password_login_accepts_username_or_email(client: TestClient) -> None:
+    result = _register(client)
+    by_username = client.post(
+        "/api/v1/auth/login",
+        json={"username": "alice", "password": "abc12345"},
+    )
+    assert by_username.status_code == 200, by_username.text
+    by_email = client.post(
+        "/api/v1/auth/login",
+        json={"username": "user@example.com", "password": "abc12345"},
+    )
+    assert by_email.status_code == 200, by_email.text
+    assert by_email.json()["user"]["id"] == by_username.json()["user"]["id"]

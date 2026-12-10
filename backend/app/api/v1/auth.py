@@ -215,6 +215,21 @@ def _issue_email_code(
     return body
 
 
+def _find_login_user(db: Session, identifier: str) -> User | None:
+    """登录标识：带 @ 按邮箱找，否则按用户名找。
+
+    邮箱格式不合法时返回 None，让外层统一报"账号或密码错误"，
+    不通过 400/401 的差异暴露"这是不是邮箱"。
+    """
+    if "@" in identifier:
+        try:
+            email = mailer.normalize_email(identifier)
+        except mailer.EmailError:
+            return None
+        return find_user_by_email(db, email)
+    return find_user_by_username(db, identifier)
+
+
 def _user_payload(user: User) -> dict[str, Any]:
     return {
         "id": user.id,
@@ -295,13 +310,13 @@ def register(payload: RegisterIn, request: Request, db: Annotated[Session, Depen
 
 @router.post("/login")
 def login(payload: LoginIn, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
-    username = payload.username.strip().lower()
-    user = find_user_by_username(db, username)
+    identifier = payload.username.strip().lower()
+    user = _find_login_user(db, identifier)
 
     if user is None or not verify_password(payload.password, user.password_hash):
-        _log(db, user.id if user else None, "login_failed", f"username={username}", _client_ip(request))
+        _log(db, user.id if user else None, "login_failed", f"account={identifier}", _client_ip(request))
         db.commit()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="账号或密码错误")
 
     if not user.is_active:
         raise HTTPException(status_code=403, detail="账号已停用")
@@ -309,7 +324,7 @@ def login(payload: LoginIn, request: Request, db: Annotated[Session, Depends(get
     user.last_login_at = utcnow()
     token = new_token()
     db.add(UserSession(token=token, user_id=user.id, expires_at=session_expiry()))
-    _log(db, user.id, "login", f"username={username}", _client_ip(request))
+    _log(db, user.id, "login", f"account={identifier}", _client_ip(request))
     db.commit()
 
     return {

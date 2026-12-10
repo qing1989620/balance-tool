@@ -97,6 +97,17 @@ EOF
 
 QQ/163 邮箱需要先在网页端开启 SMTP 并生成授权码；企业邮箱把 host/port 换成服务商给的地址。改完 `sudo systemctl restart tax-api`，用注册页实测收信。
 
+**管理后台（/admin）**：首次启动时用下面两行种子管理员；建好后改这里不会重置已有密码。
+
+```bash
+cat >> .env <<'EOF'
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=换成强密码
+EOF
+```
+
+**HTTPS（备案前的过渡）**：`deploy/_deploy_ip.py` 会在 `/etc/nginx/ssl` 下生成一张 **IP 自签证书**（SAN=47.95.158.86，10 年），nginx 同时监听 80/443。`https://47.95.158.86` 链路是 TLS 加密的，但浏览器会提示"不安全"，需要点"继续访问"；备案后用 `certbot` 换正式证书，nginx 配置不用改。
+
 **注意**：`DATABASE_URL` 留空时，代码会用 `backend/data/app.db`（服务器上是持久的）。如果要上 Postgres：
 
 ```bash
