@@ -498,6 +498,25 @@ export interface SmsSendResult {
   dev_note?: string;
 }
 
+/** 邮箱验证码发送结果。dev_code 只在 DEBUG + EMAIL_DEV_MODE 下出现。 */
+export interface EmailSendResult {
+  sent: boolean;
+  email: string;
+  ttl_seconds: number;
+  resend_after: number;
+  dev_code?: string;
+  dev_note?: string;
+}
+
+/** 认证接口返回的用户信息（邮箱字段为后加，老接口可能没有）。 */
+export interface AuthUserDto {
+  id: string;
+  username: string;
+  display_name: string;
+  email?: string | null;
+  email_verified?: boolean;
+}
+
 /** 规则库里的扣分指标与修复规则（口径唯一来源，前端不另写一份）。 */
 export interface CreditIndicators {
   meta: { rule_set?: string; version?: string; source?: string; verified_at?: string; effective_from?: string };

@@ -33,6 +33,9 @@ class User(Base):
     # 手机号可空：老账号与"用户名+密码"注册的用户没有手机号。
     # 唯一性靠唯一索引保证（SQLite 允许多个 NULL，正好满足"可空且唯一"）。
     phone: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    # 邮箱同样可空；email_verified_at 非空才代表"已验证"，可用于找回密码。
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True, unique=True, index=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -51,6 +54,27 @@ class PhoneCode(Base):
     phone: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
     code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     purpose: Mapped[str] = mapped_column(String(16), default="login")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    ip: Mapped[str] = mapped_column(String(45), default="")
+
+
+class EmailCode(Base):
+    """邮箱验证码。
+
+    和 PhoneCode 一样只存哈希；purpose 区分注册/登录/绑定/重置。
+    绑定邮箱的码额外带 user_id，防止 A 账号用 B 账号的码绑定。
+    """
+
+    __tablename__ = "email_codes"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(254), index=True, nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(12), default="login")
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

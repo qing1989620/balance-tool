@@ -40,6 +40,8 @@ import type {
   RatingsResult,
   ValidationResult,
   EconResult,
+  EmailSendResult,
+  AuthUserDto,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -276,20 +278,42 @@ export const api = {
   graph: () => request<GraphResult>("/analysis/graph"),
   // ---- 认证 ----
   // 认证类一律用短超时：链路挂住时要快速失败并允许重试，而不是让用户干等。
-  register: (username: string, password: string, displayName = "") =>
-    post<{ token: string; user: { id: string; username: string; display_name: string } }>(
+  register: (username: string, password: string, displayName = "", email = "", code = "") =>
+    post<{ token: string; user: AuthUserDto }>(
       "/auth/register",
-      { username, password, display_name: displayName },
+      { username, password, display_name: displayName, email, code },
       { timeoutMs: AUTH_TIMEOUT_MS }
     ),
   login: (username: string, password: string, onRetry?: RetryHook) =>
-    post<{ token: string; user: { id: string; username: string; display_name: string } }>(
+    post<{ token: string; user: AuthUserDto }>(
       "/auth/login",
       { username, password },
       { timeoutMs: AUTH_TIMEOUT_MS, onRetry }
     ),
   logout: () => post<{ status: string }>("/auth/logout", {}),
-  me: () => request<{ id: string; username: string; display_name: string }>("/auth/me"),
+  me: () => request<AuthUserDto & { created_at?: string; last_login_at?: string }>("/auth/me"),
+  sendEmail: (email: string, purpose: "register" | "login" | "reset") =>
+    post<EmailSendResult>("/auth/email/send", { email, purpose }, { timeoutMs: AUTH_TIMEOUT_MS }),
+  emailLogin: (email: string, code: string, onRetry?: RetryHook) =>
+    post<{ token: string; user: AuthUserDto; created: boolean }>(
+      "/auth/email/login",
+      { email, code },
+      { timeoutMs: AUTH_TIMEOUT_MS, onRetry }
+    ),
+  sendBindEmail: (email: string) =>
+    post<EmailSendResult>("/auth/email/bind/send", { email }, { timeoutMs: AUTH_TIMEOUT_MS }),
+  bindEmail: (email: string, code: string) =>
+    post<{ status: string; email: string; email_verified: boolean }>(
+      "/auth/email/bind",
+      { email, code },
+      { timeoutMs: AUTH_TIMEOUT_MS }
+    ),
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    post<{ status: string; sessions_revoked: boolean }>(
+      "/auth/email/reset",
+      { email, code, new_password: newPassword },
+      { timeoutMs: AUTH_TIMEOUT_MS }
+    ),
   /** 登录前的链路预检：比让用户填完密码才发现连不上更友好。 */
   health: (onRetry?: RetryHook) =>
     request<{ status: string }>("/health", { timeoutMs: 4_000, onRetry }),

@@ -28,7 +28,7 @@ tax-credit-agent/
 │   ├── engine/                   # 确定性计算引擎（纯函数）
 │   ├── rules/                    # 政策规则库（JSON，带文号/时效）
 │   ├── runtime/                  # 工具注册、权限、trace、任务状态
-│   ├── tests/                    # 引擎回归测试（14 项）
+│   ├── tests/                    # 后端回归测试（当前 213 项）
 │   ├── requirements.txt
 │   ├── .env.example
 │   └── pytest.ini
@@ -78,7 +78,7 @@ tax-credit-agent/
 
 ```powershell
 cd backend
-python -m pytest -q   # 53 项：引擎 14 + 时点决策 7 + 模型 8 + 数据管道 24
+python -m pytest -q   # 当前 213 项：引擎、时点、模型、数据管道、审计链、邮箱认证
 ```
 
 ## 前后端约定
@@ -199,7 +199,7 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 
 ## 用户系统（C 端）
 
-用户名 + 密码注册登录，数据按用户隔离。邮箱验证、找回密码留待后续。
+用户名 + 密码注册登录，数据按用户隔离。注册需邮箱验证；支持邮箱验证码登录、登录后绑定/更换邮箱、邮箱找回密码。
 
 | 项 | 实现 |
 |---|---|
@@ -238,6 +238,32 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 服务商在 `backend/app/core/sms.py` 里隔离成驱动，`SMS_PROVIDER` 可取 `none / mock / http / aliyun`。
 **本地演示**把 `.env` 改成 `SMS_PROVIDER=mock` + `SMS_DEV_MODE=true`，验证码会直接显示在页面提示里；
 **生产必须 `SMS_DEV_MODE=false`**，否则等于把任意手机号的验证码公开返回。
+
+### 邮箱验证与找回密码
+
+`EMAIL_PROVIDER=none | smtp`，未配置时相关接口明确返回 503，不会假装发送成功。
+
+| 场景 | 接口 | 行为 |
+|---|---|---|
+| 注册验证 | `POST /auth/email/send`（purpose=register）+ `POST /auth/register` | 必须带邮箱与验证码；验证通过才建号 |
+| 验证码登录 | `POST /auth/email/send`（purpose=login）+ `POST /auth/email/login` | 邮箱未注册时自动建号，与手机验证码登录一致 |
+| 绑定/更换邮箱 | `POST /auth/email/bind/send` + `POST /auth/email/bind` | 需登录；新邮箱收码验证后生效 |
+| 找回密码 | `POST /auth/email/send`（purpose=reset）+ `POST /auth/email/reset` | 重置后撤销该账号全部旧会话 |
+
+SMTP 配置（QQ/163/企业邮箱均可）：
+
+```ini
+EMAIL_PROVIDER=smtp
+EMAIL_SMTP_HOST=smtp.qq.com
+EMAIL_SMTP_PORT=465
+EMAIL_SMTP_USER=your@qq.com
+EMAIL_SMTP_PASSWORD=SMTP授权码        # 不是登录密码
+EMAIL_SMTP_FROM=your@qq.com
+EMAIL_SMTP_SSL=true
+EMAIL_SMTP_STARTTLS=false
+```
+
+防护：验证码只存 scrypt 哈希、5 分钟过期、一次一用；同一邮箱 60 秒重发间隔、每日 10 条、单码最多试 5 次。`EMAIL_DEV_MODE` 仅本地调试可用，且必须同时 `DEBUG=true` 才会随响应返回验证码。
 
 ### 时间线与报告
 
@@ -435,7 +461,7 @@ API：`GET /api/v1/analysis/pci`、`POST /api/v1/analysis/plan`、`GET /api/v1/a
 | 工具权限 | 三级风险分级，`dangerous` 需审批且限管理员 |
 | 记忆与状态 | 会话上下文 + JSON checkpoint |
 | 可观测 | 每次引擎调用产生 span，可落盘回放 |
-| 可评测 | 14 项引擎回归测试 |
+| 可评测 | 213 项后端回归测试 |
 | 网关 | 未实现；`TenantContext` 已预留多租户 |
 
 ## 三条不能破的边界

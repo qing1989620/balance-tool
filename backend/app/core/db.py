@@ -140,6 +140,9 @@ def _migrate_lightweight() -> None:
         ("user_profiles", "has_housing_rent", "BOOLEAN DEFAULT 0 NOT NULL"),
         # 手机号验证码登录上线时新增；老库不会自动加列，漏了这里线上必 500
         ("users", "phone", "VARCHAR(20)"),
+        # 邮箱验证上线时新增；email_verified_at 为空表示"填了但没验证"
+        ("users", "email", "VARCHAR(254)"),
+        ("users", "email_verified_at", "DATETIME"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in pending:
@@ -151,5 +154,11 @@ def _migrate_lightweight() -> None:
             text(
                 "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_phone_unique ON users(phone) "
                 "WHERE phone IS NOT NULL"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_unique ON users(email) "
+                "WHERE email IS NOT NULL"
             )
         )

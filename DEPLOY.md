@@ -75,6 +75,28 @@ EOF
 chmod 600 .env
 ```
 
+**邮箱验证（注册 / 验证码登录 / 找回密码）**：默认未开通，相关接口会明确返回 503。配置 SMTP 后追加：
+
+```bash
+cat >> .env <<'EOF'
+EMAIL_PROVIDER=smtp
+EMAIL_SMTP_HOST=smtp.qq.com
+EMAIL_SMTP_PORT=465
+EMAIL_SMTP_USER=your@qq.com
+EMAIL_SMTP_PASSWORD=你的SMTP授权码   # 不是邮箱登录密码
+EMAIL_SMTP_FROM=your@qq.com
+EMAIL_SMTP_SSL=true
+EMAIL_SMTP_STARTTLS=false
+EMAIL_CODE_TTL_SECONDS=300
+EMAIL_RESEND_INTERVAL_SECONDS=60
+EMAIL_DAILY_LIMIT_PER_ADDRESS=10
+EMAIL_REQUIRE_FOR_REGISTER=true
+EMAIL_DEV_MODE=false
+EOF
+```
+
+QQ/163 邮箱需要先在网页端开启 SMTP 并生成授权码；企业邮箱把 host/port 换成服务商给的地址。改完 `sudo systemctl restart tax-api`，用注册页实测收信。
+
 **注意**：`DATABASE_URL` 留空时，代码会用 `backend/data/app.db`（服务器上是持久的）。如果要上 Postgres：
 
 ```bash

@@ -1401,6 +1401,21 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
   border: none; background: none; color: hsl(var(--color-primary-ink));
   font-size: 12.5px; text-decoration: underline; padding: 0 2px;
 }
+.login-switch-sep { margin: 0 6px; color: var(--ink-3); }
+
+/* ---------- 邮箱绑定 ---------- */
+.email-bind { margin-bottom: var(--space-section); }
+.email-bind .card-title { align-items: center; gap: 8px; }
+.email-bind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.email-bind-row strong { font-size: 14px; }
+.email-bind .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.email-bind .code-row { align-items: stretch; }
 .login-note {
   margin-top: 6px; padding-top: 12px;
   border-top: 1px solid hsl(var(--color-border-soft));
@@ -3467,6 +3482,9 @@ a.btn-ghost {
   .kg-legend { gap: 8px; }
   .rep-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 720px) {
+  .email-bind .form-grid { grid-template-columns: 1fr; }
+}
 @media print {
-  .ocr-box, .kg-toolbar, .rep-toolbar { display: none; }
+  .ocr-box, .kg-toolbar, .rep-toolbar, .email-bind { display: none; }
 }

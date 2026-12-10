@@ -7,6 +7,7 @@ import type {
   TimelineItem,
 } from "../types";
 import { Metric, yuan } from "../components/Field";
+import EmailBindCard from "../components/EmailBindCard";
 import { Reveal, SplitText, Stagger } from "../motion";
 
 const EMPTY: CProfile = {
@@ -97,6 +98,8 @@ export default function CPortal({ displayName }: { displayName: string }) {
       </div>
 
       {error ? <div className="callout bad">接口异常：{error}</div> : null}
+
+      <EmailBindCard />
 
       <div className="grid grid-2">
         <div className="card">

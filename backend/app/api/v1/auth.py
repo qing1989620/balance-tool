@@ -10,16 +10,22 @@
 from __future__ import annotations
 
 import re
+import secrets
 from datetime import datetime, timezone
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api.auth_deps import CurrentUser, find_user_by_username, get_user_session
-from app.core import sms
+from app.api.auth_deps import (
+    CurrentUser,
+    find_user_by_email,
+    find_user_by_username,
+    get_user_session,
+)
+from app.core import mailer, sms
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import (
@@ -32,7 +38,7 @@ from app.core.security import (
     verify_code,
     verify_password,
 )
-from app.models.user import AuditLog, PhoneCode, User, UserSession
+from app.models.user import AuditLog, EmailCode, PhoneCode, User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -45,6 +51,10 @@ class RegisterIn(BaseModel):
     username: str = Field(min_length=3, max_length=32)
     password: str = Field(min_length=8, max_length=64)
     display_name: str = Field(default="", max_length=40)
+    # 默认必须邮箱验证（EMAIL_REQUIRE_FOR_REGISTER=true）；
+    # 字段保留默认值，仅为兼容关闭该开关的旧客户端。
+    email: str = Field(default="", max_length=254)
+    code: str = Field(default="", max_length=8)
 
 
 class LoginIn(BaseModel):
@@ -61,6 +71,31 @@ class SmsLoginIn(BaseModel):
     code: str = Field(min_length=4, max_length=8)
 
 
+class EmailSendIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    purpose: Literal["register", "login", "reset"] = "login"
+
+
+class EmailLoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=4, max_length=8)
+
+
+class EmailBindSendIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class EmailBindIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=4, max_length=8)
+
+
+class EmailResetIn(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=4, max_length=8)
+    new_password: str = Field(min_length=8, max_length=64)
+
+
 def _normalize_phone(raw: str) -> str:
     """只接受中国大陆 11 位手机号。带 +86 / 空格 / 横线的一并清掉。"""
     digits = re.sub(r"\D", "", raw or "")
@@ -73,6 +108,121 @@ def _normalize_phone(raw: str) -> str:
 
 def _mask(phone: str) -> str:
     return phone[:3] + "****" + phone[-4:]
+
+
+def _normalize_email(raw: str) -> str:
+    try:
+        return mailer.normalize_email(raw)
+    except mailer.EmailError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _mask_email(email: str) -> str:
+    return mailer.mask_email(email)
+
+
+def _latest_email_code(db: Session, email: str, purpose: str, user_id: str | None = None) -> EmailCode | None:
+    stmt = select(EmailCode).where(
+        EmailCode.email == email,
+        EmailCode.purpose == purpose,
+        EmailCode.used_at.is_(None),
+    )
+    if user_id is not None:
+        stmt = stmt.where(EmailCode.user_id == user_id)
+    return db.execute(stmt.order_by(EmailCode.created_at.desc()).limit(1)).scalar_one_or_none()
+
+
+def _consume_email_code(
+    db: Session,
+    email: str,
+    purpose: str,
+    code: str,
+    user_id: str | None = None,
+) -> EmailCode:
+    """校验并消费一条邮箱验证码；失败抛 400/429，成功标记 used_at。"""
+    record = _latest_email_code(db, email, purpose, user_id)
+    if record is None:
+        raise HTTPException(status_code=400, detail="验证码无效，请重新获取")
+    if record.attempts >= MAX_CODE_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="该验证码尝试次数过多，请重新获取")
+    if record.expires_at and _as_utc(record.expires_at) < mailer.now():
+        raise HTTPException(status_code=400, detail="验证码已过期，请重新获取")
+
+    if not verify_code(code.strip(), record.code_hash):
+        record.attempts += 1
+        db.commit()
+        raise HTTPException(status_code=401, detail="验证码不正确")
+
+    record.used_at = utcnow()
+    return record
+
+
+def _issue_email_code(
+    db: Session,
+    email: str,
+    purpose: str,
+    ip: str,
+    user_id: str | None = None,
+) -> dict[str, Any]:
+    """发码：限频 → 发信 → 落库。未配置 SMTP 时明确 503。"""
+    if not settings.email_enabled:
+        raise HTTPException(
+            status_code=503,
+            detail="邮箱服务尚未开通，请联系管理员配置 SMTP 后再试。",
+        )
+
+    last = _latest_email_code(db, email, purpose, user_id)
+    left = mailer.cooldown_left(last.created_at if last else None)
+    if left > 0:
+        raise HTTPException(status_code=429, detail=f"发送太频繁，请 {left} 秒后再试")
+
+    # 同一邮箱所有用途合并计数，避免换 purpose 绕过日上限
+    stamps = db.execute(select(EmailCode.created_at).where(EmailCode.email == email)).scalars().all()
+    today = mailer.now().date()
+    sent_today = sum(1 for stamp in stamps if stamp and _as_utc(stamp).date() == today)
+    if sent_today >= settings.email_daily_limit_per_address:
+        raise HTTPException(status_code=429, detail="该邮箱今日验证码发送次数已达上限，请明天再试")
+
+    code = mailer.generate_code()
+    try:
+        mailer.send(email, code, purpose)
+    except mailer.EmailError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    db.add(
+        EmailCode(
+            email=email,
+            code_hash=hash_code(code),
+            purpose=purpose,
+            user_id=user_id,
+            expires_at=mailer.ttl_deadline(),
+            ip=ip,
+        )
+    )
+    _log(db, user_id, f"email_send_{purpose}", f"email={_mask_email(email)}", ip)
+    db.commit()
+
+    body: dict[str, Any] = {
+        "sent": True,
+        "email": _mask_email(email),
+        "ttl_seconds": settings.email_code_ttl_seconds,
+        "resend_after": settings.email_resend_interval_seconds,
+    }
+    # 与短信同样的双开关：只有 DEBUG + EMAIL_DEV_MODE 才可能回码
+    if settings.email_dev_mode and settings.debug:
+        body["dev_code"] = code
+        body["dev_note"] = "当前为本地调试模式，验证码由服务端直接返回"
+    return body
+
+
+def _user_payload(user: User) -> dict[str, Any]:
+    return {
+        "id": user.id,
+        "username": user.username,
+        "display_name": user.display_name,
+        "email": user.email,
+        "email_verified": bool(user.email_verified_at),
+    }
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -106,10 +256,26 @@ def register(payload: RegisterIn, request: Request, db: Annotated[Session, Depen
     if find_user_by_username(db, username):
         raise HTTPException(status_code=409, detail="用户名已被占用")
 
+    email = ""
+    if payload.email.strip():
+        email = _normalize_email(payload.email)
+        if find_user_by_email(db, email):
+            raise HTTPException(status_code=409, detail="该邮箱已被注册，请直接登录或找回密码")
+
+    if settings.email_require_for_register:
+        if not email or not payload.code.strip():
+            raise HTTPException(status_code=400, detail="请先填写邮箱并获取验证码")
+
+    # 用户名/邮箱检查通过后才消费验证码，避免用户改个用户名就浪费一条码
+    if email and payload.code.strip():
+        _consume_email_code(db, email, "register", payload.code)
+
     user = User(
         username=username,
         password_hash=hash_password(payload.password),
         display_name=payload.display_name.strip() or username,
+        email=email or None,
+        email_verified_at=utcnow() if email else None,
         last_login_at=utcnow(),
     )
     db.add(user)
@@ -117,13 +283,13 @@ def register(payload: RegisterIn, request: Request, db: Annotated[Session, Depen
 
     token = new_token()
     db.add(UserSession(token=token, user_id=user.id, expires_at=session_expiry()))
-    _log(db, user.id, "register", f"username={username}", _client_ip(request))
+    _log(db, user.id, "register", f"username={username} email={_mask_email(email) if email else ''}", _client_ip(request))
     db.commit()
 
     return {
         "token": token,
         "expires_in_days": SESSION_DAYS,
-        "user": {"id": user.id, "username": user.username, "display_name": user.display_name},
+        "user": _user_payload(user),
     }
 
 
@@ -149,7 +315,7 @@ def login(payload: LoginIn, request: Request, db: Annotated[Session, Depends(get
     return {
         "token": token,
         "expires_in_days": SESSION_DAYS,
-        "user": {"id": user.id, "username": user.username, "display_name": user.display_name},
+        "user": _user_payload(user),
     }
 
 
@@ -269,9 +435,141 @@ def sms_login(payload: SmsLoginIn, request: Request, db: Annotated[Session, Depe
     return {
         "token": token,
         "expires_in_days": SESSION_DAYS,
-        "user": {"id": user.id, "username": user.username, "display_name": user.display_name},
+        "user": _user_payload(user),
         "created": created,
     }
+
+
+# ---------- 邮箱：注册验证 / 验证码登录 / 绑定 / 找回密码 ----------
+@router.post("/email/send")
+def email_send(payload: EmailSendIn, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    """发送邮箱验证码。
+
+    - register：邮箱已注册直接 409，让用户去登录，不必白等一封邮件；
+    - login / reset：无论邮箱是否存在都返回同样结果，避免枚举账号。
+    """
+    email = _normalize_email(payload.email)
+    if payload.purpose == "register" and find_user_by_email(db, email):
+        raise HTTPException(status_code=409, detail="该邮箱已被注册，请直接登录或找回密码")
+    return _issue_email_code(db, email, payload.purpose, _client_ip(request))
+
+
+@router.post("/email/login")
+def email_login(payload: EmailLoginIn, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    """邮箱 + 验证码登录；邮箱未注册时自动建号，与手机验证码登录一致。"""
+    email = _normalize_email(payload.email)
+    if not settings.email_enabled:
+        raise HTTPException(status_code=503, detail="邮箱服务尚未开通，请先用用户名和密码登录。")
+
+    _consume_email_code(db, email, "login", payload.code)
+
+    user = find_user_by_email(db, email)
+    created = False
+    if user is None:
+        # 用户名用随机后缀，避免用邮箱前缀撞上已有账号
+        username = f"e{secrets.token_hex(4)}"
+        while find_user_by_username(db, username):
+            username = f"e{secrets.token_hex(4)}"
+        user = User(
+            username=username,
+            password_hash=hash_password(new_token()[:24]),  # 占位：此账号走验证码登录
+            display_name=email.split("@", 1)[0][:40] or "邮箱用户",
+            email=email,
+            email_verified_at=utcnow(),
+            last_login_at=utcnow(),
+        )
+        db.add(user)
+        db.flush()
+        created = True
+    elif not user.is_active:
+        db.commit()
+        raise HTTPException(status_code=403, detail="账号已停用")
+
+    # 老账号首次用邮箱码登录，等于完成了邮箱验证
+    if user.email != email:
+        user.email = email
+    if user.email_verified_at is None:
+        user.email_verified_at = utcnow()
+    user.last_login_at = utcnow()
+
+    token = new_token()
+    db.add(UserSession(token=token, user_id=user.id, expires_at=session_expiry()))
+    _log(db, user.id, "email_login", f"email={_mask_email(email)} created={int(created)}", _client_ip(request))
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "token": token,
+        "expires_in_days": SESSION_DAYS,
+        "user": _user_payload(user),
+        "created": created,
+    }
+
+
+@router.post("/email/bind/send")
+def email_bind_send(
+    payload: EmailBindSendIn,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """给当前登录账号的新邮箱发验证码。"""
+    email = _normalize_email(payload.email)
+    if user.email == email and user.email_verified_at is not None:
+        raise HTTPException(status_code=400, detail="这个邮箱已经绑定到当前账号")
+    other = find_user_by_email(db, email)
+    if other is not None and other.id != user.id:
+        raise HTTPException(status_code=409, detail="该邮箱已被其他账号绑定")
+    return _issue_email_code(db, email, "bind", _client_ip(request), user_id=user.id)
+
+
+@router.post("/email/bind")
+def email_bind(
+    payload: EmailBindIn,
+    request: Request,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """校验绑定邮箱的验证码并写回账号。"""
+    email = _normalize_email(payload.email)
+    _consume_email_code(db, email, "bind", payload.code, user_id=user.id)
+
+    other = find_user_by_email(db, email)
+    if other is not None and other.id != user.id:
+        raise HTTPException(status_code=409, detail="该邮箱已被其他账号绑定")
+
+    user.email = email
+    user.email_verified_at = utcnow()
+    _log(db, user.id, "email_bind", f"email={_mask_email(email)}", _client_ip(request))
+    db.commit()
+    db.refresh(user)
+    return {"status": "ok", "email": user.email, "email_verified": True}
+
+
+@router.post("/email/reset")
+def email_reset(
+    payload: EmailResetIn,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """邮箱验证码重置密码。成功后撤销该账号所有会话，强制重新登录。"""
+    email = _normalize_email(payload.email)
+    _validate_password(payload.new_password)
+    if not settings.email_enabled:
+        raise HTTPException(status_code=503, detail="邮箱服务尚未开通，暂时无法通过邮箱找回密码。")
+
+    _consume_email_code(db, email, "reset", payload.code)
+    user = find_user_by_email(db, email)
+    if user is None:
+        raise HTTPException(status_code=400, detail="该邮箱未注册或尚未验证")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="账号已停用")
+
+    user.password_hash = hash_password(payload.new_password)
+    db.execute(update(UserSession).where(UserSession.user_id == user.id).values(revoked=True))
+    _log(db, user.id, "email_reset_password", f"email={_mask_email(email)}", _client_ip(request))
+    db.commit()
+    return {"status": "ok", "sessions_revoked": True}
 
 
 @router.post("/logout")
@@ -288,9 +586,7 @@ def logout(
 @router.get("/me")
 def me(user: CurrentUser) -> dict[str, Any]:
     return {
-        "id": user.id,
-        "username": user.username,
-        "display_name": user.display_name,
+        **_user_payload(user),
         "created_at": user.created_at.isoformat() if user.created_at else None,
         "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
     }

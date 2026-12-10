@@ -89,9 +89,32 @@ class Settings(BaseSettings):
     # 单张图片上限：百度要求 base64 后不超过 8M，原图留 4M 余量
     ocr_max_bytes: int = 4 * 1024 * 1024
 
+    # 邮箱验证码：注册验证、验证码登录、绑定邮箱、找回密码共用一套限频与过期规则。
+    # provider=none 时接口明确返回 503，不假装发送成功。
+    email_provider: str = "none"        # none | smtp
+    email_smtp_host: str = ""
+    email_smtp_port: int = 465
+    email_smtp_user: str = ""
+    email_smtp_password: str = ""       # QQ/163/企业邮箱的 SMTP 授权码，不是登录密码
+    email_smtp_from: str = ""           # 发件地址；留空则用 email_smtp_user
+    email_smtp_from_name: str = "税无遗策"
+    email_smtp_ssl: bool = True         # 465 端口通常为 True
+    email_smtp_starttls: bool = False   # 587 端口通常为 True
+    email_code_ttl_seconds: int = 300
+    email_resend_interval_seconds: int = 60
+    email_daily_limit_per_address: int = 10
+    # 仅本地调试：验证码写日志，且只有在 DEBUG=true 时才随响应返回
+    email_dev_mode: bool = False
+    # 新注册必须验证邮箱；设为 false 只用于兼容旧客户端，生产应保持 true
+    email_require_for_register: bool = True
+
     @property
     def ocr_enabled(self) -> bool:
         return self.ocr_provider.strip().lower() not in {"", "none"}
+
+    @property
+    def email_enabled(self) -> bool:
+        return self.email_provider.strip().lower() not in {"", "none"}
 
     @property
     def sms_enabled(self) -> bool:

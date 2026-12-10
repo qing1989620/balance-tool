@@ -63,3 +63,7 @@ def get_user_session(
 
 def find_user_by_username(db: Session, username: str) -> User | None:
     return db.execute(select(User).where(User.username == username)).scalar_one_or_none()
+
+
+def find_user_by_email(db: Session, email: str) -> User | None:
+    return db.execute(select(User).where(User.email == email)).scalar_one_or_none()
