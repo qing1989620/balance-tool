@@ -1,0 +1,139 @@
+"""管理后台回归测试。
+
+锁定：
+1. 普通用户 token 访问 /admin/* 必须 403；
+2. 管理员账号可登录并读取总览/用户列表/详情；
+3. 停用会撤销会话；
+4. 删除用户会清掉档案、问答与快照，且管理员不能删除自己。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+
+from app.api.v1 import admin as admin_api
+from app.core.db import Base, get_db
+from app.core.security import hash_password, new_token, session_expiry
+from app.models.qa import QaMessage, QaSession
+from app.models.user import CalcSnapshot, User, UserProfile, UserSession
+
+
+@pytest.fixture()
+def ctx(tmp_path: Path) -> tuple[TestClient, sessionmaker]:
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'admin.db'}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(engine)
+    local = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+    def override_db():
+        db = local()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    probe = FastAPI()
+    probe.include_router(admin_api.router, prefix="/api/v1")
+    probe.dependency_overrides[get_db] = override_db
+    return TestClient(probe), local
+
+
+def _make_user(local: sessionmaker, username: str, password: str, *, is_admin: bool = False) -> tuple[str, str]:
+    with local() as db:
+        user = User(
+            username=username,
+            password_hash=hash_password(password),
+            display_name=username,
+            is_admin=is_admin,
+        )
+        db.add(user)
+        db.flush()
+        token = new_token()
+        db.add(UserSession(token=token, user_id=user.id, expires_at=session_expiry()))
+        db.commit()
+        return user.id, token
+
+
+def _login(client: TestClient, username: str, password: str) -> str:
+    response = client.post("/api/v1/admin/login", json={"username": username, "password": password})
+    assert response.status_code == 200, response.text
+    return response.json()["token"]
+
+
+def _auth(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_normal_user_cannot_access_admin(ctx: tuple[TestClient, sessionmaker]) -> None:
+    client, local = ctx
+    _, token = _make_user(local, "normal", "abc12345")
+    response = client.get("/api/v1/admin/overview", headers=_auth(token))
+    assert response.status_code == 403
+
+
+def test_admin_login_and_overview(ctx: tuple[TestClient, sessionmaker]) -> None:
+    client, local = ctx
+    _make_user(local, "admin", "adminpass123", is_admin=True)
+    _make_user(local, "alice", "abc12345")
+    token = _login(client, "admin", "adminpass123")
+
+    overview = client.get("/api/v1/admin/overview", headers=_auth(token))
+    assert overview.status_code == 200, overview.text
+    assert overview.json()["users"]["total"] == 1
+    assert overview.json()["users"]["active"] == 1
+
+    users = client.get("/api/v1/admin/users", headers=_auth(token))
+    assert users.status_code == 200
+    assert users.json()["total"] == 1
+    assert users.json()["items"][0]["username"] == "alice"
+    assert users.json()["items"][0]["email"] is None
+
+
+def test_admin_detail_toggle_and_delete(ctx: tuple[TestClient, sessionmaker]) -> None:
+    client, local = ctx
+    _make_user(local, "admin", "adminpass123", is_admin=True)
+    user_id, _ = _make_user(local, "bob", "abc12345")
+    with local() as db:
+        db.add(UserProfile(user_id=user_id, annual_income=240000, children_count=1))
+        session = QaSession(user_id=user_id, title="测试会话")
+        db.add(session)
+        db.flush()
+        db.add(QaMessage(session_id=session.id, role="user", text="你好"))
+        db.add(CalcSnapshot(user_id=user_id, period="2026-12", grade="B", final_score=82))
+        db.commit()
+
+    token = _login(client, "admin", "adminpass123")
+    detail = client.get(f"/api/v1/admin/users/{user_id}", headers=_auth(token))
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["profile"]["annual_income"] == 240000
+    assert detail.json()["counts"]["qa_sessions"] == 1
+
+    off = client.post(f"/api/v1/admin/users/{user_id}/active", json={"active": False}, headers=_auth(token))
+    assert off.status_code == 200
+    assert off.json()["is_active"] is False
+    with local() as db:
+        sessions = db.execute(select(UserSession).where(UserSession.user_id == user_id)).scalars().all()
+        assert sessions == []
+
+    deleted = client.delete(f"/api/v1/admin/users/{user_id}", headers=_auth(token))
+    assert deleted.status_code == 200, deleted.text
+    with local() as db:
+        assert db.get(User, user_id) is None
+        assert db.execute(select(QaSession).where(QaSession.user_id == user_id)).scalars().all() == []
+        assert db.execute(select(QaMessage).where(QaMessage.text == "你好")).scalars().all() == []
+
+
+def test_admin_cannot_delete_self(ctx: tuple[TestClient, sessionmaker]) -> None:
+    client, local = ctx
+    admin_id, _ = _make_user(local, "admin", "adminpass123", is_admin=True)
+    token = _login(client, "admin", "adminpass123")
+    response = client.delete(f"/api/v1/admin/users/{admin_id}", headers=_auth(token))
+    assert response.status_code == 404

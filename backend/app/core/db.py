@@ -16,7 +16,7 @@ import os
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -123,6 +123,7 @@ def init_db() -> None:
 
     Base.metadata.create_all(bind=engine)
     _migrate_lightweight()
+    _seed_admin()
     _initialized = True
 
 
@@ -143,6 +144,7 @@ def _migrate_lightweight() -> None:
         # 邮箱验证上线时新增；email_verified_at 为空表示"填了但没验证"
         ("users", "email", "VARCHAR(254)"),
         ("users", "email_verified_at", "DATETIME"),
+        ("users", "is_admin", "BOOLEAN DEFAULT 0 NOT NULL"),
     ]
     with engine.begin() as conn:
         for table, column, ddl in pending:
@@ -162,3 +164,35 @@ def _migrate_lightweight() -> None:
                 "WHERE email IS NOT NULL"
             )
         )
+
+
+def _seed_admin() -> None:
+    """首次启动时按 ADMIN_* 环境变量建管理员。
+
+    只在用户名不存在时创建；已存在则原样保留，避免每次部署把线上
+    管理员密码重置回 .env 里的初始值。用户名被普通账号占用时跳过，
+    不静默提权——那等于把普通用户变成管理员。
+    """
+    from app.core.config import settings  # noqa: PLC0415
+
+    username = settings.admin_username.strip().lower()
+    password = settings.admin_password.strip()
+    if not username or not password:
+        return
+
+    from app.core.security import hash_password  # noqa: PLC0415
+    from app.models.user import User  # noqa: PLC0415
+
+    with SessionLocal() as db:
+        existing = db.execute(select(User).where(User.username == username)).scalar_one_or_none()
+        if existing is not None:
+            return
+        db.add(
+            User(
+                username=username,
+                password_hash=hash_password(password),
+                display_name="系统管理员",
+                is_admin=True,
+            )
+        )
+        db.commit()

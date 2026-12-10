@@ -27,6 +27,8 @@ import AuditChain from "./pages/AuditChain";
 
 /** 官网单独分包：访问工作台的用户不必下载官网的 gsap/lenis。 */
 const LazyPortalPage = lazy(() => import("./portal/PortalPage"));
+/** 管理后台单独分包：普通用户完全不下载后台代码。 */
+const LazyAdminPage = lazy(() => import("./pages/Admin"));
 
 export type AuthUser = { id: string; username: string; display_name: string };
 
@@ -199,6 +201,15 @@ export default function App() {
   };
 
   const policyId = new URLSearchParams(window.location.search).get("id") ?? "";
+
+  // /admin 是独立入口：不经过普通用户登录态、不渲染官网/工作台。
+  if (window.location.pathname.replace(/\/+$/, "") === "/admin") {
+    return (
+      <Suspense fallback={<div className="admin-boot" aria-hidden="true" />}>
+        <LazyAdminPage />
+      </Suspense>
+    );
+  }
 
   if (booting) {
     return (

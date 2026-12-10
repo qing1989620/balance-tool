@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     debug: bool = False
 
+    # 管理后台：只用于首次启动时种子一个管理员账号。
+    # 建好后改这里不会覆盖已有密码（避免部署时把线上管理员密码重置）。
+    admin_username: str = "admin"
+    admin_password: str = ""
+
     # 前端地址白名单，逗号分隔。局域网演示时把 http://192.168.x.x:5173 加进来
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

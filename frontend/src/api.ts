@@ -42,6 +42,9 @@ import type {
   EconResult,
   EmailSendResult,
   AuthUserDto,
+  AdminOverview,
+  AdminUserDetail,
+  AdminUserSummary,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -52,6 +55,7 @@ function url(path: string): string {
 }
 
 const TOKEN_KEY = "tax_agent_token";
+const ADMIN_TOKEN_KEY = "tca_admin_token";
 
 export function getToken(): string {
   return localStorage.getItem(TOKEN_KEY) ?? "";
@@ -60,6 +64,15 @@ export function getToken(): string {
 export function setToken(token: string): void {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function getAdminToken(): string {
+  return localStorage.getItem(ADMIN_TOKEN_KEY) ?? "";
+}
+
+export function setAdminToken(token: string): void {
+  if (token) localStorage.setItem(ADMIN_TOKEN_KEY, token);
+  else localStorage.removeItem(ADMIN_TOKEN_KEY);
 }
 
 /** 状态码到中文提示的映射。永远不要把上游的英文错误串直接丢给用户。 */
@@ -126,6 +139,8 @@ interface RequestOptions extends RequestInit {
   /** 单次请求上限，默认 20s。认证类传短值，让失败尽快暴露。 */
   timeoutMs?: number;
   onRetry?: RetryHook;
+  /** 管理后台用独立 token，避免把普通用户会话带进 /admin。 */
+  authToken?: string;
 }
 
 /**
@@ -138,7 +153,7 @@ interface RequestOptions extends RequestInit {
 const AUTH_TIMEOUT_MS = 7_000;
 
 async function request<T>(path: string, init?: RequestOptions): Promise<T> {
-  const { timeoutMs = 20_000, onRetry, ...rest } = init ?? {};
+  const { timeoutMs = 20_000, onRetry, authToken, ...rest } = init ?? {};
   const method = (rest.method ?? "GET").toUpperCase();
   // 注册不可重试：失败原因可能是「已创建但响应丢失」，重试会变成重复注册。
   // 只有认证类放宽到 3 次（超时已压到 7s，总等待可控）；
@@ -154,7 +169,7 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const token = getToken();
+      const token = authToken ?? getToken();
       const res = await fetch(url(path), {
         ...rest,
         signal: controller.signal,
@@ -393,6 +408,37 @@ export const api = {
     post<EconResult>("/econ/refund-pv", body),
   fiscalDrag: (body: Record<string, number>) => post<EconResult>("/econ/fiscal-drag", body),
   complexityFee: (body: Record<string, number>) => post<EconResult>("/econ/complexity-fee", body),
+
+  // ---- 管理后台（独立 token）----
+  adminLogin: (username: string, password: string) =>
+    post<{ token: string; expires_in_days: number; admin: { id: string; username: string; display_name: string } }>(
+      "/admin/login",
+      { username, password },
+      { timeoutMs: AUTH_TIMEOUT_MS }
+    ),
+  adminOverview: () =>
+    request<AdminOverview>("/admin/overview", { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }),
+  adminUsers: (q = "", limit = 50, offset = 0) =>
+    request<{ items: AdminUserSummary[]; total: number; limit: number; offset: number }>(
+      `/admin/users?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}`,
+      { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }
+    ),
+  adminUser: (id: string) =>
+    request<AdminUserDetail>(`/admin/users/${id}`, { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }),
+  adminSetActive: (id: string, active: boolean) =>
+    post<{ id: string; is_active: boolean }>(
+      `/admin/users/${id}/active`,
+      { active },
+      { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }
+    ),
+  adminDeleteUser: (id: string) =>
+    request<{ deleted: string; username: string }>(`/admin/users/${id}`, {
+      method: "DELETE",
+      authToken: getAdminToken(),
+      timeoutMs: AUTH_TIMEOUT_MS,
+    }),
+  adminLogout: () =>
+    post<{ status: string }>("/auth/logout", {}, { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }),
 };
 
   /** 扫描录入：multipart 上传，不能复用 request()（它会强制 JSON Content-Type） */

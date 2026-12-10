@@ -710,3 +710,102 @@ export interface OcrResult {
   };
   quota?: { used_today: number; daily_limit: number };
 }
+
+/** 管理后台：用户列表里的聚合计数。 */
+export interface AdminUserCounts {
+  sessions: number;
+  deductions: number;
+  actions: number;
+  snapshots: number;
+  qa_sessions: number;
+  qa_messages: number;
+  qa_notes: number;
+  audit_logs: number;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  username: string;
+  display_name: string;
+  email: string | null;
+  email_verified: boolean;
+  phone: string | null;
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  profile_filled: boolean;
+  last_ip: string;
+  counts: AdminUserCounts;
+}
+
+export interface AdminOverview {
+  server_time: string;
+  db_bytes: number;
+  users: {
+    total: number;
+    active: number;
+    new_7d: number;
+    new_30d: number;
+    with_email: number;
+  };
+  sessions_active: number;
+  profiles_filled: number;
+  deductions: number;
+  snapshots: number;
+  qa_sessions: number;
+  qa_messages: number;
+  qa_notes: number;
+  audit_logs: number;
+  recent_audit: {
+    id: string;
+    user_id: string | null;
+    action: string;
+    detail: string;
+    ip: string;
+    created_at: string;
+  }[];
+  recent_users: AdminUserSummary[];
+}
+
+export interface AdminUserDetail extends AdminUserSummary {
+  email: string | null;
+  phone: string | null;
+  profile: {
+    annual_income: number;
+    social_insurance: number;
+    city_tier: string;
+    has_housing_loan: boolean;
+    has_housing_rent: boolean;
+    children_count: number;
+    student_count: number;
+    elderly_count: number;
+    is_only_child: boolean;
+    education_level: string;
+    medical_self_paid: number;
+    pension_deposit: number;
+    updated_at: string | null;
+  } | null;
+  declarations: {
+    item_code: string;
+    monthly_amount: number;
+    months: number;
+    declared: boolean;
+    updated_at: string | null;
+  }[];
+  household: Record<string, unknown> | null;
+  snapshots: {
+    id: string;
+    period: string;
+    kind: string;
+    grade: string;
+    final_score: number;
+    refundable: number;
+    estimated_loss: number;
+    net_cash: number;
+    refund_eligible: boolean;
+    created_at: string;
+  }[];
+  qa_sessions: { id: string; title: string; updated_at: string; messages: number }[];
+  audit_logs: { action: string; detail: string; ip: string; created_at: string }[];
+  sessions: { created_at: string; expires_at: string; revoked: boolean }[];
+}

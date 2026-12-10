@@ -36,6 +36,8 @@ class User(Base):
     # 邮箱同样可空；email_verified_at 非空才代表"已验证"，可用于找回密码。
     email: Mapped[str | None] = mapped_column(String(254), nullable=True, unique=True, index=True)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # 管理后台账号。普通注册永远为 False；管理接口额外校验，普通 token 进不了后台。
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
