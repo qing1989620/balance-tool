@@ -6,6 +6,7 @@
  * 滚动时：分数下落、扣分项亮起、等级从 A 跌到 C、退税数字沉到 0 再翻出损失值。
  * prefers-reduced-motion 直接显示终态。
  */
+import { AlertTriangle, Coins, Gauge, ShieldAlert } from "lucide-react";
 import { useScrollProgress, useReducedMotion } from "../../motion";
 
 const START_SCORE = 100;
@@ -36,18 +37,41 @@ export function DeductionCanvas() {
       <div className="deduct-sticky">
         <div className="deduct-head">
           <span className="deduct-tag">滚动演示 · 演示档案 · 真实引擎口径</span>
+          <div className="deduct-head-copy">
+            <h3 className="deduct-title">
+              分数跌下去，<em>资格一起归零</em>
+            </h3>
+            <p className="deduct-sub">
+              不是示意图，是演示档案在真实引擎里的输出：扣分 → 等级 → 可退税额。
+            </p>
+          </div>
         </div>
 
         <div className="deduct-stage">
           <div className="deduct-score">
+            <div className="deduct-score-top">
+              <span className="deduct-score-label">纳税信用得分</span>
+              <span className="deduct-score-badge">实时演算</span>
+            </div>
             <span className="deduct-score-value">{score}</span>
-            <span className="deduct-score-label">纳税信用得分</span>
+
+            <div className="deduct-scale" aria-hidden="true">
+              <span className="deduct-scale-threshold" style={{ left: "90%" }} />
+              <span className="deduct-scale-marker" style={{ left: `${score}%` }} />
+            </div>
+            <div className="deduct-scale-labels" aria-hidden="true">
+              <span>0</span>
+              <span>90 · 退税门槛</span>
+              <span>100</span>
+            </div>
+
             <span className={`deduct-grade${score < 90 ? " is-low" : ""}`}>{grade} 级</span>
           </div>
 
           <ol className="deduct-steps">
             {STEPS.map((s, i) => (
               <li key={s.label} className={i < activeStep ? " on" : ""}>
+                <span className="deduct-step-index">{String(i + 1).padStart(2, "0")}</span>
                 <strong>{s.label}</strong>
                 <span>{s.detail}</span>
               </li>
@@ -55,13 +79,65 @@ export function DeductionCanvas() {
           </ol>
 
           <div className="deduct-loss" data-on={loss > 0 || reduced ? "true" : "false"}>
-            <span className="deduct-loss-label">预计少获得的留抵退税</span>
-            <span className="deduct-loss-value">
-              {loss > 0 ? `−${loss.toLocaleString("zh-CN")}.0` : "0"}
-              <em>万</em>
-            </span>
-            <span className="deduct-loss-note">C 级不满足 90 分门槛，退税资格归零</span>
+            <div className="deduct-loss-copy">
+              <span className="deduct-loss-label">预计少获得的留抵退税</span>
+              <span className="deduct-loss-value">
+                {loss > 0 ? `−${loss.toLocaleString("zh-CN")}.0` : "0"}
+                <em>万</em>
+              </span>
+              <span className="deduct-loss-note">C 级不满足 90 分门槛，退税资格归零</span>
+            </div>
+            <div className="deduct-loss-impact" aria-hidden="true">
+              <span>期末留抵口径</span>
+              <span>C 级 → 资格 0</span>
+              <span>可退税额 0</span>
+            </div>
           </div>
+        </div>
+
+        <div className="deduct-kpis">
+          <div className="deduct-kpi">
+            <span className="deduct-kpi-icon">
+              <AlertTriangle size={15} strokeWidth={1.8} />
+            </span>
+            <div>
+              <span className="deduct-kpi-label">扣分项</span>
+              <strong>1 项</strong>
+            </div>
+          </div>
+          <div className="deduct-kpi">
+            <span className="deduct-kpi-icon">
+              <Gauge size={15} strokeWidth={1.8} />
+            </span>
+            <div>
+              <span className="deduct-kpi-label">累计扣分</span>
+              <strong>35 分</strong>
+            </div>
+          </div>
+          <div className="deduct-kpi">
+            <span className="deduct-kpi-icon">
+              <ShieldAlert size={15} strokeWidth={1.8} />
+            </span>
+            <div>
+              <span className="deduct-kpi-label">退税门槛</span>
+              <strong>90 分</strong>
+            </div>
+          </div>
+          <div className="deduct-kpi">
+            <span className="deduct-kpi-icon">
+              <Coins size={15} strokeWidth={1.8} />
+            </span>
+            <div>
+              <span className="deduct-kpi-label">影响金额</span>
+              <strong>740.0 万</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="deduct-foot">
+          <span>引擎：credit.py</span>
+          <span>口径：期末留抵</span>
+          <span>档案：演示档案</span>
         </div>
 
         <div className="deduct-rail" aria-hidden="true">

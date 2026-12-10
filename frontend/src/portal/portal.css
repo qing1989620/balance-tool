@@ -1182,6 +1182,160 @@
 }
 .deduct-loss-value em { font-style: normal; font-size: 18px; margin-left: 6px; color: hsl(8 70% 62%); }
 .deduct-loss-note { font-size: 11.5px; color: var(--p-light-text-2); }
+
+/* 信用推演示意画布 · 丰富层 */
+.deduct-head { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.deduct-head-copy { margin-top: 2px; }
+.deduct-title {
+  margin: 0;
+  font-family: var(--p-serif);
+  font-size: clamp(20px, 2.4vw, 30px);
+  line-height: 1.2;
+  color: var(--p-light-text);
+  letter-spacing: .01em;
+}
+.deduct-title em { font-style: normal; color: var(--p-gold-bright); }
+.deduct-sub {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--p-light-text-2);
+  max-width: 58ch;
+}
+
+.deduct-score-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+.deduct-score-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--p-gold-bright);
+  border: 1px solid hsl(43 70% 56% / .32);
+  background: hsl(43 70% 56% / .08);
+}
+
+.deduct-scale {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  margin-top: 16px;
+  border-radius: 999px;
+  background: hsl(217 45% 26%);
+}
+.deduct-scale::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg,
+    hsl(150 55% 45% / .55) 0%,
+    hsl(43 70% 56% / .65) 90%,
+    hsl(8 70% 55% / .7) 100%);
+  opacity: .5;
+}
+.deduct-scale-threshold {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 1px;
+  background: hsl(8 80% 65% / .85);
+}
+.deduct-scale-marker {
+  position: absolute;
+  top: -6px;
+  width: 14px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--p-gold-bright);
+  box-shadow: 0 0 0 4px hsl(43 70% 56% / .16);
+  transform: translateX(-50%);
+}
+.deduct-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--p-light-text-2);
+}
+
+.deduct-steps li { position: relative; }
+.deduct-step-index {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 10.5px;
+  color: var(--p-light-text-2);
+}
+
+.deduct-loss {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px 24px;
+}
+.deduct-loss-copy { display: flex; flex-direction: column; gap: 3px; }
+.deduct-loss-impact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--p-light-text-2);
+}
+.deduct-loss-impact span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid hsl(8 70% 55% / .25);
+  background: hsl(8 70% 55% / .08);
+}
+
+.deduct-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.deduct-kpi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid hsl(217 45% 30%);
+  background: hsl(217 55% 16% / .7);
+}
+.deduct-kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: hsl(43 70% 56% / .14);
+  color: var(--p-gold-bright);
+  flex: 0 0 auto;
+}
+.deduct-kpi-label { display: block; font-size: 11px; color: var(--p-light-text-2); }
+.deduct-kpi strong {
+  font-size: 15px;
+  color: var(--p-light-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.deduct-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.deduct-foot span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: var(--p-light-text-2);
+  border: 1px solid hsl(217 45% 30%);
+  background: hsl(217 55% 16% / .55);
+}
 .deduct-rail {
   height: 3px;
   border-radius: 999px;
@@ -1616,4 +1770,15 @@
     opacity: 1 !important;
     border-color: hsl(8 70% 55% / 0.35);
   }
+}
+
+/* ---------- 信用推演示意画布：窄屏收口 ---------- */
+@media (max-width: 1100px) {
+  .deduct-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .deduct-loss { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .deduct-loss-impact { align-items: flex-start; }
+  .deduct-kpi { padding: 11px 12px; }
+  .deduct-foot span { font-size: 10px; }
 }
