@@ -235,9 +235,11 @@ M2 最初画"净收益随申请日变化"，结果是一条水平线——退税
 | 日上限 | 同一号码 10 条 |
 | 爆破防护 | 同一验证码最多试 5 次 |
 
-服务商在 `backend/app/core/sms.py` 里隔离成驱动，`SMS_PROVIDER` 可取 `none / mock / http / aliyun`。
+服务商在 `backend/app/core/sms.py` 里隔离成驱动，`SMS_PROVIDER` 可取 `none / mock / http / aliyun / pnvs`。
 **本地演示**把 `.env` 改成 `SMS_PROVIDER=mock` + `SMS_DEV_MODE=true`，验证码会直接显示在页面提示里；
 **生产必须 `SMS_DEV_MODE=false`**，否则等于把任意手机号的验证码公开返回。
+
+`pnvs` 是阿里云「短信认证服务」：个人实名即可开通，不需要企业资质，签名/模板用平台赠送的（如 `恒创联众` + `100001`），验证码由阿里云生成并回传，后端仍走本地限频、过期与一次性消费。当前生产使用该通道。
 
 ### 邮箱验证与找回密码
 
