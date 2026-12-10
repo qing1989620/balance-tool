@@ -45,6 +45,7 @@ import type {
   AdminOverview,
   AdminUserDetail,
   AdminUserSummary,
+  AdminUsageOverview,
 } from "./types";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -418,6 +419,8 @@ export const api = {
     ),
   adminOverview: () =>
     request<AdminOverview>("/admin/overview", { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }),
+  adminUsage: () =>
+    request<AdminUsageOverview>("/admin/usage", { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }),
   adminUsers: (q = "", limit = 50, offset = 0) =>
     request<{ items: AdminUserSummary[]; total: number; limit: number; offset: number }>(
       `/admin/users?q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}`,

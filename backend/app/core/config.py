@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     llm_timeout: float = 45.0
     llm_max_retries: int = 1
 
+    # LLM 成本估算（人民币 / 百万 tokens）。这里只是管理后台的"看板口径"，
+    # 不是计费账单；不同厂商价格会变，改这里就能同步看板。
+    llm_cost_input_per_1m: float = 1.5
+    llm_cost_output_per_1m: float = 4.5
+
     # 规则库版本（展示用）
     rule_set_version: str = "2026.11.1"
 

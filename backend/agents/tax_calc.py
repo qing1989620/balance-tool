@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic_ai import RunContext
@@ -17,6 +18,7 @@ from agents.base import ModelConfig, build_agent
 from agents.deps import AgentDeps
 from agents.instructions import tax_calc as calc_instructions
 from agents.outputs.tax_calc import CalcOutput, KeyNumber
+from app.core.usage import estimate_llm_cost, log_usage
 from engine.models import DecisionResult, EnterpriseProfile
 from runtime.audit import append_decision
 from runtime.trace import Trace
@@ -128,6 +130,7 @@ def run_with_model(
 
     # 若模型不可用（未配 key），退化为确定性摘要，保证功能不中断
     try:
+        started = datetime.now(timezone.utc)
         agent = build_calc_agent(cfg)
         prompt = (
             "以下是确定性引擎返回的推演结果，请据此生成面向代账师的解释。"
@@ -148,6 +151,30 @@ def run_with_model(
         )
         output = result.output
         output.paths = [p for p in decision["paths"]]
+        usage = result.usage()
+        tokens_in = int(getattr(usage, "request_tokens", 0) or 0)
+        tokens_out = int(getattr(usage, "response_tokens", 0) or 0)
+        duration_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
+        log_usage(
+            kind="llm_calc",
+            provider=cfg.provider,
+            model=cfg.model_name,
+            status="success",
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            cost_cny=estimate_llm_cost(tokens_in, tokens_out),
+            duration_ms=duration_ms,
+            question=f"企业测算：{profile.name}",
+            answer_summary=output.summary,
+        )
         return output
     except Exception as exc:  # noqa: BLE001
+        log_usage(
+            kind="llm_calc",
+            provider=cfg.provider,
+            model=cfg.model_name,
+            status="fail",
+            question=f"企业测算：{profile.name}",
+            error=str(exc),
+        )
         return deterministic_output(f"模型解释不可用：{exc}")

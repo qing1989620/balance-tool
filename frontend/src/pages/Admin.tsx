@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errText, getAdminToken, setAdminToken } from "../api";
-import type { AdminOverview, AdminUserDetail, AdminUserSummary } from "../types";
+import type { AdminOverview, AdminUsageOverview, AdminUserDetail, AdminUserSummary } from "../types";
 
 type AdminInfo = { id: string; username: string; display_name: string };
 
@@ -38,6 +38,7 @@ export default function Admin() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [usage, setUsage] = useState<AdminUsageOverview | null>(null);
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
@@ -52,6 +53,7 @@ export default function Admin() {
     setToken("");
     setAdmin(null);
     setOverview(null);
+    setUsage(null);
     setUsers([]);
     setSelected(null);
   }, []);
@@ -67,10 +69,15 @@ export default function Admin() {
       setLoading(true);
       setError("");
       try {
-        const [head, list] = await Promise.all([api.adminOverview(), api.adminUsers(q, 100, 0)]);
+        const [head, list, usageData] = await Promise.all([
+          api.adminOverview(),
+          api.adminUsers(q, 100, 0),
+          api.adminUsage(),
+        ]);
         setOverview(head);
         setUsers(list.items);
         setTotal(list.total);
+        setUsage(usageData);
       } catch (e) {
         if (isAuthError(e)) clearAuth();
         else setError(errText(e));
@@ -245,6 +252,75 @@ export default function Admin() {
             <span>{item.sub}</span>
           </div>
         ))}
+      </section>
+
+      <section className="card admin-section">
+        <div className="admin-section-head">
+          <div>
+            <div className="card-title">API 用量<small>大模型 / 邮件 / 短信</small></div>
+            <p className="muted">看的是资源消耗与真实问答数据，不是业务审计日志。</p>
+          </div>
+          <button className="btn btn-ghost" onClick={() => void loadAll(query.trim())} disabled={loading}>
+            刷新
+          </button>
+        </div>
+
+        <div className="admin-metrics">
+          {[
+            { label: "LLM 问答调用", value: usage?.by_kind?.llm_qa?.calls ?? 0, sub: "真实提问次数" },
+            { label: "LLM 测算调用", value: usage?.by_kind?.llm_calc?.calls ?? 0, sub: "企业测算解释" },
+            { label: "LLM 成本", value: `¥${((usage?.by_kind?.llm_qa?.cost_cny ?? 0) + (usage?.by_kind?.llm_calc?.cost_cny ?? 0)).toFixed(2)}`, sub: "按 tokens 估算" },
+            { label: "邮件发送", value: usage?.by_kind?.email?.calls ?? 0, sub: "验证码与通知" },
+            { label: "短信发送", value: usage?.by_kind?.sms?.calls ?? 0, sub: "验证码登录" },
+          ].map((item) => (
+            <div className="card admin-metric" key={item.label}>
+              <div className="metric-label">{item.label}</div>
+              <strong>{item.value}</strong>
+              <span>{item.sub}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="admin-table-wrap">
+          <table className="tbl admin-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>类型</th>
+                <th>模型 / 通道</th>
+                <th>状态</th>
+                <th className="num">Tokens</th>
+                <th className="num">成本</th>
+                <th>问题 / 摘要</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usage?.recent?.map((item) => (
+                <tr key={item.id}>
+                  <td className="muted">{fmt(item.created_at)}</td>
+                  <td>{item.kind}</td>
+                  <td className="muted">{item.model || item.provider || "—"}</td>
+                  <td>
+                    <span className={item.status === "success" ? "badge good" : "badge bad"}>
+                      {item.status === "success" ? "成功" : "失败"}
+                    </span>
+                  </td>
+                  <td className="num muted">{item.tokens_in} / {item.tokens_out}</td>
+                  <td className="num muted">¥{item.cost_cny.toFixed(4)}</td>
+                  <td>
+                    <div>{item.question || item.answer_summary || "—"}</div>
+                    {item.error ? <div className="muted">{item.error}</div> : null}
+                  </td>
+                </tr>
+              ))}
+              {!usage?.recent?.length ? (
+                <tr>
+                  <td colSpan={7} className="admin-empty">还没有外部 API 调用记录</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="card admin-section">

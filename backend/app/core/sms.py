@@ -30,6 +30,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from app.core.config import settings
+from app.core.usage import log_usage
 
 logger = logging.getLogger("tax.sms")
 
@@ -55,30 +56,71 @@ def _driver() -> str:
 def send(phone: str, code: str) -> dict[str, object]:
     """发送验证码。返回 {provider, dev_code?}，失败抛 SmsError。"""
     driver = _driver()
+    started = datetime.now(timezone.utc)
 
-    if driver == "mock":
-        logger.warning("[SMS-MOCK] phone=%s code=%s（仅本地/演示可用）", phone, code)
-        payload: dict[str, object] = {"provider": "mock"}
-        # 双重条件：dev_mode 之外还要求 DEBUG=true。
-        # 生产误开一个开关就把验证码回给调用方，等于谁都能登别人的号。
-        if settings.sms_dev_mode and settings.debug:
-            payload["dev_code"] = code
-        elif settings.sms_dev_mode:
-            logger.error("[SMS-MOCK] SMS_DEV_MODE 在非 DEBUG 环境被忽略：验证码只写日志，不随响应返回")
-        return payload
+    try:
+        if driver == "mock":
+            logger.warning("[SMS-MOCK] phone=%s code=%s（仅本地/演示可用）", phone, code)
+            payload: dict[str, object] = {"provider": "mock"}
+            # 双重条件：dev_mode 之外还要求 DEBUG=true。
+            # 生产误开一个开关就把验证码回给调用方，等于谁都能登别人的号。
+            if settings.sms_dev_mode and settings.debug:
+                payload["dev_code"] = code
+            elif settings.sms_dev_mode:
+                logger.error("[SMS-MOCK] SMS_DEV_MODE 在非 DEBUG 环境被忽略：验证码只写日志，不随响应返回")
+            log_usage(
+                kind="sms",
+                provider=driver,
+                status="success",
+                duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+                answer_summary=phone[:3] + "****" + phone[-4:] if len(phone) >= 11 else phone,
+            )
+            return payload
 
-    if driver == "http":
-        _send_http(phone, code)
-        return {"provider": "http"}
+        if driver == "http":
+            _send_http(phone, code)
+            log_usage(
+                kind="sms",
+                provider=driver,
+                status="success",
+                duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+                answer_summary=phone[:3] + "****" + phone[-4:] if len(phone) >= 11 else phone,
+            )
+            return {"provider": "http"}
 
-    if driver == "aliyun":
-        _send_aliyun(phone, code)
-        return {"provider": "aliyun"}
+        if driver == "aliyun":
+            _send_aliyun(phone, code)
+            log_usage(
+                kind="sms",
+                provider=driver,
+                status="success",
+                duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+                answer_summary=phone[:3] + "****" + phone[-4:] if len(phone) >= 11 else phone,
+            )
+            return {"provider": "aliyun"}
 
-    if driver == "pnvs":
-        return _send_pnvs(phone, code)
+        if driver == "pnvs":
+            result = _send_pnvs(phone, code)
+            log_usage(
+                kind="sms",
+                provider=driver,
+                status="success",
+                duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+                answer_summary=phone[:3] + "****" + phone[-4:] if len(phone) >= 11 else phone,
+            )
+            return result
 
-    raise SmsError("短信服务未开通，请联系管理员配置短信通道")
+        raise SmsError("短信服务未开通，请联系管理员配置短信通道")
+    except SmsError as exc:
+        log_usage(
+            kind="sms",
+            provider=driver,
+            status="fail",
+            duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+            answer_summary=phone[:3] + "****" + phone[-4:] if len(phone) >= 11 else phone,
+            error=str(exc),
+        )
+        raise
 
 
 def _send_http(phone: str, code: str) -> None:

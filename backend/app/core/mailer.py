@@ -26,6 +26,7 @@ from email.message import EmailMessage
 from email.utils import formataddr
 
 from app.core.config import settings
+from app.core.usage import log_usage
 
 logger = logging.getLogger("tax.email")
 
@@ -82,10 +83,31 @@ def _driver() -> str:
 def send(to: str, code: str, purpose: str) -> dict[str, object]:
     """发送验证码。返回 {provider}，失败抛 EmailError。"""
     driver = _driver()
-    if driver == "smtp":
-        _send_smtp(to, code, purpose)
-        return {"provider": "smtp"}
-    raise EmailError("邮箱服务尚未开通，请联系管理员配置 SMTP")
+    started = datetime.now(timezone.utc)
+    try:
+        if driver == "smtp":
+            _send_smtp(to, code, purpose)
+            log_usage(
+                kind="email",
+                provider=driver,
+                status="success",
+                duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+                question=purpose,
+                answer_summary=mask_email(to),
+            )
+            return {"provider": "smtp"}
+        raise EmailError("邮箱服务尚未开通，请联系管理员配置 SMTP")
+    except EmailError as exc:
+        log_usage(
+            kind="email",
+            provider=driver,
+            status="fail",
+            duration_ms=int((datetime.now(timezone.utc) - started).total_seconds() * 1000),
+            question=purpose,
+            answer_summary=mask_email(to),
+            error=str(exc),
+        )
+        raise
 
 
 def _send_smtp(to: str, code: str, purpose: str) -> None:

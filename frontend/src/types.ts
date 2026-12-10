@@ -809,3 +809,34 @@ export interface AdminUserDetail extends AdminUserSummary {
   audit_logs: { action: string; detail: string; ip: string; created_at: string }[];
   sessions: { created_at: string; expires_at: string; revoked: boolean }[];
 }
+
+export interface AdminUsageByKind {
+  calls: number;
+  success: number;
+  fail: number;
+  tokens_in: number;
+  tokens_out: number;
+  cost_cny: number;
+  duration_ms: number;
+}
+
+export interface AdminUsageRecent {
+  id: string;
+  kind: string;
+  provider: string;
+  model: string;
+  status: string;
+  tokens_in: number;
+  tokens_out: number;
+  cost_cny: number;
+  duration_ms: number;
+  question: string;
+  answer_summary: string;
+  error: string;
+  created_at: string;
+}
+
+export interface AdminUsageOverview {
+  by_kind: Record<string, AdminUsageByKind>;
+  recent: AdminUsageRecent[];
+}

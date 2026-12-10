@@ -200,3 +200,29 @@ class AuditLog(Base):
     detail: Mapped[str] = mapped_column(Text, default="")
     ip: Mapped[str] = mapped_column(String(45), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class UsageLog(Base):
+    """外部调用流水：LLM、邮件、短信等。管理后台看用量与成本。
+
+    为什么单独建一张表：审计日志偏"合规动作"，而这里是"资源消耗"。
+    LLM 的 tokens/成本、邮件和短信的调用次数，都需要长期保留做建模与复盘，
+    不能和业务日志混在一起。
+    """
+
+    __tablename__ = "usage_logs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # llm_qa|llm_calc|email|sms
+    provider: Mapped[str] = mapped_column(String(24), default="")
+    model: Mapped[str] = mapped_column(String(48), default="")
+    status: Mapped[str] = mapped_column(String(12), default="success")  # success|fail
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    cost_cny: Mapped[float] = mapped_column(Float, default=0.0)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0)
+    question: Mapped[str] = mapped_column(Text, default="")
+    answer_summary: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)

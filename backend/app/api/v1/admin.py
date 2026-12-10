@@ -24,6 +24,7 @@ from app.api.auth_deps import CurrentAdmin, find_user_by_username
 from app.core import mailer
 from app.core.db import engine, get_db
 from app.core.security import new_token, session_expiry, utcnow, verify_password
+from app.core.usage import usage_overview
 from app.models.qa import QaMessage, QaNote, QaSession
 from app.models.user import (
     AuditLog,
@@ -231,6 +232,12 @@ def admin_overview(admin: CurrentAdmin, db: Session = Depends(get_db)) -> dict[s
         ],
         "recent_users": [_user_summary(db, row) for row in recent_users],
     }
+
+
+@router.get("/usage")
+def admin_usage(admin: CurrentAdmin) -> dict[str, Any]:
+    """外部 API 用量：LLM、邮件、短信。用于成本看板与后期建模。"""
+    return usage_overview()
 
 
 @router.get("/users")

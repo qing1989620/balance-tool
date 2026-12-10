@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic_ai import RunContext
@@ -18,6 +19,7 @@ from agents.deps import AgentDeps
 from agents.instructions import tax_qa as qa_instructions
 from agents.outputs.tax_qa import Citation, TaxAnswer
 from app.core.config import settings
+from app.core.usage import estimate_llm_cost, log_usage
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +83,7 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
         return _fallback(hits, "当前为离线演示模式（未配置模型），仅展示规则库检索结果")
 
     try:
+        started = datetime.now(timezone.utc)
         agent = build_qa_agent(cfg)
         result = agent.run_sync(
             question,
@@ -89,12 +92,35 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
             retries=settings.llm_max_retries,
         )
         usage = result.usage()
+        tokens_in = int(getattr(usage, "request_tokens", 0) or 0)
+        tokens_out = int(getattr(usage, "response_tokens", 0) or 0)
+        duration_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
+        log_usage(
+            kind="llm_qa",
+            provider=cfg.provider,
+            model=cfg.model_name,
+            status="success",
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            cost_cny=estimate_llm_cost(tokens_in, tokens_out),
+            duration_ms=duration_ms,
+            question=question,
+            answer_summary=result.output.conclusion,
+        )
         logger.info(
             "llm_qa model=%s tokens_in=%s tokens_out=%s",
             cfg.model_name,
-            getattr(usage, "request_tokens", None),
-            getattr(usage, "response_tokens", None),
+            tokens_in,
+            tokens_out,
         )
         return result.output
     except Exception as exc:  # noqa: BLE001
+        log_usage(
+            kind="llm_qa",
+            provider=cfg.provider,
+            model=cfg.model_name,
+            status="fail",
+            question=question,
+            error=str(exc),
+        )
         return _fallback(hits, f"模型不可用：{exc}")
