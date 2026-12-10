@@ -1,16 +1,16 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-10** · 分支 `main` · 最新提交 `47b5495`（`feat(auth): 邮箱验证四场景落地（注册/登录/绑定/找回）`）· 工作区干净，**本地 / 服务器 HEAD 一致；GitHub 是否已推送见 §2**
-> 实测数据：`pytest -q` **213 passed**（8.76s）· `app.openapi()` **80 路径 / 87 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-10** · 分支 `main` · 最新提交 `b680d0e`（`feat(auth): 登录支持用户名或邮箱；部署脚本启用自签 HTTPS`）· 工作区干净，**本地 / 服务器 HEAD 一致；GitHub 是否已推送见 §2**
+> 实测数据：`pytest -q` **218 passed**（7.61s）· `app.openapi()` **85 路径 / 93 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
-> **本版相对上一版（`75e41f0` 时点）的实质变化**：这一轮是**邮箱认证**的活，代码改动集中在 `backend/app/api/v1/auth.py`、`backend/app/core/mailer.py`、`backend/app/models/user.py` 与 `frontend/src/pages/Login.tsx`。
-> ① **注册必须邮箱验证**：`/auth/register` 增加 `email + code`，验证通过才建号；未配置 SMTP 时明确 503，不假装发送。
-> ② **邮箱验证码登录**：邮箱未注册自动建号；**登录后绑定/更换邮箱**；**邮箱找回密码**（重置后撤销全部旧会话）。
-> ③ **SMTP 已真实上线**：QQ 邮箱 `smtp.qq.com:465/SSL`，服务器 `.env` 已配；实测 `/auth/email/send` 200 且真实收信。
-> ④ **前端三入口**：账号密码 / 手机验证码 / 邮箱验证码；注册填邮箱+码，登录页有「忘记密码？」；个人工作台新增邮箱绑定卡。
-> 详见 §4 第 2、26 条、§10 第 31—33 条。
+> **本版相对上一版（`75e41f0` 时点）的实质变化**：这一轮是**邮箱认证 + 管理后台 + HTTPS 过渡**，代码集中在 `auth.py`、`mailer.py`、`admin.py`、`pages/Admin.tsx`、`pages/Login.tsx` 与 nginx 配置。
+> ① **注册必须用户名 + 邮箱验证码**：`/auth/register` 校验 `email + code`，验证通过才建号；未配置 SMTP 时明确 503。
+> ② **登录三选一**：账号密码（用户名或邮箱） / 手机验证码 / 邮箱验证码；登录后可绑定/更换邮箱、邮箱找回密码。
+> ③ **管理后台 `/admin`**：管理员登录、总览、用户列表/详情、停用/启用、删除；`User.is_admin` 门禁，普通 token 403。
+> ④ **HTTPS 过渡**：`deploy/_deploy_ip.py` 自动生成 IP 自签证书，nginx 80/443 同站；备案后换正式证书。
+> 详见 §4 第 2、26—28 条、§10 第 31—35 条。
 
 ## 1. 项目一句话目标
 
@@ -26,14 +26,17 @@
 **开发完成 + 已上线试运行（灰度），尚未验收。当前主入口是 IP 直连，域名等备案。**
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
-- **线上主入口**：`http://47.95.158.86`（公网 IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`，无域名无 HTTPS）。`https://www.fruitscope.cn`（Vercel）仍在运行，作为备用入口，两处指向同一后端。
-- 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `47b5495`（16 个文件、+1354 / −71 行）：
+- **线上主入口**：`https://47.95.158.86`（IP 直连，nginx 80/443 同站；443 用 **IP 自签证书**，浏览器提示"不安全"，链路已加密）。`http://` 仍可访问；`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。
+- 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `b680d0e`，期间的关键提交：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
   - **界面重做**：政策速览（`StackCarousel` + `styles.css` 光晕/网格/动效）、政策图谱（`PolicyGraph.tsx` 全量重写为三列泳道）、经济学工作台（`.grid-3 > .card` 等高节奏）、OCR 入口（新组件 `ScanEntryCard.tsx`）。
   - **邮箱认证（`47b5495`）**：`auth.py` 新增 `/auth/email/send|login|bind/send|bind|reset` 五个接口；`core/mailer.py` SMTP 驱动；`models/user.py` 的 `User.email / email_verified_at` 与 `email_codes` 表；`db.py` 轻量迁移；前端 `Login.tsx` 三入口与 `EmailBindCard.tsx`。默认注册强制邮箱验证；SMTP 未配置时 503，不伪造发送成功。
+  - **管理后台（`d24fa91`）**：`/admin` 独立入口；`User.is_admin` + `CurrentAdmin` 门禁；`api/v1/admin.py` 提供登录/总览/用户列表/详情/停用/删除；前端 `pages/Admin.tsx` 独立分包，管理员 token 存 `tca_admin_token`。账号由 `ADMIN_USERNAME / ADMIN_PASSWORD` 首次启动种子。
+  - **登录标识扩展（`b680d0e`）**：`/auth/login` 的 `username` 字段带 `@` 时按邮箱找，否则按用户名找；前端登录框改为「用户名或邮箱」。注册仍是「用户名 + 邮箱验证码」一起。
+  - **HTTPS 过渡（`b680d0e`）**：nginx 80/443 同站，443 用 IP 自签证书（SAN=47.95.158.86，10 年），`deploy/_deploy_ip.py` 自动生成并自检 `curl -sk`。备案后换正式证书，配置不改。
 - 未完成项仍是**部署合规**（域名备案）、**运维**（备份与口令）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达门槛），不阻塞演示，阻塞"正式上线"。
-- **接手人注意**：`47b5495` 之后没有任何未提交改动；本地与服务器 HEAD 同为 `47b5495`。GitHub `origin` 是否已推到该提交 **待确认**（本轮只走了 git bundle 到服务器）。§4 的代码条目全部有效。
+- **接手人注意**：`b680d0e` 之后没有任何未提交改动；本地、GitHub、服务器三处 HEAD 一致（以实际 `git log` 为准）。§4 的代码条目全部有效。
 
 ## 3. 工作区与关键目录
 
@@ -50,7 +53,7 @@
 | `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` / `materials` 五份，带文号与时效） |
 | `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 29 个文件）、结构化结果（`structured/`）、分析报告、`pci_v2.json`、`rule_baseline.json`、`rule_diff.json`、`audit_chain.jsonl` |
 | `backend/pipelines/` | 采集清洗链路（中文数字归一化、条款切分、要素抽取） |
-| `backend/tests/` | **23 个 `.py`（22 个测试模块 + `__init__` + `fixtures/`）、213 项全部通过**（本次实测 8.76s） |
+| `backend/tests/` | **24 个 `.py`（23 个测试模块 + `__init__` + `fixtures/`）、218 项全部通过**（本次实测 7.61s） |
 | `frontend/src/pages/` | **17 个 `.tsx`**（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
 | `frontend/src/portal/` | **对外官网**（独立分包）：`PortalPage.tsx` + `sections/`（6 章）+ `components/` + `decor/TaxArt.tsx`（背景大图）+ `portal.css` |
 | `frontend/src/motion/` | 动效库（`motion.css` + `ScrollFX.tsx`）：横向滚动、固定叙事、逐字/乱码/流光等 |
@@ -69,8 +72,8 @@
 
 ## 4. 已完成
 
-1. **双引擎架构落地**：`backend/engine/`（24 个 `.py`）+ `backend/runtime/` + `backend/agents/`（仅 2 个 Agent），共 **80 个路径 / 87 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
-2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录** + **邮箱验证四场景**（注册验证、验证码登录、登录后绑定/更换、找回密码）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。邮箱验证码只存 scrypt 哈希，5 分钟过期、一次一用、同邮箱 60 秒重发间隔/每日 10 条/单码最多试 5 次；重置密码会撤销该账号全部旧会话。见 `backend/app/core/security.py`、`core/mailer.py`、`models/user.py`、`api/v1/auth.py`。
+1. **双引擎架构落地**：`backend/engine/`（24 个 `.py`）+ `backend/runtime/` + `backend/agents/`（仅 2 个 Agent），共 **85 个路径 / 93 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
+2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录** + **邮箱验证四场景**（注册验证、验证码登录、登录后绑定/更换、找回密码）。**注册必须用户名 + 邮箱一起**；账号密码登录的 `username` 字段带 `@` 时按邮箱找，否则按用户名找。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。邮箱验证码只存 scrypt 哈希，5 分钟过期、一次一用、同邮箱 60 秒重发间隔/每日 10 条/单码最多试 5 次；重置密码会撤销该账号全部旧会话。见 `backend/app/core/security.py`、`core/mailer.py`、`models/user.py`、`api/v1/auth.py`。
 3. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
 4. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
 5. **六个可计算模型**（前三个回答"做什么"，后三个回答"怎么做最划算"，分工表见文档表 6-1）：
@@ -117,6 +120,11 @@
     - **数据**：`User.email / email_verified_at`；`email_codes(email, code_hash, purpose, user_id, expires_at, used_at, attempts, ip)`；`db._migrate_lightweight()` 补两列 + `ix_users_email_unique` 部分唯一索引。SMTP 驱动在 `core/mailer.py`（none|smtp，465 SSL / 587 STARTTLS），日志只打脱敏邮箱、不打验证码。
     - **前端**：`Login.tsx` 三入口（账号密码 / 手机验证码 / 邮箱验证码）+ 注册邮箱码 + 忘记密码；`CPortal.tsx` 挂 `EmailBindCard.tsx` 做绑定/更换；`api.ts` 增 `sendEmail / emailLogin / sendBindEmail / bindEmail / resetPassword`。
     - **实测**：`pytest -q` 213 passed（新增 7 项邮箱回归）；`npm run build` 通过；服务器已配 QQ SMTP，`/auth/email/send` 真实发信 200。
+27. **管理后台 `/admin`（`d24fa91`）**：
+    - **门禁**：`User.is_admin` + `CurrentAdmin`；普通用户 token 访问 `/admin/*` 一律 403。管理员账号由 `ADMIN_USERNAME / ADMIN_PASSWORD` 首次启动种子（`db._seed_admin()`），已存在同名账号不提权、不覆盖密码。
+    - **接口**：`POST /admin/login`、`GET /admin/overview`、`GET /admin/users`（搜索/分页）、`GET /admin/users/{id}`（档案/扣除/家庭/快照/问答/审计/会话）、`POST /admin/users/{id}/active`（停用撤销会话）、`DELETE /admin/users/{id}`（清理业务数据并写管理员日志）。
+    - **前端**：`pages/Admin.tsx` 独立分包（约 12KB gzip），token 存 `tca_admin_token`；`App.tsx` 在路径 `/admin` 时直接渲染，不经过普通登录态。列表脱敏联系方式，详情给完整字段。
+28. **登录标识与 HTTPS 过渡（`b680d0e`）**：账号密码登录的 `username` 字段带 `@` 时按邮箱找（邮箱格式非法按"账号或密码错误"处理，不泄露字段类型）；前端登录框改「用户名或邮箱」。nginx 80/443 同站，443 用 IP 自签证书（SAN=47.95.158.86，10 年），`deploy/_deploy_ip.py` 自动生成；`https://47.95.158.86` 已可用，浏览器提示"不安全"属预期，备案后换正式证书。
 
 ## 5. 进行中 / 未完成
 
@@ -165,6 +173,8 @@
 | `backend/app/api/v1/auth.py` | 注册/登录/登出 + 手机/邮箱验证码 + 绑定 + 找回密码 | **谨慎** | 注册默认强制邮箱验证；邮箱发码对 `login/reset` 不区分邮箱是否存在（防枚举），`register` 会 409；找回密码必须撤销全部旧会话 |
 | `frontend/src/pages/Login.tsx` | 三入口登录/注册/找回密码 | 可改 | `Way` 三值 + `Mode` 三值；注册必须同时有邮箱和邮箱码；手机与邮箱倒计时各自独立 |
 | `frontend/src/components/EmailBindCard.tsx` | 个人工作台邮箱绑定/更换 | 可改 | 绑定必须收码；换邮箱不能直接改字段；已验证后才显示「已验证」徽标 |
+| `backend/app/api/v1/admin.py` | `/admin` 管理后台接口 | **谨慎** | 全部走 `CurrentAdmin`；删除用户会清业务数据但保留操作者日志；管理员不能删/停自己 |
+| `frontend/src/pages/Admin.tsx` | `/admin` 后台前端 | 可改 | 独立 token `tca_admin_token`；删除/停用前必须 confirm；列表脱敏联系方式 |
 | `frontend/src/components/ScanEntryCard.tsx` | OCR 入口卡（独立组件） | 可改 | 与 `ProfileForm` 配合；展开后渲染 `OcrImport` |
 | `deploy/nginx-tax-credit.conf` | IP 直连的 nginx 站点 | 改后必须 `nginx -t` | **不能带 `default_server`**，否则与 `tax-api` 冲突报 duplicate |
 | `deploy/_deploy_ip.py` | 前端 dist + nginx 一键部署 | 可改 | 幂等可重跑；SFTP `mkdir` 前要先 `stat`，否则已存在目录报错 |
@@ -213,7 +223,7 @@
 
 - **必须遵守的规则**
   - 业务规则口径：住房租金必须**显式勾选** `has_housing_rent`，不得"没房贷=在租房"（曾导致空档案算出 18000 元）。
-  - 提交前 `pytest -q` 必须全绿（**当前 213 passed**）。
+  - 提交前 `pytest -q` 必须全绿（**当前 218 passed**）。
   - 改 `frontend/src` 后 `npm run build` 必须过（含 `tsc -b`）。
   - 线上更新：本地 `git push origin main`（Vercel 自动构建前端）；服务器直连 GitHub 不稳时用仓库外 `_push_bundle.py` 走 git bundle，**不要**在 fetch 失败后直接 `git reset --hard origin/main`（会用陈旧引用回退代码）。前端静态用 `deploy/_deploy_ip.py` 上传，不要手工改服务器文件。
   - 规则 JSON 里**只能写表达式**，不能写任何可执行代码；编译器的 AST 白名单是安全边界，不要放宽。
@@ -229,7 +239,7 @@ cd backend && D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m uvic
 cd frontend && npm ci && npm run dev        # http://127.0.0.1:5173
 # 官网：http://127.0.0.1:5173/?view=portal
 
-# ---------- 测试（后端 213 项）----------
+# ---------- 测试（后端 218 项）----------
 D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m pytest -q
 # 只看失败摘要：... -m pytest -q --tb=short 2>&1 | tail -20
 #   （注意：Windows/Git Bash 下 `... | tail -5` 偶尔拿到空输出且 Exit 0，别据此判断"没变化"）
@@ -360,6 +370,8 @@ systemctl restart tax-api && sleep 3
 32. **QQ 邮箱填的是 SMTP 授权码，不是登录密码**：`smtp.qq.com:465` + SSL；授权码 16 位，在 QQ 邮箱网页端「设置 → 账户 → POP3/SMTP 服务」生成。报 `535 Authentication failed` 基本是填了登录密码或授权码已重置。日志只打脱敏邮箱，不打码。
 33. **邮箱表与唯一索引要一起迁移**：`users.email` 是 `unique=True`，旧库还要 `CREATE UNIQUE INDEX ... WHERE email IS NOT NULL`（SQLite 允许多个 NULL）。只加列不加索引会出现两个账号绑同一邮箱；只加索引不改 `_migrate_lightweight()` 则旧库启动后查询 500。
 34. **找回密码必须撤销旧会话**：`/auth/email/reset` 成功后执行 `UPDATE user_sessions SET revoked=1`，否则 stolen token 仍能继续用。改这段时别只改密码哈希。
+35. **管理员账号只在首次启动种子**：`db._seed_admin()` 只在用户名不存在时创建；改 `ADMIN_PASSWORD` 不会重置已有管理员。要换密码要么直接改库里的 `password_hash`（scrypt），要么删掉 `admin` 行后重启（会按 `.env` 重新种）。管理员密码只在服务器 `.env`，不进仓库。
+36. **自签 HTTPS 的两个边界**：① 浏览器会提示"不安全"，这是预期，不能为了让提示消失去改系统时间或关警告；② **Vercel 的 rewrite 目标必须保持 `http://47.95.158.86/api/:path*`**，改成 `https://` 会因为自签证书 TLS 校验失败而整站 502。备案换正式证书后再统一切 https 目标。
 
 ## 11. 新账号接手注意事项
 
