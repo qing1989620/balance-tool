@@ -1,7 +1,7 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-10** · 分支 `main` · 最新提交 `b680d0e`（`feat(auth): 登录支持用户名或邮箱；部署脚本启用自签 HTTPS`）· 工作区干净，**本地 / 服务器 HEAD 一致；GitHub 是否已推送见 §2**
+> 扫描时点：**2026-12-10** · 分支 `main` · 最新功能提交 `a945995`（`chore(deploy): 回退为纯 HTTP，备案后再上正式 HTTPS`）· 工作区干净，**本地 / GitHub / 服务器三处 HEAD 一致**
 > 实测数据：`pytest -q` **218 passed**（7.61s）· `app.openapi()` **85 路径 / 93 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
@@ -27,7 +27,7 @@
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
 - **线上主入口**：`http://47.95.158.86`（IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`；**纯 HTTP**，因为自签证书别人浏览器不信任，用户要求先保证所有人能正常打开）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。备案后用 certbot 上正式 HTTPS。
-- 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `b680d0e`，期间的关键提交：
+- 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `a945995`，期间的关键提交：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
   - **界面重做**：政策速览（`StackCarousel` + `styles.css` 光晕/网格/动效）、政策图谱（`PolicyGraph.tsx` 全量重写为三列泳道）、经济学工作台（`.grid-3 > .card` 等高节奏）、OCR 入口（新组件 `ScanEntryCard.tsx`）。
