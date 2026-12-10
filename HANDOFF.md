@@ -73,7 +73,7 @@
 ## 4. 已完成
 
 1. **双引擎架构落地**：`backend/engine/`（24 个 `.py`）+ `backend/runtime/` + `backend/agents/`（仅 2 个 Agent），共 **85 个路径 / 93 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
-2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录** + **邮箱验证四场景**（注册验证、验证码登录、登录后绑定/更换、找回密码）。**注册必须用户名 + 邮箱一起**；账号密码登录的 `username` 字段带 `@` 时按邮箱找，否则按用户名找。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。邮箱验证码只存 scrypt 哈希，5 分钟过期、一次一用、同邮箱 60 秒重发间隔/每日 10 条/单码最多试 5 次；重置密码会撤销该账号全部旧会话。短信驱动支持 `none / mock / http / aliyun / pnvs`；生产用 **`pnvs`**（阿里云短信认证，个人实名可用，免资质/签名/模板，用平台赠送签名与模板）。见 `backend/app/core/security.py`、`core/mailer.py`、`core/sms.py`、`models/user.py`、`api/v1/auth.py`。
+2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录** + **邮箱验证四场景**（注册验证、验证码登录、登录后绑定/更换、找回密码）。**注册必须用户名 + 邮箱一起**；账号密码登录的 `username` 字段带 `@` 时按邮箱找，否则按用户名找。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。邮箱验证码只存 scrypt 哈希，5 分钟过期、一次一用、同邮箱 60 秒重发间隔/每日 10 条/单码最多试 5 次；重置密码会撤销该账号全部旧会话。短信驱动支持 `none / mock / http / aliyun / pnvs`；**生产当前 `SMS_PROVIDER=none`，手机号登录关闭**（pnvs 驱动与 AccessKey 保留在服务器 `.env`，随时可切回）。见 `backend/app/core/security.py`、`core/mailer.py`、`core/sms.py`、`models/user.py`、`api/v1/auth.py`。
 3. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
 4. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
 5. **六个可计算模型**（前三个回答"做什么"，后三个回答"怎么做最划算"，分工表见文档表 6-1）：
