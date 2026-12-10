@@ -369,10 +369,13 @@ def sms_send(payload: SmsSendIn, request: Request, db: Annotated[Session, Depend
     except sms.SmsError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    # pnvs 由阿里云生成并回传验证码；其他驱动用本地生成的 code
+    effective_code = str(result.get("code") or code)
+
     db.add(
         PhoneCode(
             phone=phone,
-            code_hash=hash_code(code),
+            code_hash=hash_code(effective_code),
             expires_at=sms.ttl_deadline(),
             ip=_client_ip(request),
         )

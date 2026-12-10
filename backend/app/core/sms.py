@@ -8,7 +8,8 @@
 - none    未开通，接口直接报"未开通"，不静默成功
 - mock    本地与演示用。验证码写服务端日志；仅当 SMS_DEV_MODE=true 时随响应返回
 - http    通用 HTTP 网关（短信宝 / 互亿无线 / 自建转发等），POST JSON
-- aliyun  阿里云短信 SendSms（RPC 签名）
+- aliyun  阿里云短信 SendSms（RPC 签名），需要企业资质 + 自建签名模板
+- pnvs    阿里云「短信认证服务」SendSmsVerifyCode（个人实名可用，免资质/签名/模板）
 
 安全红线：mock + SMS_DEV_MODE 只能用于本地。生产若开着 dev_mode，
 等于把任意手机号的验证码公开返回。
@@ -73,6 +74,9 @@ def send(phone: str, code: str) -> dict[str, object]:
     if driver == "aliyun":
         _send_aliyun(phone, code)
         return {"provider": "aliyun"}
+
+    if driver == "pnvs":
+        return _send_pnvs(phone, code)
 
     raise SmsError("短信服务未开通，请联系管理员配置短信通道")
 
@@ -167,6 +171,81 @@ def _send_aliyun(phone: str, code: str) -> None:
     if str(data.get("Code")) != "OK":
         logger.warning("[SMS-ALIYUN] 业务失败 phone=%s resp=%s", phone, data)
         raise SmsError("短信发送失败，请稍后重试")
+
+
+def _send_pnvs(phone: str, code: str) -> dict[str, object]:
+    """阿里云「短信认证服务」SendSmsVerifyCode。
+
+    与普通短信服务不同：
+    - 个人实名账号即可开通，不需要企业资质；
+    - 签名/模板用平台赠送的，且必须配套使用；
+    - 验证码可以由阿里云生成并回传，我们这里仍按本地规则落库、限频、校验。
+    """
+    if not (settings.sms_access_key_id and settings.sms_access_key_secret):
+        raise SmsError("阿里云短信认证密钥未配置")
+    if not (settings.sms_sign_name and settings.sms_template_code):
+        raise SmsError("短信认证服务的签名或模板未配置")
+
+    # 阿里云生成验证码并回传；我们拿到后照旧走本地 hash + 一次性消费
+    params: dict[str, str] = {
+        "AccessKeyId": settings.sms_access_key_id,
+        "Action": "SendSmsVerifyCode",
+        "CodeLength": "6",
+        "CodeType": "1",
+        "CountryCode": "86",
+        "DuplicatePolicy": "1",
+        "Format": "JSON",
+        "Interval": str(settings.sms_resend_interval_seconds),
+        "PhoneNumber": phone,
+        "RegionId": "cn-hangzhou",
+        "ReturnVerifyCode": "true",
+        "SignName": settings.sms_sign_name,
+        "SignatureMethod": "HMAC-SHA1",
+        "SignatureNonce": uuid.uuid4().hex,
+        "SignatureVersion": "1.0",
+        "TemplateCode": settings.sms_template_code,
+        "TemplateParam": json.dumps(
+            {"code": "##code##", "min": str(max(1, settings.sms_code_ttl_seconds // 60))},
+            separators=(",", ":"),
+        ),
+        "Timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ValidTime": str(settings.sms_code_ttl_seconds),
+        "Version": "2017-05-25",
+    }
+
+    canonical = "&".join(
+        f"{_percent_encode(k)}={_percent_encode(params[k])}" for k in sorted(params)
+    )
+    string_to_sign = f"GET&{_percent_encode('/')}&{_percent_encode(canonical)}"
+    digest = hmac.new(
+        f"{settings.sms_access_key_secret}&".encode(),
+        string_to_sign.encode(),
+        hashlib.sha1,
+    ).digest()
+    params["Signature"] = base64.b64encode(digest).decode()
+
+    query = "&".join(f"{_percent_encode(k)}={_percent_encode(v)}" for k, v in params.items())
+    url = f"https://dypnsapi.aliyuncs.com/?{query}"
+
+    try:
+        with urllib.request.urlopen(url, timeout=8) as resp:  # noqa: S310
+            data = json.loads(resp.read().decode("utf-8", "ignore"))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[SMS-PNVS] 请求失败 phone=%s err=%s", phone, exc)
+        raise SmsError("短信发送失败，请稍后重试") from exc
+
+    if str(data.get("Code")) != "OK" or data.get("Success") is not True:
+        logger.warning("[SMS-PNVS] 业务失败 phone=%s resp=%s", phone, data)
+        raise SmsError("短信发送失败，请稍后重试")
+
+    verify_code = str((data.get("Model") or {}).get("VerifyCode") or "")
+    if not verify_code:
+        logger.warning("[SMS-PNVS] 未返回验证码 phone=%s resp=%s", phone, data)
+        raise SmsError("短信发送失败，请稍后重试")
+
+    # 阿里云生成的验证码直接当返回值用，本地逻辑保持不变
+    logger.info("[SMS-PNVS] 已受理 phone=%s code_len=%s", phone, len(verify_code))
+    return {"provider": "pnvs", "code": verify_code}
 
 
 def ttl_deadline() -> datetime:
