@@ -67,19 +67,6 @@ def main() -> int:
     count = upload_dir(sftp, LOCAL_DIST, REMOTE_ROOT)
     print(f"  已上传 {count} 个文件")
 
-    print("== 2b. 自签 HTTPS 证书（不存在才生成） ==")
-    run(
-        ssh,
-        "if [ ! -f /etc/nginx/ssl/tax-credit-selfsigned.crt ]; then "
-        "mkdir -p /etc/nginx/ssl && "
-        "openssl req -x509 -nodes -newkey rsa:2048 -days 3650 "
-        "-keyout /etc/nginx/ssl/tax-credit-selfsigned.key "
-        "-out /etc/nginx/ssl/tax-credit-selfsigned.crt "
-        "-subj '/CN=47.95.158.86' "
-        "-addext 'subjectAltName=IP:47.95.158.86' && "
-        "chmod 600 /etc/nginx/ssl/tax-credit-selfsigned.key; fi",
-    )
-
     print("== 3. 上传并启用 nginx 配置 ==")
     sftp.put(LOCAL_CONF, REMOTE_CONF)
     run(ssh, "rm -f /etc/nginx/sites-enabled/default")
@@ -92,7 +79,6 @@ def main() -> int:
     print("== 5. 本机自检 ==")
     run(ssh, "curl -s -o /dev/null -w '首页 HTTP %{http_code}\\n' http://127.0.0.1/")
     run(ssh, "curl -s -o /dev/null -w 'API  HTTP %{http_code}\\n' http://127.0.0.1/api/openapi.json")
-    run(ssh, "curl -sk -o /dev/null -w 'HTTPS %{http_code}\\n' https://127.0.0.1/api/v1/health")
 
     print("== 完成：http://47.95.158.86 ==")
     sftp.close()

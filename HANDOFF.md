@@ -26,7 +26,7 @@
 **开发完成 + 已上线试运行（灰度），尚未验收。当前主入口是 IP 直连，域名等备案。**
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
-- **线上主入口**：`https://47.95.158.86`（IP 直连，nginx 80/443 同站；443 用 **IP 自签证书**，浏览器提示"不安全"，链路已加密）。`http://` 仍可访问；`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。
+- **线上主入口**：`http://47.95.158.86`（IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`；**纯 HTTP**，因为自签证书别人浏览器不信任，用户要求先保证所有人能正常打开）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。备案后用 certbot 上正式 HTTPS。
 - 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `b680d0e`，期间的关键提交：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
@@ -124,7 +124,7 @@
     - **门禁**：`User.is_admin` + `CurrentAdmin`；普通用户 token 访问 `/admin/*` 一律 403。管理员账号由 `ADMIN_USERNAME / ADMIN_PASSWORD` 首次启动种子（`db._seed_admin()`），已存在同名账号不提权、不覆盖密码。
     - **接口**：`POST /admin/login`、`GET /admin/overview`、`GET /admin/users`（搜索/分页）、`GET /admin/users/{id}`（档案/扣除/家庭/快照/问答/审计/会话）、`POST /admin/users/{id}/active`（停用撤销会话）、`DELETE /admin/users/{id}`（清理业务数据并写管理员日志）。
     - **前端**：`pages/Admin.tsx` 独立分包（约 12KB gzip），token 存 `tca_admin_token`；`App.tsx` 在路径 `/admin` 时直接渲染，不经过普通登录态。列表脱敏联系方式，详情给完整字段。
-28. **登录标识与 HTTPS 过渡（`b680d0e`）**：账号密码登录的 `username` 字段带 `@` 时按邮箱找（邮箱格式非法按"账号或密码错误"处理，不泄露字段类型）；前端登录框改「用户名或邮箱」。nginx 80/443 同站，443 用 IP 自签证书（SAN=47.95.158.86，10 年），`deploy/_deploy_ip.py` 自动生成；`https://47.95.158.86` 已可用，浏览器提示"不安全"属预期，备案后换正式证书。
+28. **登录标识扩展（`b680d0e`）**：账号密码登录的 `username` 字段带 `@` 时按邮箱找（邮箱格式非法按"账号或密码错误"处理，不泄露字段类型）；前端登录框改「用户名或邮箱」。**自签 HTTPS 已撤回**：别人浏览器不信任自签证书，按用户要求保持纯 HTTP；`deploy/_deploy_ip.py` 不再生成证书，nginx 只监听 80。备案后用 certbot 上正式 HTTPS，配置另加。
 
 ## 5. 进行中 / 未完成
 
@@ -371,7 +371,7 @@ systemctl restart tax-api && sleep 3
 33. **邮箱表与唯一索引要一起迁移**：`users.email` 是 `unique=True`，旧库还要 `CREATE UNIQUE INDEX ... WHERE email IS NOT NULL`（SQLite 允许多个 NULL）。只加列不加索引会出现两个账号绑同一邮箱；只加索引不改 `_migrate_lightweight()` 则旧库启动后查询 500。
 34. **找回密码必须撤销旧会话**：`/auth/email/reset` 成功后执行 `UPDATE user_sessions SET revoked=1`，否则 stolen token 仍能继续用。改这段时别只改密码哈希。
 35. **管理员账号只在首次启动种子**：`db._seed_admin()` 只在用户名不存在时创建；改 `ADMIN_PASSWORD` 不会重置已有管理员。要换密码要么直接改库里的 `password_hash`（scrypt），要么删掉 `admin` 行后重启（会按 `.env` 重新种）。管理员密码只在服务器 `.env`，不进仓库。
-36. **自签 HTTPS 的两个边界**：① 浏览器会提示"不安全"，这是预期，不能为了让提示消失去改系统时间或关警告；② **Vercel 的 rewrite 目标必须保持 `http://47.95.158.86/api/:path*`**，改成 `https://` 会因为自签证书 TLS 校验失败而整站 502。备案换正式证书后再统一切 https 目标。
+36. **HTTPS 在备案前不上**：自签证书别人浏览器会弹 `NET::ERR_CERT_AUTHORITY_INVALID`，用户明确要求"别人也能正常打开"，所以 nginx 只监听 80、保持纯 HTTP；服务器上残留的 `/etc/nginx/ssl/*` 已不被 nginx 引用。备案后用 certbot 给正式域名签证书再改 nginx，不要再用自签 IP 证书。
 
 ## 11. 新账号接手注意事项
 
