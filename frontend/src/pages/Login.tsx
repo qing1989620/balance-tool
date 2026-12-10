@@ -111,36 +111,53 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
     return () => window.clearTimeout(id);
   }, [emailCountdown]);
 
-  const submitPassword = async () => {
+  const submitLogin = async () => {
     setError("");
     if (!username.trim() || !password) {
       setError("请填写账号（用户名或邮箱）和密码");
       return;
     }
-    if (mode === "register" && password.length < 8) {
+    setLoading(true);
+    setRetryTip("");
+    try {
+      const res = await api.login(username.trim(), password, onRetry);
+      setToken(res.token);
+      onDone(res.user);
+    } catch (e) {
+      setError(errText(e));
+      if (e instanceof ApiError && e.status === 0) setLinkBad(true);
+    } finally {
+      setLoading(false);
+      setRetryTip("");
+    }
+  };
+
+  const submitRegister = async () => {
+    setError("");
+    if (!username.trim()) {
+      setError("请填写用户名");
+      return;
+    }
+    if (password.length < 8) {
       setError("密码至少 8 位，且需包含字母和数字");
       return;
     }
-    if (mode === "register" && (!email.trim() || !emailCode.trim())) {
+    if (!email.trim() || !emailCode.trim()) {
       setError("注册需要先填写邮箱并获取验证码");
       return;
     }
     setLoading(true);
     setRetryTip("");
     try {
-      const res =
-        mode === "login"
-          ? await api.login(username.trim(), password, onRetry)
-          : await api.register(username.trim(), password, displayName.trim(), email.trim(), emailCode.trim());
+      const res = await api.register(username.trim(), password, displayName.trim(), email.trim(), emailCode.trim());
       setToken(res.token);
       onDone(res.user);
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
-      if (mode === "register" && (status === 0 || status === 502 || status === 503 || status === 504)) {
+      if (status === 0 || status === 502 || status === 503 || status === 504) {
         setError("提交时网络中断，无法确认是否注册成功。请先试着登录；若提示账号不存在，再重新注册。");
       } else {
         setError(errText(e));
-        // 超时类失败往往说明链路此刻不可用，顺手把预检提示点亮
         if (status === 0) setLinkBad(true);
       }
     } finally {
@@ -276,6 +293,7 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
           onClose={() => setDemoOpen(false)}
           onStart={() => {
             setDemoOpen(false);
+            setMode("login");
             setWay("password");
           }}
         />
@@ -350,38 +368,38 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
               text={
                 mode === "reset"
                   ? "找回密码"
-                  : way === "phone"
-                    ? "手机号登录"
-                    : way === "email"
-                      ? "邮箱登录"
-                      : mode === "login"
-                        ? "登录"
-                        : "注册"
+                  : mode === "register"
+                    ? "注册账号"
+                    : way === "phone"
+                      ? "手机号登录"
+                      : way === "email"
+                        ? "邮箱登录"
+                        : "登录"
               }
               step={70}
             />
             <Reveal variant="blur" delay={160} as="p">
               {mode === "reset"
                 ? "向已验证的邮箱发验证码，重置后旧会话全部退出"
-                : way === "phone"
-                  ? "手机号未注册会自动开通账号，数据只属于你自己"
-                  : way === "email"
-                    ? "邮箱未注册会自动开通账号；验证码同时完成邮箱验证"
-                    : mode === "login"
-                      ? "登录后进入你的政策工作台"
-                      : "创建账号，邮箱验证通过后数据只属于你自己"}
+                : mode === "register"
+                  ? "用户名和邮箱一起注册，邮箱验证通过后账号才生效"
+                  : way === "phone"
+                    ? "手机号未注册会自动开通账号，数据只属于你自己"
+                    : way === "email"
+                      ? "邮箱未注册会自动开通账号；验证码同时完成邮箱验证"
+                      : "登录后进入你的政策工作台"}
             </Reveal>
           </div>
 
-          <div className="login-ways">
-            <button className={`login-way${way === "password" ? " on" : ""}`} onClick={() => { setWay("password"); setMode("login"); setError(""); setNotice(""); }}>
-              账号密码
+          <div className="login-tabs">
+            <button className={`login-tab${mode === "login" ? " on" : ""}`} onClick={() => setMode("login")}>
+              登录
             </button>
-            <button className={`login-way${way === "phone" ? " on" : ""}`} onClick={() => { setWay("phone"); setError(""); setNotice(""); }}>
-              手机验证码
+            <button className={`login-tab${mode === "register" ? " on" : ""}`} onClick={() => setMode("register")}>
+              注册
             </button>
-            <button className={`login-way${way === "email" ? " on" : ""}`} onClick={() => { setWay("email"); setMode("login"); setError(""); setNotice(""); }}>
-              邮箱验证码
+            <button className={`login-tab${mode === "reset" ? " on" : ""}`} onClick={() => setMode("reset")}>
+              找回密码
             </button>
           </div>
 
@@ -407,12 +425,111 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                 </button>
               </div>
             ) : null}
-            {way === "password" ? (
+
+            {mode === "login" ? (
               <>
-                {mode === "reset" ? (
+                <div className="login-ways">
+                  <button className={`login-way${way === "password" ? " on" : ""}`} onClick={() => { setWay("password"); setError(""); setNotice(""); }}>
+                    账号密码
+                  </button>
+                  <button className={`login-way${way === "phone" ? " on" : ""}`} onClick={() => { setWay("phone"); setError(""); setNotice(""); }}>
+                    手机验证码
+                  </button>
+                  <button className={`login-way${way === "email" ? " on" : ""}`} onClick={() => { setWay("email"); setError(""); setNotice(""); }}>
+                    邮箱验证码
+                  </button>
+                </div>
+
+                {way === "password" ? (
                   <>
                     <label className="field">
-                      <span>注册邮箱</span>
+                      <span>用户名或邮箱</span>
+                      <input
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="用户名或已验证邮箱"
+                        autoComplete="username"
+                        onKeyDown={(e) => e.key === "Enter" && submitLogin()}
+                      />
+                    </label>
+
+                    <label className="field">
+                      <span>密码</span>
+                      <input
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="请输入密码"
+                        autoComplete="current-password"
+                        onKeyDown={(e) => e.key === "Enter" && submitLogin()}
+                      />
+                    </label>
+
+                    {devEmailCode ? (
+                      <div className="callout warn" style={{ marginTop: 4 }}>
+                        本地调试模式：本次邮箱验证码为 <strong>{devEmailCode}</strong>（正式环境将通过邮件发送）
+                      </div>
+                    ) : null}
+
+                    {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
+
+                    <button className="btn" onClick={submitLogin} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                      {loading ? retryTip || "登录中…" : "登录"}
+                    </button>
+
+                    <div className="login-note">
+                      密码使用 scrypt 加盐哈希存储，服务端不保存明文；会话令牌可随时撤销。
+                      忘记密码可通过已验证邮箱重置，重置后旧会话全部退出。
+                    </div>
+                  </>
+                ) : way === "phone" ? (
+                  <>
+                    <label className="field">
+                      <span>手机号</span>
+                      <input
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ""))}
+                        placeholder="11 位手机号"
+                        inputMode="tel"
+                        autoComplete="tel"
+                      />
+                    </label>
+
+                    <label className="field">
+                      <span>验证码</span>
+                      <div className="code-row">
+                        <input
+                          value={code}
+                          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          placeholder="6 位数字"
+                          inputMode="numeric"
+                          onKeyDown={(e) => e.key === "Enter" && submitPhone()}
+                        />
+                        <CodeSendButton sending={sending} countdown={countdown} onClick={sendCode} />
+                      </div>
+                    </label>
+
+                    {devCode ? (
+                      <div className="callout warn" style={{ marginTop: 4 }}>
+                        本地演示模式：本次验证码为 <strong>{devCode}</strong>（正式环境将通过短信下发）
+                      </div>
+                    ) : null}
+
+                    {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
+
+                    <button className="btn" onClick={submitPhone} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                      {loading ? retryTip || "验证中…" : "登录"}
+                    </button>
+
+                    <div className="login-note">
+                      验证码 5 分钟内有效、一次一用；同一号码 60 秒内只能获取一次。
+                      忘记密码时也可用已验证邮箱找回。
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <label className="field">
+                      <span>邮箱</span>
                       <input
                         value={email}
                         onChange={(e) => setEmail(e.target.value.trim())}
@@ -430,185 +547,57 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                           onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                           placeholder="6 位数字"
                           inputMode="numeric"
+                          onKeyDown={(e) => e.key === "Enter" && submitEmail()}
                         />
                         <CodeSendButton
                           sending={emailSending}
                           countdown={emailCountdown}
-                          onClick={() => sendEmailCode("reset")}
+                          onClick={() => sendEmailCode("login")}
                         />
                       </div>
                     </label>
 
-                    <label className="field">
-                      <span>新密码</span>
-                      <input
-                        type="password"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="至少 8 位，含字母和数字"
-                        autoComplete="new-password"
-                        onKeyDown={(e) => e.key === "Enter" && submitReset()}
-                      />
-                    </label>
-                  </>
-                ) : (
-                  <>
-                    <label className="field">
-                      <span>{mode === "login" ? "用户名或邮箱" : "用户名"}</span>
-                      <input
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder={mode === "login" ? "用户名或已验证邮箱" : "字母开头，3–32 位"}
-                        autoComplete="username"
-                      />
-                    </label>
+                    {devEmailCode ? (
+                      <div className="callout warn" style={{ marginTop: 4 }}>
+                        本地调试模式：本次邮箱验证码为 <strong>{devEmailCode}</strong>（正式环境将通过邮件发送）
+                      </div>
+                    ) : null}
 
-                    {mode === "register" && (
-                      <>
-                        <label className="field">
-                          <span>显示名称（可选）</span>
-                          <input
-                            value={displayName}
-                            onChange={(e) => setDisplayName(e.target.value)}
-                            placeholder="怎么称呼你"
-                          />
-                        </label>
+                    {notice ? <div className="callout good" style={{ marginTop: 4 }}>{notice}</div> : null}
+                    {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
 
-                        <label className="field">
-                          <span>邮箱</span>
-                          <input
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value.trim())}
-                            placeholder="name@example.com"
-                            inputMode="email"
-                            autoComplete="email"
-                          />
-                        </label>
+                    <button className="btn" onClick={submitEmail} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                      {loading ? retryTip || "登录中…" : "登录"}
+                    </button>
 
-                        <label className="field">
-                          <span>邮箱验证码</span>
-                          <div className="code-row">
-                            <input
-                              value={emailCode}
-                              onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                              placeholder="6 位数字"
-                              inputMode="numeric"
-                            />
-                            <CodeSendButton
-                              sending={emailSending}
-                              countdown={emailCountdown}
-                              onClick={() => sendEmailCode("register")}
-                            />
-                          </div>
-                        </label>
-                      </>
-                    )}
-
-                    <label className="field">
-                      <span>密码</span>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={mode === "register" ? "至少 8 位，含字母和数字" : "请输入密码"}
-                        autoComplete={mode === "login" ? "current-password" : "new-password"}
-                        onKeyDown={(e) => e.key === "Enter" && submitPassword()}
-                      />
-                    </label>
+                    <div className="login-note">
+                      邮箱未注册会自动开通账号，验证码同时完成邮箱验证。
+                      验证码 5 分钟内有效、一次一用；同一邮箱 60 秒内只能获取一次。
+                    </div>
                   </>
                 )}
-
-                {devEmailCode ? (
-                  <div className="callout warn" style={{ marginTop: 4 }}>
-                    本地调试模式：本次邮箱验证码为 <strong>{devEmailCode}</strong>（正式环境将通过邮件发送）
-                  </div>
-                ) : null}
-
-                {notice ? <div className="callout good" style={{ marginTop: 4 }}>{notice}</div> : null}
-                {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
-
-                <button
-                  className="btn"
-                  onClick={mode === "reset" ? submitReset : submitPassword}
-                  disabled={loading}
-                  style={{ width: "100%", marginTop: 8 }}
-                >
-                  {loading
-                    ? retryTip || "处理中…"
-                    : mode === "reset"
-                      ? "重置密码"
-                      : mode === "login"
-                        ? "登录"
-                        : "注册并登录"}
-                </button>
-
-                <div className="login-switch">
-                  {mode === "login" ? (
-                    <>
-                      还没有账号？
-                      <button onClick={() => { setMode("register"); setError(""); setNotice(""); }}>去注册</button>
-                      <span className="login-switch-sep">·</span>
-                      <button onClick={() => { setMode("reset"); setError(""); setNotice(""); }}>忘记密码？</button>
-                    </>
-                  ) : mode === "register" ? (
-                    <>
-                      已有账号？
-                      <button onClick={() => { setMode("login"); setError(""); setNotice(""); }}>去登录</button>
-                    </>
-                  ) : (
-                    <>
-                      想起来了？
-                      <button onClick={() => { setMode("login"); setError(""); setNotice(""); }}>去登录</button>
-                    </>
-                  )}
-                </div>
               </>
-            ) : way === "phone" ? (
+            ) : mode === "register" ? (
               <>
                 <label className="field">
-                  <span>手机号</span>
+                  <span>用户名</span>
                   <input
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/[^\d+\s-]/g, ""))}
-                    placeholder="11 位手机号"
-                    inputMode="tel"
-                    autoComplete="tel"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="字母开头，3–32 位"
+                    autoComplete="username"
                   />
                 </label>
 
                 <label className="field">
-                  <span>验证码</span>
-                  <div className="code-row">
-                    <input
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      placeholder="6 位数字"
-                      inputMode="numeric"
-                      onKeyDown={(e) => e.key === "Enter" && submitPhone()}
-                    />
-                    <CodeSendButton sending={sending} countdown={countdown} onClick={sendCode} />
-                  </div>
+                  <span>显示名称（可选）</span>
+                  <input
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="怎么称呼你"
+                  />
                 </label>
 
-                {devCode ? (
-                  <div className="callout warn" style={{ marginTop: 4 }}>
-                    本地演示模式：本次验证码为 <strong>{devCode}</strong>（正式环境将通过短信下发）
-                  </div>
-                ) : null}
-
-                {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
-
-                <button className="btn" onClick={submitPhone} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
-                  {loading ? retryTip || "验证中…" : "登录 / 自动注册"}
-                </button>
-
-                <div className="login-note">
-                  验证码 5 分钟内有效、一次一用；同一号码 60 秒内只能获取一次。
-                  忘记密码时也可用已验证邮箱找回。
-                </div>
-              </>
-            ) : (
-              <>
                 <label className="field">
                   <span>邮箱</span>
                   <input
@@ -628,42 +617,104 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                       onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       placeholder="6 位数字"
                       inputMode="numeric"
-                      onKeyDown={(e) => e.key === "Enter" && submitEmail()}
                     />
                     <CodeSendButton
                       sending={emailSending}
                       countdown={emailCountdown}
-                      onClick={() => sendEmailCode("login")}
+                      onClick={() => sendEmailCode("register")}
                     />
                   </div>
                 </label>
 
+                <label className="field">
+                  <span>密码</span>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="至少 8 位，含字母和数字"
+                    autoComplete="new-password"
+                    onKeyDown={(e) => e.key === "Enter" && submitRegister()}
+                  />
+                </label>
+
                 {devEmailCode ? (
                   <div className="callout warn" style={{ marginTop: 4 }}>
-                    本地调试模式：本次验证码为 <strong>{devEmailCode}</strong>（正式环境将通过邮件发送）
+                    本地调试模式：本次邮箱验证码为 <strong>{devEmailCode}</strong>（正式环境将通过邮件发送）
+                  </div>
+                ) : null}
+
+                {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
+
+                <button className="btn" onClick={submitRegister} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                  {loading ? retryTip || "注册中…" : "创建账号"}
+                </button>
+
+                <div className="login-note">
+                  注册需要用户名和邮箱一起；邮箱验证码用于确认邮箱归属，验证通过后账号才生效。
+                  验证码 5 分钟内有效、一次一用；同一邮箱 60 秒内只能获取一次。
+                </div>
+              </>
+            ) : (
+              <>
+                <label className="field">
+                  <span>注册邮箱</span>
+                  <input
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value.trim())}
+                    placeholder="name@example.com"
+                    inputMode="email"
+                    autoComplete="email"
+                  />
+                </label>
+
+                <label className="field">
+                  <span>邮箱验证码</span>
+                  <div className="code-row">
+                    <input
+                      value={emailCode}
+                      onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="6 位数字"
+                      inputMode="numeric"
+                    />
+                    <CodeSendButton
+                      sending={emailSending}
+                      countdown={emailCountdown}
+                      onClick={() => sendEmailCode("reset")}
+                    />
+                  </div>
+                </label>
+
+                <label className="field">
+                  <span>新密码</span>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="至少 8 位，含字母和数字"
+                    autoComplete="new-password"
+                    onKeyDown={(e) => e.key === "Enter" && submitReset()}
+                  />
+                </label>
+
+                {devEmailCode ? (
+                  <div className="callout warn" style={{ marginTop: 4 }}>
+                    本地调试模式：本次邮箱验证码为 <strong>{devEmailCode}</strong>（正式环境将通过邮件发送）
                   </div>
                 ) : null}
 
                 {notice ? <div className="callout good" style={{ marginTop: 4 }}>{notice}</div> : null}
                 {error ? <div className="callout bad" style={{ marginTop: 4 }}>{error}</div> : null}
 
-                <button className="btn" onClick={submitEmail} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
-                  {loading ? retryTip || "验证中…" : "登录 / 自动注册"}
+                <button className="btn" onClick={submitReset} disabled={loading} style={{ width: "100%", marginTop: 8 }}>
+                  {loading ? "重置中…" : "重置密码"}
                 </button>
 
                 <div className="login-note">
-                  邮箱未注册会自动开通账号，验证码同时完成邮箱验证。
-                  验证码 5 分钟内有效、一次一用；同一邮箱 60 秒内只能获取一次。
+                  重置成功后旧会话会全部退出；请用新密码重新登录。
                 </div>
               </>
             )}
-
-            {way === "password" ? (
-              <div className="login-note">
-                密码使用 scrypt 加盐哈希存储，服务端不保存明文；会话令牌可随时撤销。
-                注册需邮箱验证；忘记密码可通过已验证邮箱重置，重置后旧会话全部退出。
-              </div>
-            ) : null}
 
             <div className="login-demo-inline">
               第一次来？<button onClick={() => setDemoOpen(true)}>先看演示案例</button>
