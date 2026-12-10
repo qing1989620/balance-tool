@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errText, setToken, type RetryHook } from "../api";
 import { Reveal, SplitText } from "../motion";
 import DemoModal from "../components/DemoModal";
+import CodeSendButton from "../components/CodeSendButton";
 
 type Mode = "login" | "register" | "reset";
 type Way = "password" | "phone" | "email";
@@ -430,13 +431,11 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                           placeholder="6 位数字"
                           inputMode="numeric"
                         />
-                        <button
-                          className="btn-ghost code-btn"
+                        <CodeSendButton
+                          sending={emailSending}
+                          countdown={emailCountdown}
                           onClick={() => sendEmailCode("reset")}
-                          disabled={emailSending || emailCountdown > 0}
-                        >
-                          {emailSending ? "发送中…" : emailCountdown > 0 ? `${emailCountdown} 秒后重发` : "获取验证码"}
-                        </button>
+                        />
                       </div>
                     </label>
 
@@ -495,13 +494,11 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                               placeholder="6 位数字"
                               inputMode="numeric"
                             />
-                            <button
-                              className="btn-ghost code-btn"
+                            <CodeSendButton
+                              sending={emailSending}
+                              countdown={emailCountdown}
                               onClick={() => sendEmailCode("register")}
-                              disabled={emailSending || emailCountdown > 0}
-                            >
-                              {emailSending ? "发送中…" : emailCountdown > 0 ? `${emailCountdown} 秒后重发` : "获取验证码"}
-                            </button>
+                            />
                           </div>
                         </label>
                       </>
@@ -589,13 +586,7 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                       inputMode="numeric"
                       onKeyDown={(e) => e.key === "Enter" && submitPhone()}
                     />
-                    <button
-                      className="btn-ghost code-btn"
-                      onClick={sendCode}
-                      disabled={sending || countdown > 0}
-                    >
-                      {sending ? "发送中…" : countdown > 0 ? `${countdown} 秒后重发` : "获取验证码"}
-                    </button>
+                    <CodeSendButton sending={sending} countdown={countdown} onClick={sendCode} />
                   </div>
                 </label>
 
@@ -639,13 +630,11 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                       inputMode="numeric"
                       onKeyDown={(e) => e.key === "Enter" && submitEmail()}
                     />
-                    <button
-                      className="btn-ghost code-btn"
+                    <CodeSendButton
+                      sending={emailSending}
+                      countdown={emailCountdown}
                       onClick={() => sendEmailCode("login")}
-                      disabled={emailSending || emailCountdown > 0}
-                    >
-                      {emailSending ? "发送中…" : emailCountdown > 0 ? `${emailCountdown} 秒后重发` : "获取验证码"}
-                    </button>
+                    />
                   </div>
                 </label>
 

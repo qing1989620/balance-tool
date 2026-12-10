@@ -2329,10 +2329,23 @@ a.btn-ghost {
 }
 .code-row input { flex: 1; }
 .code-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
   white-space: nowrap;
   font-size: 12px;
-  padding: 0 12px;
+  padding: 0 14px;
+  color: hsl(var(--color-primary-ink));
+  background: hsl(var(--color-primary-soft));
+  border-color: hsl(var(--color-primary) / 0.22);
 }
+.code-btn:hover {
+  background: hsl(var(--color-primary) / 0.12);
+  border-color: hsl(var(--color-primary) / 0.38);
+}
+.code-btn svg { flex: 0 0 auto; }
 .code-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .login-demo-inline {

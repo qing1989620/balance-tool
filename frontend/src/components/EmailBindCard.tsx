@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { api, errText } from "../api";
 import type { AuthUserDto } from "../types";
+import CodeSendButton from "./CodeSendButton";
 
 export default function EmailBindCard() {
   const [me, setMe] = useState<AuthUserDto | null>(null);
@@ -107,7 +108,7 @@ export default function EmailBindCard() {
               已可用于邮箱验证码登录；找回密码后旧会话会全部退出。
             </div>
           </div>
-          <button className="btn-ghost" onClick={() => { setEditing(true); setNotice(""); setError(""); }}>
+          <button className="btn btn-ghost" onClick={() => { setEditing(true); setNotice(""); setError(""); }}>
             更换邮箱
           </button>
         </div>
@@ -142,13 +143,7 @@ export default function EmailBindCard() {
                   inputMode="numeric"
                   onKeyDown={(e) => e.key === "Enter" && bind()}
                 />
-                <button
-                  className="btn-ghost code-btn"
-                  onClick={sendCode}
-                  disabled={sending || countdown > 0}
-                >
-                  {sending ? "发送中…" : countdown > 0 ? `${countdown} 秒后重发` : "获取验证码"}
-                </button>
+                <CodeSendButton sending={sending} countdown={countdown} onClick={sendCode} />
               </div>
             </label>
           </div>
@@ -162,7 +157,7 @@ export default function EmailBindCard() {
             </button>
             {verified ? (
               <button
-                className="btn-ghost"
+                className="btn btn-ghost"
                 onClick={() => { setEditing(false); setCode(""); setError(""); setNotice(""); }}
               >
                 取消
