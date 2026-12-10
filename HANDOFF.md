@@ -1,16 +1,16 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-09** · 分支 `main` · 最新提交 `75e41f0`（`feat(qa): 会话与笔记落库，同一账号跨设备同步`）· 工作区干净，**本地 / GitHub / 服务器三处 HEAD 已一致**
-> 实测数据：`pytest -q` **206 passed**（8.73s）· `app.openapi()` **75 路径 / 82 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-10** · 分支 `main` · 最新提交 `47b5495`（`feat(auth): 邮箱验证四场景落地（注册/登录/绑定/找回）`）· 工作区干净，**本地 / 服务器 HEAD 一致；GitHub 是否已推送见 §2**
+> 实测数据：`pytest -q` **213 passed**（8.76s）· `app.openapi()` **80 路径 / 87 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
-> **本版相对上一版（`d0a93bc` 时点）的实质变化**：这一轮全部是**线上可用性与界面**的活，代码改动集中在 `frontend/src`、`backend/app/models/qa.py` 与 `backend/app/api/v1/qa.py`。
-> ① **IP 直连上线**：`http://47.95.158.86` 直接可访问完整平台（nginx 托管前端静态 + 同源反代 `/api/`），不再只能经 Vercel 绕行，备案不再是"能不能用"的前置条件。
-> ② **政策问答从单轮升级为三栏对话工作台**，并把会话与笔记**落库**（三张新表 + 8 个接口），同一账号跨设备同步。
-> ③ **四处界面重做**：政策速览（配色/光晕/动效）、政策图谱（三列泳道重写）、经济学工作台（等高对齐）、OCR 入口独立成组件。
-> ④ 顺带修掉官网 hero 把"回归测试 113 项"硬编码的老数据（应为 **206**）。
-> 详见 §4 第 20—25 条、§10 第 26—30 条。
+> **本版相对上一版（`75e41f0` 时点）的实质变化**：这一轮是**邮箱认证**的活，代码改动集中在 `backend/app/api/v1/auth.py`、`backend/app/core/mailer.py`、`backend/app/models/user.py` 与 `frontend/src/pages/Login.tsx`。
+> ① **注册必须邮箱验证**：`/auth/register` 增加 `email + code`，验证通过才建号；未配置 SMTP 时明确 503，不假装发送。
+> ② **邮箱验证码登录**：邮箱未注册自动建号；**登录后绑定/更换邮箱**；**邮箱找回密码**（重置后撤销全部旧会话）。
+> ③ **SMTP 已真实上线**：QQ 邮箱 `smtp.qq.com:465/SSL`，服务器 `.env` 已配；实测 `/auth/email/send` 200 且真实收信。
+> ④ **前端三入口**：账号密码 / 手机验证码 / 邮箱验证码；注册填邮箱+码，登录页有「忘记密码？」；个人工作台新增邮箱绑定卡。
+> 详见 §4 第 2、26 条、§10 第 31—33 条。
 
 ## 1. 项目一句话目标
 
@@ -25,14 +25,15 @@
 
 **开发完成 + 已上线试运行（灰度），尚未验收。当前主入口是 IP 直连，域名等备案。**
 
-- 功能闭环：官网 → 注册登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
+- 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
 - **线上主入口**：`http://47.95.158.86`（公网 IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`，无域名无 HTTPS）。`https://www.fruitscope.cn`（Vercel）仍在运行，作为备用入口，两处指向同一后端。
-- 上一版交接卡（`d0a93bc`）之后共 **6 个提交**，本轮真正落地的是 `75e41f0`（21 个文件、+2198 / −306 行）：
+- 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `47b5495`（16 个文件、+1354 / −71 行）：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
   - **界面重做**：政策速览（`StackCarousel` + `styles.css` 光晕/网格/动效）、政策图谱（`PolicyGraph.tsx` 全量重写为三列泳道）、经济学工作台（`.grid-3 > .card` 等高节奏）、OCR 入口（新组件 `ScanEntryCard.tsx`）。
+  - **邮箱认证（`47b5495`）**：`auth.py` 新增 `/auth/email/send|login|bind/send|bind|reset` 五个接口；`core/mailer.py` SMTP 驱动；`models/user.py` 的 `User.email / email_verified_at` 与 `email_codes` 表；`db.py` 轻量迁移；前端 `Login.tsx` 三入口与 `EmailBindCard.tsx`。默认注册强制邮箱验证；SMTP 未配置时 503，不伪造发送成功。
 - 未完成项仍是**部署合规**（域名备案）、**运维**（备份与口令）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达门槛），不阻塞演示，阻塞"正式上线"。
-- **接手人注意**：`75e41f0` 之后没有任何未提交改动；本地、GitHub、服务器三处 HEAD 同为 `75e41f0`。§4 的代码条目全部有效。
+- **接手人注意**：`47b5495` 之后没有任何未提交改动；本地与服务器 HEAD 同为 `47b5495`。GitHub `origin` 是否已推到该提交 **待确认**（本轮只走了 git bundle 到服务器）。§4 的代码条目全部有效。
 
 ## 3. 工作区与关键目录
 
@@ -49,7 +50,7 @@
 | `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` / `materials` 五份，带文号与时效） |
 | `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 29 个文件）、结构化结果（`structured/`）、分析报告、`pci_v2.json`、`rule_baseline.json`、`rule_diff.json`、`audit_chain.jsonl` |
 | `backend/pipelines/` | 采集清洗链路（中文数字归一化、条款切分、要素抽取） |
-| `backend/tests/` | **22 个 `.py`（21 个测试模块 + `__init__` + `fixtures/`）、206 项全部通过**（本次实测 8.73s） |
+| `backend/tests/` | **23 个 `.py`（22 个测试模块 + `__init__` + `fixtures/`）、213 项全部通过**（本次实测 8.76s） |
 | `frontend/src/pages/` | **17 个 `.tsx`**（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
 | `frontend/src/portal/` | **对外官网**（独立分包）：`PortalPage.tsx` + `sections/`（6 章）+ `components/` + `decor/TaxArt.tsx`（背景大图）+ `portal.css` |
 | `frontend/src/motion/` | 动效库（`motion.css` + `ScrollFX.tsx`）：横向滚动、固定叙事、逐字/乱码/流光等 |
@@ -68,8 +69,8 @@
 
 ## 4. 已完成
 
-1. **双引擎架构落地**：`backend/engine/`（24 个 `.py`）+ `backend/runtime/` + `backend/agents/`（仅 2 个 Agent），共 **70 个路径 / 74 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
-2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录**（`sms_provider` 默认 `none`，开关需 `sms_dev_mode && DEBUG` 才回传 `dev_code`）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。见 `backend/app/core/security.py`、`models/user.py`。
+1. **双引擎架构落地**：`backend/engine/`（24 个 `.py`）+ `backend/runtime/` + `backend/agents/`（仅 2 个 Agent），共 **80 个路径 / 87 个接口**（实测 `app.openapi()`）注册在 `backend/app/api/v1/router.py`。
+2. **用户系统**：注册 / 登录 / 登出 / 会话 + **手机号验证码登录** + **邮箱验证四场景**（注册验证、验证码登录、登录后绑定/更换、找回密码）。scrypt 加盐、32 字节 token、14 天过期、按 `user_id` 强制隔离。邮箱验证码只存 scrypt 哈希，5 分钟过期、一次一用、同邮箱 60 秒重发间隔/每日 10 条/单码最多试 5 次；重置密码会撤销该账号全部旧会话。见 `backend/app/core/security.py`、`core/mailer.py`、`models/user.py`、`api/v1/auth.py`。
 3. **B 端三件套**：信用体检（起评分 + 扣分 + 不可评 A 阻断）、留抵退税测算（五项资格 + 行业分档 + 计算轨迹）、三路径联合决策（不修复 / 即时补缴 / 守信加分后）。**修复档位已改为规则库驱动**（`credit_impact.py` + `rules/credit_rules.json`），补齐 40% 档展示。
 4. **C 端能力**：七项专项附加扣除体检、年度汇算试算、年终奖两种计税对比、个人养老金、灵活就业参保、重点群体优惠。见 `engine/individual.py`、`pages/CPortal.tsx`。
 5. **六个可计算模型**（前三个回答"做什么"，后三个回答"怎么做最划算"，分工表见文档表 6-1）：
@@ -108,6 +109,14 @@
 23. **政策图谱重写**：从"卡片中心发散的扇形连线"改为**三列泳道**（可享权益 / 规则库 / 政策原文），四个规则库各一个域色（青绿 176 / 砖红 20 / 靛蓝 222 / 琥珀 38），政策按真实挂靠关系排进泳道、连线水平出线不交叉。悬停高亮完整路径（政策 → 规则库 → 权益），其余淡出。**未挂靠的 21 份不进画布**，只在侧栏列出。修了一处数据误判：`edges` 里 `target` 有两种（`rule-*` 是挂靠，其余是**政策引用政策**），原实现把两类混为一谈，导致 29 份只渲染出 22 个节点。
 24. **政策速览视觉升级**：新增 `POLICY BRIEF` eyebrow；卡片圆角 22px、三层阴影、顶边渐变高光条；舞台三团彩色光晕（青绿 0.72 / 砖红 0.36 / 暖黄 0.26，`blur(48px)`）+ 三色各自动画（16s / 21s / 18s 漂移）；渐隐点阵网格；侧卡景深（降透明 + 轻模糊）替代暖白纱；数字下划线；区块底部渐变分隔线。**配色教训**：暖色面积过大整区发黄显脏，必须以主色为主、暖色点缀。
 25. **经济学工作台排版规整 + OCR 入口组件化**：`.grid-3 > .card` 改 flex column + `height:100%`，`.card-title` / `.seg-group` / `svg` / `.econ-big` / `p` 统一 margin 节奏，`.econ-source`（details）`margin-top:auto` 贴底，使同行卡片的"文献依据"按钮落在同一条线上（实测两行卡片高度分别 333 / 264 完全一致）。OCR 入口从一行文字链接改为独立卡片 `components/ScanEntryCard.tsx`（虚线边框 + 图标块 + 胶囊按钮 + 整卡可点 + 键盘可达）。
+26. **邮箱验证四场景（`47b5495`）**：
+    - **注册验证**：`POST /auth/register` 增加 `email` + `code`，后端校验通过才建号；`EMAIL_REQUIRE_FOR_REGISTER=true` 默认强制，未配置 SMTP 时发码接口 503。
+    - **验证码登录**：`POST /auth/email/send?purpose=login` + `/auth/email/login`，邮箱未注册自动建号（用户名 `e` + 随机 hex，避免用邮箱前缀撞已有账号）；老账号首次用邮箱码登录会补写 `email_verified_at`。
+    - **绑定/更换邮箱**：登录后 `POST /auth/email/bind/send` + `/auth/email/bind`，验证码与 `user_id` 绑定，A 账号不能用 B 账号的码；已被其他账号占用的邮箱返回 409。
+    - **找回密码**：`POST /auth/email/send?purpose=reset` + `/auth/email/reset`，成功后 `UPDATE user_sessions SET revoked=1`，旧 token 立即 401。
+    - **数据**：`User.email / email_verified_at`；`email_codes(email, code_hash, purpose, user_id, expires_at, used_at, attempts, ip)`；`db._migrate_lightweight()` 补两列 + `ix_users_email_unique` 部分唯一索引。SMTP 驱动在 `core/mailer.py`（none|smtp，465 SSL / 587 STARTTLS），日志只打脱敏邮箱、不打验证码。
+    - **前端**：`Login.tsx` 三入口（账号密码 / 手机验证码 / 邮箱验证码）+ 注册邮箱码 + 忘记密码；`CPortal.tsx` 挂 `EmailBindCard.tsx` 做绑定/更换；`api.ts` 增 `sendEmail / emailLogin / sendBindEmail / bindEmail / resetPassword`。
+    - **实测**：`pytest -q` 213 passed（新增 7 项邮箱回归）；`npm run build` 通过；服务器已配 QQ SMTP，`/auth/email/send` 真实发信 200。
 
 ## 5. 进行中 / 未完成
 
@@ -115,13 +124,13 @@
 2. **PCI v2 效度仍未达标**：BT 分数与**旧 PCI** 的 Spearman 只有 **0.509**，与 `condition_density` 0.618、`definition_density` 0.589、`exception_density` 0.455、`concept_load` 0.403，而与 `clause_depth` 0.186、`numeric_density` 0.193、`reference_centrality` 0.055 几乎无关。自定门槛 0.6 仍未过。**另需注意**：两两胜负是由 5 位评分者的 1–10 分导出的，不是新的独立标注，因此 0.509 只能算"方法一致性"而非"构念效度"。29 份样本仍偏小。
 3. **规则库覆盖率低**（`engine/rule_audit.py` 实测）：29 份语料中规则型 19 份，**已建模仅 8 份（42.1%）**；量化要素 693 项中已建模 80 项（**11.5%**）。卡在"业务含义必须人工确认"，抽取器判断不了"50 万元"是门槛还是别的条件。
 4. **数据库无自动备份**：`/opt/tax-data/app.db` 单点，crontab 未配。卡在运维未排期。
-5. **`/audit/*` 五个接口没有 `CurrentUser` 登录门禁**：目前任何人都能读审计链与规则版本（链上只有哈希，无原始数据，泄露风险有限，但不合设计意图）。
+5. **邮箱 SMTP 是单点**：目前只配了一个 QQ 邮箱发信账号（地址在服务器 `.env`，不进仓库），日限额与风控规则不在仓库内；授权码泄露需立即在 QQ 邮箱后台重置。发信失败只会在 `journalctl -u tax-api` 留脱敏日志，尚无退信告警。
 6. **家庭优化无历史版本**：`HouseholdProfile` 只存最新一份 `payload`，覆盖即丢，无审计轨迹、无对比。另外 `PUT /me/household` 与 `POST /me/household/optimize` 之间没有"先保存再算"的一致性保证。
 7. **报表页未消费 `trace_steps`**：逐数字条款映射后端已产出，但 `pages/Report.tsx` 还没把它渲染成"这个数字 → 哪条条款 → 哪个引擎函数"的对照表。
 8. **审计链本地只有 1 条记录**（链头 `8d23916…6fc4d3`）：本地 `audit_chain.jsonl` 是开发期产物，生产链长度 **待确认**。
 9. **政策长廊截图不全**：`frontend/public/policies/` 只有 7 张（`b-01/b-02/b-04/b-05/b-06/c-04/c-06`），长廊数据 12 条，差 5 张。卡在需逐页人工核对截图与文号。
 10. **账号安全**：服务器 root 口令曾在聊天中明文出现，尚未更换，也未改密钥登录。
-11. **用户系统缺口**：邮箱验证、找回密码均未实现（`README.md` 已注明留待后续）。
+11. **邮箱认证的边界**：老账号（`username + password` 注册、从未绑定邮箱）不能用邮箱登录/找回密码，需先登录后在个人工作台绑定；邮箱验证码登录遇到未注册邮箱会自动建号，可能与用户已有的用户名账号形成两个账号（与手机验证码登录行为一致，暂未做自动合并）。
 12. **文档仍有两块没跟上**（《项目原理文档》已于 `d0a93bc` 升到 v1.3，这块已补齐）：① `README.md` 完全没有官网 / OCR / 政策监测 / 审计链 / 家庭优化 / 规则编译器章节，且第 81 行仍写"pytest 53 项"（实际 **206**）；② `docs/技术全景.md`、`docs/模型评估.md` 等过程文档没写规则编译器、审计链、时间窗、修复规划器四条新链路。**注意不要把这条当成"原理文档也落后"——原理文档已经是最新的了。**
 13. **原理文档构建链很脆**（`d0a93bc` 才踩完）：`build/omml.py` 的公式转换有三处已知陷阱（嵌套 `\left…\right`、非 raw 字符串的转义污染、未登记的宏），见 §10 第 22—24 条。改 `sec_*.py` 里的任何公式后，**必须重跑构建并用 OMML 残留扫描验证**，不能只看 PDF 截图或 `get_text()`。
 
@@ -132,9 +141,9 @@
 
 1. **备案后切域名 + HTTPS**：`api.fruitscope.cn` A 记录指向 `47.95.158.86` → `certbot --nginx -d api.fruitscope.cn` → 把 `nginx-tax-credit.conf` 的 `server_name` 换成域名并加 443 → Vercel 的 `rewrites` destination 同步换掉。**在此之前 `http://` 明文传输，登录口令会裸奔**，演示环境可接受、正式环境不可。
 2. **止血安全与数据**：换 root 口令 + 改密钥登录；给 `/opt/tax-data/app.db` 配每日 3:00 备份并**验证能恢复**（只备份不验证等于没备份）。
-3. **给 `/audit/*` 加登录门禁**：五个接口统一挂 `CurrentUser`，避免审计链接口裸奔（改动小，风险最低的合规修补）。
+3. **邮箱认证验收**：用真实邮箱走一遍「注册收码 → 验证建号 → 退出 → 邮箱验证码登录 → 绑定/更换 → 找回密码 → 旧会话 401」；同时确认 QQ 邮箱日发信额度与退信日志。`/audit/*` 五个接口的登录门禁已在 `01a4986` 完成，不再是待办。
 4. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
-5. **补文档缺口**：`README.md` 补官网 / 审计链 / 家庭优化 / 规则编译器章节并把测试数改 **206**；`docs/技术全景.md` 补 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
+5. **补文档缺口**：`README.md` 已补邮箱验证章节并把测试数改 **213**，但仍缺官网 / 审计链 / 家庭优化 / 规则编译器章节；`docs/技术全景.md` 仍缺 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
 6. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
 7. **PCI v2 效度**：明确"与旧 PCI 相关"和"与人工评分相关"是两件不同的事，重新做一次独立人工标注再谈门槛；不要把 0.509 写成"效度达标"。
 8. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
@@ -143,19 +152,23 @@
 
 | 文件路径 | 作用 | 是否可改 | 注意事项 |
 |---|---|---|---|
-| `README.md` | 对外总说明、定位、模型结论 | 可改 | **数字过时**：写"pytest 53 项"（实际 206），且**完全没有官网 / 审计链 / 家庭优化章节** |
+| `README.md` | 对外总说明、定位、模型结论 | 可改 | 邮箱验证章节与测试数（213）已更新；仍**缺官网 / 审计链 / 家庭优化 / 规则编译器章节**，模型数仍写"三个" |
 | `DEPLOY.md` | 部署手册 | 可改 | 前半是通用模板（路径 `/srv` 与 `game-1.git` 都已过时），**第四节才是真实部署**（`/opt`）；第七节是政策监测 timer |
 | `HANDOFF.md` | 本交接卡 | 可改 | 交接完成后由接手人更新 |
-| `backend/app/core/config.py` | 配置中心（端口/CORS/LLM/SMS/OCR/PNA） | 可改 | 环境变量名必须保留 `AliasChoices` 双名兼容；`app_version` 目前 `0.2.0` |
-| `backend/app/core/db.py` | 建表 + 手写轻量迁移 `_migrate_lightweight()` | **谨慎** | 不是 Alembic。新增字段（含 `HouseholdProfile`）必须同步加 DDL，否则线上 500 |
+| `backend/app/core/config.py` | 配置中心（端口/CORS/LLM/SMS/OCR/EMAIL/PNA） | 可改 | 环境变量名必须保留 `AliasChoices` 双名兼容；`app_version` 目前 `0.2.0`；`email_provider` 默认 `none` |
+| `backend/app/core/mailer.py` | 邮箱验证码 SMTP 驱动 + 限频/脱敏 | 可改 | 只支持 `none / smtp`；465 走 SSL、587 走 STARTTLS；日志**绝不能打验证码**；`EMAIL_DEV_MODE` 必须叠加 `DEBUG=true` 才回码 |
+| `backend/app/core/db.py` | 建表 + 手写轻量迁移 `_migrate_lightweight()` | **谨慎** | 不是 Alembic。新增字段（含 `HouseholdProfile`、`users.email / email_verified_at`）必须同步加 DDL，否则线上 500 |
 | `backend/app/core/ocr.py` | 百度 OCR 客户端 | 可改 | 密钥在 `backend/.env`；**没有 mock 驱动**（已刻意删除），`none` 按未开通处理 |
 | `backend/app/models/qa.py` | 问答会话 / 消息 / 笔记三表 | 可改 | 新增字段要同步 `_migrate_lightweight()`；删会话的级联删写在路由里，不靠外键 |
 | `backend/app/api/v1/qa.py` | 问答 + 会话与笔记共 8 个接口 | 可改 | 会话归属校验返回 **404 而非 403**；`answer_json` 原样存结构化答案以还原回答卡 |
 | `frontend/src/pages/PolicyQA.tsx` | 问答三栏工作台 | 可改 | 服务端存储，已不再使用 localStorage；发消息要先落 user 消息再调 ask |
+| `backend/app/api/v1/auth.py` | 注册/登录/登出 + 手机/邮箱验证码 + 绑定 + 找回密码 | **谨慎** | 注册默认强制邮箱验证；邮箱发码对 `login/reset` 不区分邮箱是否存在（防枚举），`register` 会 409；找回密码必须撤销全部旧会话 |
+| `frontend/src/pages/Login.tsx` | 三入口登录/注册/找回密码 | 可改 | `Way` 三值 + `Mode` 三值；注册必须同时有邮箱和邮箱码；手机与邮箱倒计时各自独立 |
+| `frontend/src/components/EmailBindCard.tsx` | 个人工作台邮箱绑定/更换 | 可改 | 绑定必须收码；换邮箱不能直接改字段；已验证后才显示「已验证」徽标 |
 | `frontend/src/components/ScanEntryCard.tsx` | OCR 入口卡（独立组件） | 可改 | 与 `ProfileForm` 配合；展开后渲染 `OcrImport` |
 | `deploy/nginx-tax-credit.conf` | IP 直连的 nginx 站点 | 改后必须 `nginx -t` | **不能带 `default_server`**，否则与 `tax-api` 冲突报 duplicate |
 | `deploy/_deploy_ip.py` | 前端 dist + nginx 一键部署 | 可改 | 幂等可重跑；SFTP `mkdir` 前要先 `stat`，否则已存在目录报错 |
-| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**206 项**） |
+| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**213 项**） |
 | `backend/engine/rules/compiler.py` | 规则编译器（AST 白名单 + 校验和） | **谨慎** | 白名单是安全边界：**不要为了图方便放开函数调用/属性访问/下标**，那等于让规则 JSON 变成任意代码执行入口 |
 | `backend/runtime/audit.py` | 可审计证据链 | **谨慎** | 只存哈希不存原始涉税数据；改 `_record_hash` 的字段集合会让**历史链全部失效** |
 | `backend/engine/credit_impact.py` | 修复档位→可退税额的换算 | 可改 | 档位表已改由 `rules/credit_rules.json` 驱动，别再写死 |
@@ -200,9 +213,9 @@
 
 - **必须遵守的规则**
   - 业务规则口径：住房租金必须**显式勾选** `has_housing_rent`，不得"没房贷=在租房"（曾导致空档案算出 18000 元）。
-  - 提交前 `pytest -q` 必须全绿（**当前 206 passed**）。
+  - 提交前 `pytest -q` 必须全绿（**当前 213 passed**）。
   - 改 `frontend/src` 后 `npm run build` 必须过（含 `tsc -b`）。
-  - 线上更新只走 `git push origin main`（Vercel 自动构建前端）+ 服务器 `/opt/deploy.sh`（后端），不要手工改服务器文件。
+  - 线上更新：本地 `git push origin main`（Vercel 自动构建前端）；服务器直连 GitHub 不稳时用仓库外 `_push_bundle.py` 走 git bundle，**不要**在 fetch 失败后直接 `git reset --hard origin/main`（会用陈旧引用回退代码）。前端静态用 `deploy/_deploy_ip.py` 上传，不要手工改服务器文件。
   - 规则 JSON 里**只能写表达式**，不能写任何可执行代码；编译器的 AST 白名单是安全边界，不要放宽。
   - 审计链**只存哈希**，任何"顺手把原始输入也存一份方便调试"的改动都不许做。
 
@@ -216,7 +229,7 @@ cd backend && D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m uvic
 cd frontend && npm ci && npm run dev        # http://127.0.0.1:5173
 # 官网：http://127.0.0.1:5173/?view=portal
 
-# ---------- 测试（后端 205 项）----------
+# ---------- 测试（后端 213 项）----------
 D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m pytest -q
 # 只看失败摘要：... -m pytest -q --tb=short 2>&1 | tail -20
 #   （注意：Windows/Git Bash 下 `... | tail -5` 偶尔拿到空输出且 Exit 0，别据此判断"没变化"）
@@ -343,6 +356,10 @@ systemctl restart tax-api && sleep 3
 28. **服务器 `git fetch` 失败时绝不能 `git reset --hard origin/main`**：服务器上 `origin/main` 是**上次 fetch 成功时的陈旧引用**，reset 会把工作树**回退**到那个旧提交（本轮就这么把刚 sftp 覆盖的三个文件退回旧版，接口立刻 502）。正确做法是走 §9 的 bundle 路径，`git fetch <bundle> main:refs/heads/_incoming` 成功后再 reset。
 29. **`systemctl restart tax-api` 之后立刻 curl 会拿到 502**：uvicorn 还没起监听，nginx 反代 8000 失败。等 2—3 秒再探测；判断"是否真挂了"要看 `journalctl -u tax-api` 有没有 `Application startup complete`。
 30. **政策速览的光晕配色比例**：暖黄面积过大（640×340、透明度 0.45）会把整块舞台染黄发闷，正确配比是**青绿为主（0.72）、砖红次之（0.36）、暖黄只做点缀（0.26、面积压到 520×300）**。改配色后务必用 1440 宽度截图复核，不要凭想象。
+31. **邮箱验证的部署顺序不能反**：新版注册强制 `email + code`。必须先在服务器 `.env` 配好 `EMAIL_PROVIDER=smtp` 并实测能发信，再同步前后端；否则新用户注册会被 503 挡住。若暂时没有 SMTP，先把 `EMAIL_REQUIRE_FOR_REGISTER=false`，但前端注册表单仍要求邮箱码，需同步回退前端，不建议。
+32. **QQ 邮箱填的是 SMTP 授权码，不是登录密码**：`smtp.qq.com:465` + SSL；授权码 16 位，在 QQ 邮箱网页端「设置 → 账户 → POP3/SMTP 服务」生成。报 `535 Authentication failed` 基本是填了登录密码或授权码已重置。日志只打脱敏邮箱，不打码。
+33. **邮箱表与唯一索引要一起迁移**：`users.email` 是 `unique=True`，旧库还要 `CREATE UNIQUE INDEX ... WHERE email IS NOT NULL`（SQLite 允许多个 NULL）。只加列不加索引会出现两个账号绑同一邮箱；只加索引不改 `_migrate_lightweight()` 则旧库启动后查询 500。
+34. **找回密码必须撤销旧会话**：`/auth/email/reset` 成功后执行 `UPDATE user_sessions SET revoked=1`，否则 stolen token 仍能继续用。改这段时别只改密码哈希。
 
 ## 11. 新账号接手注意事项
 
@@ -379,13 +396,15 @@ systemctl restart tax-api && sleep 3
 - [ ] 阿里云安全组入方向 443 是否已放行（DEPLOY.md 待办写"80/443 当前 80 不通"，但线上 80 已通，状态可能已变）。
 - [ ] `backend/data/app.db`（本地）里是否已有真实用户数据，还是只有开发期账号。
 - [ ] **生产环境审计链长度与链头**（本地只有 1 条记录、链头 `8d23916…6fc4d3`；生产 `/opt/tax-data/` 下是否有独立 `audit_chain.jsonl`、写了多少条）。
-- [ ] **`/audit/*` 是否要加登录门禁** —— 目前无鉴权，是有意（方便答辩演示）还是遗漏。
+- [x] ~~`/audit/*` 是否要加登录门禁~~ —— 已在 `01a4986` 给五个接口统一挂 `CurrentUser`，并有接口级 401 回归。
+- [ ] **邮箱 SMTP 的归属与额度**：当前用一个 QQ 邮箱的 SMTP 授权码发信（地址在服务器 `.env`）；这个邮箱是项目专用还是个人邮箱？QQ 免费邮箱日发信上限较低，答辩集中注册/找回时是否够用？
+- [ ] **邮箱认证上线后 GitHub 是否同步**：本地与服务器均为 `47b5495`，`origin` 是否已推送待确认（Vercel 按 GitHub 构建，未推则线上备用入口仍是旧前端）。
 - [ ] `TAX_AGENT_MODEL` 生产用的是 `deepseek-flash` 还是 `deepseek-v4-pro`（本地为 `flash`）。
 - [ ] 5 位 LLM 评分者的 prompt 与温度是否固定（影响 PCI v2 可复现性），见 `scripts/llm_rate_policies.py`。**注意 `pci_v2.json` 的 `notes` 明确写了"两两胜负由评分者的 1–10 分导出，不是新的独立标注"**——如果要做真正的构念效度，需要重新独立标注。
 - [ ] PCI v2 的 0.509（BT vs 旧 PCI）应如何对外表述：是"方法一致性"还是"效度"？文档口径需统一，不能含糊成"效度已达 0.51"。
 - [ ] 项目性质与验收标准（课程作业 / 大创 / 竞赛）及截止时间，仓库内无记录。
 - [ ] 百度 OCR 免费额度（1000 次/月）何时耗尽、超额后是否切 `http` 驱动。
-- [x] ~~`d0a93bc` 与 `463a1f2` 还没 push~~ —— 已在 `75e41f0` 一并推送，本地 / GitHub / 服务器三处 HEAD 一致。
+- [x] ~~`d0a93bc` 与 `463a1f2` 还没 push~~ —— 已在 `75e41f0` 一并推送。`47b5495` 已同步到服务器（bundle），GitHub 是否已推见上一条。
 - [ ] **HTTPS 何时能上**：现在 `http://47.95.158.86` 是明文，登录口令与 token 在链路上可见。备案下来前若要给评委演示，是否接受明文，或是否需要先用自签证书过渡。
 - [ ] **问答是否需要答案缓存**：同一问题每次都跑 10 秒。若加缓存，键必须是「问题指纹 + 规则版本」，否则政策更新后会返回旧答案。
 - [ ] **政策图谱 21 份未挂靠政策要不要给详情入口**：现在只在侧栏列 id 与标题，点了没下文。
