@@ -114,7 +114,7 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
   const submitPassword = async () => {
     setError("");
     if (!username.trim() || !password) {
-      setError("请填写用户名和密码");
+      setError("请填写账号（用户名或邮箱）和密码");
       return;
     }
     if (mode === "register" && password.length < 8) {
@@ -454,11 +454,11 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                 ) : (
                   <>
                     <label className="field">
-                      <span>用户名</span>
+                      <span>{mode === "login" ? "用户名或邮箱" : "用户名"}</span>
                       <input
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        placeholder="字母开头，3–32 位"
+                        placeholder={mode === "login" ? "用户名或已验证邮箱" : "字母开头，3–32 位"}
                         autoComplete="username"
                       />
                     </label>
