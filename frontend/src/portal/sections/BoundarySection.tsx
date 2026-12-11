@@ -86,7 +86,7 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            湘ICP备2026061320号
+            湘ICP备2026061320号-1
           </a>
         </span>
       </div>

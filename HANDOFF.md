@@ -26,7 +26,7 @@
 **开发完成 + 已上线试运行（灰度），尚未验收。当前主入口已切到域名 + 正式 HTTPS。**
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
-- **线上主入口**：`https://arllm.cn`（`www.arllm.cn` 同站；nginx 80 → 301 到 443，托管前端 + 同源反代 `/api/`）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。ICP：`湘ICP备2026061320号`。Let's Encrypt 证书由 certbot 自动续期。
+- **线上主入口**：`https://arllm.cn`（`www.arllm.cn` 同站；nginx 80 → 301 到 443，托管前端 + 同源反代 `/api/`）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。ICP：`湘ICP备2026061320号-1`。Let's Encrypt 证书由 certbot 自动续期。
 - 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `a945995`，期间的关键提交：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
