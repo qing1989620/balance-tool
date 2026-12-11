@@ -203,6 +203,30 @@ def test_invalid_email_is_rejected(client: TestClient) -> None:
     assert response.status_code == 400
 
 
+def test_register_captcha_is_required(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/auth/register",
+        json={"username": "bob", "password": "abc12345", "display_name": "bob"},
+    )
+    assert response.status_code == 400
+    assert "图形验证码" in response.json()["detail"]
+
+
+def test_register_rejects_plus_address(client: TestClient) -> None:
+    captcha_id, captcha_code = _captcha(client)
+    response = client.post(
+        "/api/v1/auth/email/send",
+        json={
+            "email": "user+alias@example.com",
+            "purpose": "register",
+            "captcha_id": captcha_id,
+            "captcha_code": captcha_code,
+        },
+    )
+    assert response.status_code == 400
+    assert "+ 子地址" in response.json()["detail"]
+
+
 def test_password_login_accepts_username_or_email(client: TestClient) -> None:
     result = _register(client)
     by_username = client.post(
