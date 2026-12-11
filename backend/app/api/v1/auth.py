@@ -26,6 +26,7 @@ from app.api.auth_deps import (
     get_user_session,
 )
 from app.core import mailer, sms
+from app.core.captcha import consume_captcha, issue_captcha
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import (
@@ -38,7 +39,7 @@ from app.core.security import (
     verify_code,
     verify_password,
 )
-from app.models.user import AuditLog, EmailCode, PhoneCode, User, UserSession
+from app.models.user import AuditLog, CaptchaCode, EmailCode, PhoneCode, User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -55,6 +56,9 @@ class RegisterIn(BaseModel):
     # 字段保留默认值，仅为兼容关闭该开关的旧客户端。
     email: str = Field(default="", max_length=254)
     code: str = Field(default="", max_length=8)
+    # 注册防刷：图形验证码。生产环境必须带上；未带直接 400。
+    captcha_id: str = Field(default="", max_length=64)
+    captcha_code: str = Field(default="", max_length=8)
 
 
 class LoginIn(BaseModel):
@@ -74,6 +78,9 @@ class SmsLoginIn(BaseModel):
 class EmailSendIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     purpose: Literal["register", "login", "reset"] = "login"
+    # 注册发码也走图形验证码，防止脚本绕过注册直接刷邮件。
+    captcha_id: str = Field(default="", max_length=64)
+    captcha_code: str = Field(default="", max_length=8)
 
 
 class EmailLoginIn(BaseModel):
@@ -250,6 +257,30 @@ def _validate_password(pw: str) -> None:
         raise HTTPException(status_code=400, detail="密码需同时包含字母和数字")
 
 
+def _validate_register_email(email: str) -> None:
+    """注册专用邮箱校验：拦掉 `+` 子地址这类"一个邮箱无限衍生"的写法。"""
+    if "+" in email:
+        raise HTTPException(status_code=400, detail="注册邮箱不支持使用 + 子地址，请使用主邮箱地址")
+
+
+def _register_ip_today_count(db: Session, ip: str) -> int:
+    """同一 IP 当日注册次数。审计日志按天统计，防止换邮箱继续刷号。"""
+    today = utcnow().date()
+    rows = db.execute(
+        select(AuditLog.created_at).where(AuditLog.action == "register", AuditLog.ip == ip)
+    ).scalars().all()
+    return sum(1 for stamp in rows if stamp and _as_utc(stamp).date() == today)
+
+
+def _email_send_ip_today_count(db: Session, ip: str) -> int:
+    """同一 IP 当日发码次数。防止自动化脚本换邮箱刷邮件。"""
+    today = mailer.now().date()
+    rows = db.execute(
+        select(EmailCode.created_at).where(EmailCode.ip == ip)
+    ).scalars().all()
+    return sum(1 for stamp in rows if stamp and _as_utc(stamp).date() == today)
+
+
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
@@ -261,6 +292,12 @@ def _log(db: Session, user_id: str | None, action: str, detail: str, ip: str) ->
     db.add(AuditLog(user_id=user_id, action=action, detail=detail[:200], ip=ip))
 
 
+@router.get("/captcha")
+def get_captcha(request: Request, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
+    """给注册页提供图形验证码。前端只需要展示图片并把 id 一起带上。"""
+    return issue_captcha(db, _client_ip(request), settings.captcha_ttl_seconds)
+
+
 @router.post("/register")
 def register(payload: RegisterIn, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict[str, Any]:
     username = payload.username.strip().lower()
@@ -268,12 +305,22 @@ def register(payload: RegisterIn, request: Request, db: Annotated[Session, Depen
         raise HTTPException(status_code=400, detail="用户名需以字母开头，3–32 位，仅含字母、数字、下划线")
     _validate_password(payload.password)
 
+    # 注册防刷：先做 IP 限频和图形验证码，再走业务逻辑。
+    ip = _client_ip(request)
+    if _register_ip_today_count(db, ip) >= settings.register_ip_daily_limit:
+        raise HTTPException(status_code=429, detail="该 IP 今日注册次数已达上限，请明天再试")
+    try:
+        consume_captcha(db, payload.captcha_id, payload.captcha_code, ip, settings.captcha_max_attempts)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     if find_user_by_username(db, username):
         raise HTTPException(status_code=409, detail="用户名已被占用")
 
     email = ""
     if payload.email.strip():
         email = _normalize_email(payload.email)
+        _validate_register_email(email)
         if find_user_by_email(db, email):
             raise HTTPException(status_code=409, detail="该邮箱已被注册，请直接登录或找回密码")
 
@@ -467,9 +514,22 @@ def email_send(payload: EmailSendIn, request: Request, db: Annotated[Session, De
     - login / reset：无论邮箱是否存在都返回同样结果，避免枚举账号。
     """
     email = _normalize_email(payload.email)
-    if payload.purpose == "register" and find_user_by_email(db, email):
-        raise HTTPException(status_code=409, detail="该邮箱已被注册，请直接登录或找回密码")
-    return _issue_email_code(db, email, payload.purpose, _client_ip(request))
+    ip = _client_ip(request)
+
+    if payload.purpose == "register":
+        # 注册发码走图形验证码 + IP 限频，防止脚本绕过注册接口直接刷邮件。
+        if _email_send_ip_today_count(db, ip) >= settings.email_send_ip_daily_limit:
+            raise HTTPException(status_code=429, detail="该 IP 今日验证码发送次数已达上限，请明天再试")
+        try:
+            consume_captcha(db, payload.captcha_id, payload.captcha_code, ip, settings.captcha_max_attempts)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        _validate_register_email(email)
+
+        if find_user_by_email(db, email):
+            raise HTTPException(status_code=409, detail="该邮箱已被注册，请直接登录或找回密码")
+
+    return _issue_email_code(db, email, payload.purpose, ip)
 
 
 @router.post("/email/login")

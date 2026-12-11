@@ -120,6 +120,14 @@ class Settings(BaseSettings):
     # 新注册必须验证邮箱；设为 false 只用于兼容旧客户端，生产应保持 true
     email_require_for_register: bool = True
 
+    # 注册防刷：图形验证码 + 同 IP 限频。
+    # 图形验证码不是绝对安全，但能把"无脑 curl 刷号"挡在门外；
+    # IP 限频用于拦住"换邮箱继续刷"的自动化脚本。
+    captcha_ttl_seconds: int = 180
+    captcha_max_attempts: int = 5
+    register_ip_daily_limit: int = 10
+    email_send_ip_daily_limit: int = 30
+
     @property
     def ocr_enabled(self) -> bool:
         return self.ocr_provider.strip().lower() not in {"", "none"}

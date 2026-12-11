@@ -2,15 +2,18 @@
 
 锁定四件事：
 1. 未配置 SMTP 时必须 503，不能假装发送成功；
-2. 注册必须带邮箱验证码，验证后 email_verified 为真；
+2. 注册必须带邮箱验证码 + 图形验证码，验证后 email_verified 为真；
 3. 邮箱验证码登录可自动建号，并复用同一账号；
 4. 绑定邮箱与找回密码生效，找回密码会撤销旧会话。
 
 测试用临时 SQLite，不碰 backend/data/app.db；发信统一打桩，不真的连 SMTP。
+图形验证码由真实接口生成，测试里从 SVG 文本中读回明文，锁定前后端契约。
 """
 
 from __future__ import annotations
 
+import base64
+import re
 from pathlib import Path
 
 import pytest
@@ -54,8 +57,27 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     return TestClient(probe)
 
 
+def _captcha(client: TestClient) -> tuple[str, str]:
+    response = client.get("/api/v1/auth/captcha")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    svg = base64.b64decode(data["image"].split(",", 1)[1]).decode()
+    chars = re.findall(r"<text[^>]*>([^<]*)</text>", svg)
+    assert len(chars) == 4, svg
+    return data["captcha_id"], "".join(chars)
+
+
 def _send(client: TestClient, email: str, purpose: str) -> str:
-    response = client.post("/api/v1/auth/email/send", json={"email": email, "purpose": purpose})
+    captcha_id, captcha_code = _captcha(client) if purpose == "register" else ("", "")
+    response = client.post(
+        "/api/v1/auth/email/send",
+        json={
+            "email": email,
+            "purpose": purpose,
+            "captcha_id": captcha_id,
+            "captcha_code": captcha_code,
+        },
+    )
     assert response.status_code == 200, response.text
     code = response.json().get("dev_code")
     assert code, "DEBUG + EMAIL_DEV_MODE 下应返回调试验证码"
@@ -64,6 +86,7 @@ def _send(client: TestClient, email: str, purpose: str) -> str:
 
 def _register(client: TestClient, email: str = "user@example.com", username: str = "alice") -> dict:
     code = _send(client, email, "register")
+    captcha_id, captcha_code = _captcha(client)
     response = client.post(
         "/api/v1/auth/register",
         json={
@@ -72,6 +95,8 @@ def _register(client: TestClient, email: str = "user@example.com", username: str
             "display_name": username,
             "email": email,
             "code": code,
+            "captcha_id": captcha_id,
+            "captcha_code": captcha_code,
         },
     )
     assert response.status_code == 200, response.text
@@ -94,7 +119,7 @@ def test_register_requires_email_code(client: TestClient) -> None:
         json={"username": "bob", "password": "abc12345", "display_name": "bob"},
     )
     assert response.status_code == 400
-    assert "邮箱" in response.json()["detail"]
+    assert "图形验证码" in response.json()["detail"]
 
 
 def test_register_with_email_code_marks_verified(client: TestClient) -> None:

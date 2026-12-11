@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, errText, setToken, type RetryHook } from "../api";
 import { Reveal, SplitText } from "../motion";
 import DemoModal from "../components/DemoModal";
@@ -55,6 +55,9 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
   const [emailSending, setEmailSending] = useState(false);
   const [devCode, setDevCode] = useState("");
   const [devEmailCode, setDevEmailCode] = useState("");
+  const [captchaImage, setCaptchaImage] = useState("");
+  const [captchaId, setCaptchaId] = useState("");
+  const [captchaCode, setCaptchaCode] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -96,6 +99,22 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
     // 只在首次挂载时探一次，不做轮询：轮询会在弱网下反而加重负担
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const loadCaptcha = useCallback(async () => {
+    try {
+      const res = await api.captcha();
+      setCaptchaImage(res.image);
+      setCaptchaId(res.captcha_id);
+      setCaptchaCode("");
+    } catch {
+      setCaptchaImage("");
+      setCaptchaId("");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (mode === "register") void loadCaptcha();
+  }, [mode, loadCaptcha]);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -146,10 +165,22 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
       setError("注册需要先填写邮箱并获取验证码");
       return;
     }
+    if (!captchaId.trim() || !captchaCode.trim()) {
+      setError("请填写图形验证码");
+      return;
+    }
     setLoading(true);
     setRetryTip("");
     try {
-      const res = await api.register(username.trim(), password, displayName.trim(), email.trim(), emailCode.trim());
+      const res = await api.register(
+        username.trim(),
+        password,
+        displayName.trim(),
+        email.trim(),
+        emailCode.trim(),
+        captchaId.trim(),
+        captchaCode.trim()
+      );
       setToken(res.token);
       onDone(res.user);
     } catch (e) {
@@ -160,6 +191,7 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
         setError(errText(e));
         if (status === 0) setLinkBad(true);
       }
+      void loadCaptcha();
     } finally {
       setLoading(false);
       setRetryTip("");
@@ -218,13 +250,23 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
       setError("请填写正确的邮箱地址");
       return;
     }
+    if (purpose === "register" && email.includes("+")) {
+      setError("注册邮箱不支持使用 + 子地址，请使用主邮箱地址");
+      return;
+    }
+    if (purpose === "register" && (!captchaId.trim() || !captchaCode.trim())) {
+      setError("请填写图形验证码");
+      return;
+    }
     setEmailSending(true);
     try {
-      const res = await api.sendEmail(email.trim(), purpose);
+      const res = await api.sendEmail(email.trim(), purpose, captchaId.trim(), captchaCode.trim());
       setEmailCountdown(res.resend_after || 60);
       if (res.dev_code) setDevEmailCode(res.dev_code);
+      if (purpose === "register") void loadCaptcha();
     } catch (e) {
       setError(errText(e));
+      if (purpose === "register") void loadCaptcha();
     } finally {
       setEmailSending(false);
     }
@@ -610,6 +652,30 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                 </label>
 
                 <label className="field">
+                  <span>图形验证码</span>
+                  <div className="code-row">
+                    <input
+                      value={captchaCode}
+                      onChange={(e) => setCaptchaCode(e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase())}
+                      placeholder="4 位字符"
+                      inputMode="text"
+                    />
+                    {captchaImage ? (
+                      <img
+                        src={captchaImage}
+                        alt="图形验证码"
+                        onClick={() => void loadCaptcha()}
+                        style={{ cursor: "pointer", width: 132, height: 48, borderRadius: 8, border: "1px solid hsl(var(--color-line))" }}
+                      />
+                    ) : (
+                      <button className="btn" onClick={() => void loadCaptcha()} disabled={emailSending}>
+                        获取验证码
+                      </button>
+                    )}
+                  </div>
+                </label>
+
+                <label className="field">
                   <span>邮箱验证码</span>
                   <div className="code-row">
                     <input
@@ -652,7 +718,8 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
 
                 <div className="login-note">
                   注册需要用户名和邮箱一起；邮箱验证码用于确认邮箱归属，验证通过后账号才生效。
-                  验证码 5 分钟内有效、一次一用；同一邮箱 60 秒内只能获取一次。
+                  验证码 5 分钟内有效、一次一用；同一邮箱 60 秒内只能获取一次；同一 IP 每日注册次数有限。
+                  注册邮箱不支持使用 + 子地址，请使用主邮箱地址。
                 </div>
               </>
             ) : (

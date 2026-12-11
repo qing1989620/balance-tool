@@ -294,10 +294,30 @@ export const api = {
   graph: () => request<GraphResult>("/analysis/graph"),
   // ---- 认证 ----
   // 认证类一律用短超时：链路挂住时要快速失败并允许重试，而不是让用户干等。
-  register: (username: string, password: string, displayName = "", email = "", code = "") =>
+  captcha: () =>
+    request<{ captcha_id: string; image: string; expires_in: number }>("/auth/captcha", {
+      timeoutMs: AUTH_TIMEOUT_MS,
+    }),
+  register: (
+    username: string,
+    password: string,
+    displayName = "",
+    email = "",
+    code = "",
+    captchaId = "",
+    captchaCode = ""
+  ) =>
     post<{ token: string; user: AuthUserDto }>(
       "/auth/register",
-      { username, password, display_name: displayName, email, code },
+      {
+        username,
+        password,
+        display_name: displayName,
+        email,
+        code,
+        captcha_id: captchaId,
+        captcha_code: captchaCode,
+      },
       { timeoutMs: AUTH_TIMEOUT_MS }
     ),
   login: (username: string, password: string, onRetry?: RetryHook) =>
@@ -308,8 +328,17 @@ export const api = {
     ),
   logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<AuthUserDto & { created_at?: string; last_login_at?: string }>("/auth/me"),
-  sendEmail: (email: string, purpose: "register" | "login" | "reset") =>
-    post<EmailSendResult>("/auth/email/send", { email, purpose }, { timeoutMs: AUTH_TIMEOUT_MS }),
+  sendEmail: (
+    email: string,
+    purpose: "register" | "login" | "reset",
+    captchaId = "",
+    captchaCode = ""
+  ) =>
+    post<EmailSendResult>(
+      "/auth/email/send",
+      { email, purpose, captcha_id: captchaId, captcha_code: captchaCode },
+      { timeoutMs: AUTH_TIMEOUT_MS }
+    ),
   emailLogin: (email: string, code: string, onRetry?: RetryHook) =>
     post<{ token: string; user: AuthUserDto; created: boolean }>(
       "/auth/email/login",
