@@ -79,6 +79,16 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
         <span>
           联系邮箱：<a className="portal-mail" href="mailto:19896209412@163.com">19896209412@163.com</a>
         </span>
+        <span>
+          <a
+            className="portal-mail"
+            href="https://beian.miit.gov.cn/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            湘ICP备2026061320号
+          </a>
+        </span>
       </div>
     </footer>
   );
