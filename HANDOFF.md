@@ -26,7 +26,7 @@
 **开发完成 + 已上线试运行（灰度），尚未验收。当前主入口是 IP 直连，域名等备案。**
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
-- **线上主入口**：`http://47.95.158.86`（IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`；**纯 HTTP**，因为自签证书别人浏览器不信任，用户要求先保证所有人能正常打开）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。备案后用 certbot 上正式 HTTPS。
+- **线上主入口**：`http://47.95.158.86`（IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`；**纯 HTTP**，因为自签证书别人浏览器不信任，用户要求先保证所有人能正常打开）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。备案后用 certbot 上正式 HTTPS。页脚已挂 `湘ICP备2026061320号`。
 - 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `a945995`，期间的关键提交：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
