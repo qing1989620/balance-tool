@@ -372,6 +372,7 @@ systemctl restart tax-api && sleep 3
 34. **找回密码必须撤销旧会话**：`/auth/email/reset` 成功后执行 `UPDATE user_sessions SET revoked=1`，否则 stolen token 仍能继续用。改这段时别只改密码哈希。
 35. **管理员账号只在首次启动种子**：`db._seed_admin()` 只在用户名不存在时创建；改 `ADMIN_PASSWORD` 不会重置已有管理员。要换密码要么直接改库里的 `password_hash`（scrypt），要么删掉 `admin` 行后重启（会按 `.env` 重新种）。管理员密码只在服务器 `.env`，不进仓库。
 36. **HTTPS 已切正式域名证书**：`arllm.cn` / `www.arllm.cn` 用 Let's Encrypt 正式证书，`deploy/nginx-tax-credit.conf` 是唯一线上配置源；80 端口只做 301 到 443。证书由 certbot 自动续期，不要再用自签 IP 证书。
+37. **注册防刷（`2a24e9c`）**：注册页走 `GET /auth/captcha` 取图形验证码，`POST /auth/register` 和 `POST /auth/email/send`（purpose=register）都要求 `captcha_id + captcha_code`；图形码一次性消费、只存 hash、3 分钟过期、最多 5 次。注册和发码分别按 IP 当日限额（默认 10 / 30 次），注册邮箱拒绝 `+` 子地址。测试 `tests/test_email_auth.py` 会从 SVG 中读回验证码明文锁定前后端契约。
 
 ## 11. 新账号接手注意事项
 
