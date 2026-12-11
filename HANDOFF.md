@@ -1,16 +1,18 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-11** · 分支 `main` · 最新功能提交 `882ace4`（`feat(sms): 接入阿里云短信认证服务（pnvs）`）· 工作区干净，**本地 / GitHub / 服务器三处 HEAD 一致**
-> 实测数据：`pytest -q` **218 passed**（7.61s）· `app.openapi()` **85 路径 / 93 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-11 15:52** · 分支 `main` · 最新功能提交 `546421a`（`chore: 备案号补全为本网站序号 -1`）· 本地 / GitHub / 服务器三处 HEAD 一致（服务器 `/opt/tax-credit-agent` 有 3 个 `.env.bak-*` 未跟踪备份，不影响代码）
+> 实测数据：`pytest -q` **220 passed**（11.80s）· `app.openapi()` **87 路径 / 95 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 工作区：仓库内有 3 个**未入库**的项目书配图目录（`docs/.slidep/`、`docs/ppt-assets/`、`docs/项目书配图/`），是手工 PPT 产物，不是运行依赖。
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
-> **本版相对上一版（`75e41f0` 时点）的实质变化**：这一轮是**邮箱认证 + 管理后台 + HTTPS 过渡**，代码集中在 `auth.py`、`mailer.py`、`admin.py`、`pages/Admin.tsx`、`pages/Login.tsx` 与 nginx 配置。
-> ① **注册必须用户名 + 邮箱验证码**：`/auth/register` 校验 `email + code`，验证通过才建号；未配置 SMTP 时明确 503。
-> ② **登录三选一**：账号密码（用户名或邮箱） / 手机验证码 / 邮箱验证码；登录后可绑定/更换邮箱、邮箱找回密码。
-> ③ **管理后台 `/admin`**：管理员登录、总览、用户列表/详情、停用/启用、删除；`User.is_admin` 门禁，普通 token 403。
-> ④ **HTTPS**：域名 `arllm.cn` / `www.arllm.cn` 已切到 Let's Encrypt 正式证书，nginx 80 → 301 到 443。
-> 详见 §4 第 2、26—28 条、§10 第 31—35 条。
+> **本版相对上一版（`b680d0e` 时点）的实质变化**：这一轮从"登录认证可用"推进到"正式上线 + 防刷 + 可观测"，代码集中在 `auth.py`、`captcha.py`、`usage.py`、`admin.py`、`Login.tsx`、`Admin.tsx`、nginx 配置与官网页脚。
+> ① **登录 / 注册 / 找回密码拆成三个独立分区**（`f3dc6d5`），注册单独要求用户名 + 邮箱 + 邮箱码。
+> ② **域名 + 正式 HTTPS**（`bdb1839`）：`arllm.cn` / `www.arllm.cn` 切 Let's Encrypt，80 → 301 到 443；ICP 展示号补全为 `湘ICP备2026061320号-1`（`546421a`）。
+> ③ **注册防刷**（`2a24e9c`）：图形验证码 + 一次性消费 + IP 限频 + 拒绝 `+` 子地址；测试会从 SVG 读回明文锁定前后端契约。
+> ④ **管理后台 API 用量看板**（`7afd4af`）：LLM 调用 / tokens / 成本估算 / 真实提问，邮件与短信调用次数。
+> ⑤ **项目书配图 PPT**：按申请书 4 个图位做了 4 页示意图，产物未入库（见工作区说明）。
+> 详见 §4 第 29—33 条、§10 第 36—41 条。
 
 ## 1. 项目一句话目标
 
@@ -27,16 +29,15 @@
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
 - **线上主入口**：`https://arllm.cn`（`www.arllm.cn` 同站；nginx 80 → 301 到 443，托管前端 + 同源反代 `/api/`）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。ICP：`湘ICP备2026061320号-1`。Let's Encrypt 证书由 certbot 自动续期。
-- 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `a945995`，期间的关键提交：
-  - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
-  - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
-  - **界面重做**：政策速览（`StackCarousel` + `styles.css` 光晕/网格/动效）、政策图谱（`PolicyGraph.tsx` 全量重写为三列泳道）、经济学工作台（`.grid-3 > .card` 等高节奏）、OCR 入口（新组件 `ScanEntryCard.tsx`）。
-  - **邮箱认证（`47b5495`）**：`auth.py` 新增 `/auth/email/send|login|bind/send|bind|reset` 五个接口；`core/mailer.py` SMTP 驱动；`models/user.py` 的 `User.email / email_verified_at` 与 `email_codes` 表；`db.py` 轻量迁移；前端 `Login.tsx` 三入口与 `EmailBindCard.tsx`。默认注册强制邮箱验证；SMTP 未配置时 503，不伪造发送成功。
-  - **管理后台（`d24fa91`）**：`/admin` 独立入口；`User.is_admin` + `CurrentAdmin` 门禁；`api/v1/admin.py` 提供登录/总览/用户列表/详情/停用/删除；前端 `pages/Admin.tsx` 独立分包，管理员 token 存 `tca_admin_token`。账号由 `ADMIN_USERNAME / ADMIN_PASSWORD` 首次启动种子。
-  - **登录标识扩展（`b680d0e`）**：`/auth/login` 的 `username` 字段带 `@` 时按邮箱找，否则按用户名找；前端登录框改为「用户名或邮箱」。注册仍是「用户名 + 邮箱验证码」一起。
-  - **HTTPS 过渡（`b680d0e`）**：nginx 80/443 同站，443 用 IP 自签证书（SAN=47.95.158.86，10 年），`deploy/_deploy_ip.py` 自动生成并自检 `curl -sk`。备案后换正式证书，配置不改。
-- 未完成项仍是**部署合规**（域名备案）、**运维**（备份与口令）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达门槛），不阻塞演示，阻塞"正式上线"。
-- **接手人注意**：`b680d0e` 之后没有任何未提交改动；本地、GitHub、服务器三处 HEAD 一致（以实际 `git log` 为准）。§4 的代码条目全部有效。
+- 上一版交接卡（`b680d0e` 时点）之后又落了多轮；本轮最新是 `546421a`，期间的关键提交：
+  - **登录分区（`f3dc6d5`）**：`pages/Login.tsx` 把登录 / 注册 / 找回密码拆成三个独立 Tab，注册表单要求用户名 + 邮箱 + 邮箱验证码。
+  - **API 用量看板（`7afd4af`）**：`core/usage.py` + `UsageLog` 表 + `GET /admin/usage` + `Admin.tsx` 的「API 用量」卡片与最近调用表，记录 LLM 调用 / tokens / 成本估算 / 真实提问与邮件短信次数。
+  - **ICP 页脚（`40de056`）**：官网页脚挂 `湘ICP备2026061320号`；`546421a` 补全为带网站序号的 `湘ICP备2026061320号-1`。
+  - **域名 + 正式 HTTPS（`bdb1839`）**：`deploy/nginx-tax-credit.conf` 切到 `arllm.cn www.arllm.cn`，80 → 301 到 443；certbot 签发 Let's Encrypt 证书并自动续期。
+  - **注册防刷（`2a24e9c`、`8af66cf`、`5da04cb`）**：`core/captcha.py` + `CaptchaCode` 表；注册和注册发码都必须带 `captcha_id + captcha_code`；按 IP 当日限频；拒绝 `+` 子地址；阈值写进 `.env.example`。
+  - **项目书配图**：按申请书 4 个图位做了 4 页 PPT 示意图（总体链路 / 三模块关系 / 技术路线 / 平台界面），文件在 `docs/项目书配图/`，未入库。
+- 未完成项转为**公安联网备案**（数据码有效期至 2027-01-10，网站联通 30 日内）、**运维**（root 口令未换、数据库无备份）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达自定门槛）、**仓库卫生**（项目书配图 PPT 未入库），不阻塞演示，阻塞"正式上线"。
+- **接手人注意**：`546421a` 之后目前只有本交接卡改动待提交；本地、GitHub、服务器代码 HEAD 一致。服务器 `/opt/tax-credit-agent` 下有 3 个 `.env.bak-*` 未跟踪备份（含敏感配置，别提交、别贴出来）。§4 的代码条目全部有效。
 
 ## 3. 工作区与关键目录
 
@@ -53,7 +54,7 @@
 | `backend/rules/` | 政策规则库 JSON（`credit` / `refund` / `individual` / `employer` / `materials` 五份，带文号与时效） |
 | `backend/data/` | SQLite（`app.db`）、政策语料（`policies_corpus/` 29 个文件）、结构化结果（`structured/`）、分析报告、`pci_v2.json`、`rule_baseline.json`、`rule_diff.json`、`audit_chain.jsonl` |
 | `backend/pipelines/` | 采集清洗链路（中文数字归一化、条款切分、要素抽取） |
-| `backend/tests/` | **24 个 `.py`（23 个测试模块 + `__init__` + `fixtures/`）、218 项全部通过**（本次实测 7.61s） |
+| `backend/tests/` | **24 个 `.py`（23 个测试模块 + `__init__` + `fixtures/`）、220 项全部通过**（本次实测 11.80s） |
 | `frontend/src/pages/` | **17 个 `.tsx`**（`PageKey` 同数量）；无 react-router，走 `?page=` 查询参数 |
 | `frontend/src/portal/` | **对外官网**（独立分包）：`PortalPage.tsx` + `sections/`（6 章）+ `components/` + `decor/TaxArt.tsx`（背景大图）+ `portal.css` |
 | `frontend/src/motion/` | 动效库（`motion.css` + `ScrollFX.tsx`）：横向滚动、固定叙事、逐字/乱码/流光等 |
@@ -104,9 +105,9 @@
     - **第 6 章由"三个可计算模型"扩为"可计算模型"**（M1–M6 分工表），新增 6.2.8 PCI v2（BT，与旧 PCI 相关 0.509、与嵌套深度仅 0.186）、6.4.7—6.4.10 M3 分层贝叶斯、6.5 M6 家庭联合。
     - **重编号 16—18 章 → 17—19 章**，`EQ_NAMES`、`chapter_titles`、全部交叉引用同步；15.1 测试分布由 72 项重写为 205 项（21 个文件逐项列出）；18.0.1 新增 v1.3 六条缺口；18.1 由三个负面结果扩为四个。
     - **7.1 补写 M4—M6 与经济学曲线的定位关系**（M4 是 7.7 复杂度外部性在企业侧的镜像、M5 是 7.3 遵从曲线的不确定性版本、M6 是 7.2 拉弗曲线在家庭内部的重新分配）。
-19. **部署落地**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。服务器直连 GitHub 失败时走 `_push_bundle.py`（本机脚本，仓库外）。
+19. **部署落地（历史起点，后续被第 20、31 条取代）**：Vercel 静态前端 + 阿里云 ECS 后端（`/opt/tax-credit-agent`、systemd `tax-api.service`、nginx `:80` 反代 `/api/`），Vercel `rewrites` 把 `/api/*` 反代到 IP。见 `vercel.json`、`DEPLOY.md` 第四节。官网是 Vercel 按 `main` 自动构建，服务器**不托管前端**。服务器直连 GitHub 失败时走 `_push_bundle.py`（本机脚本，仓库外）。
 
-20. **IP 直连上线（`75e41f0`）**：`http://47.95.158.86` 直接访问完整平台。nginx 两站点并存——`tax-api`（`default_server`、`server_name _`，只反代 `/api/`）与 `tax-credit`（`server_name 47.95.158.86` 精确匹配 IP，`root /var/www/tax-credit`、`try_files $uri $uri/ /index.html` 回落前端路由、`/assets/` 长缓存、`index.html` no-cache、`/api/` 反代 `127.0.0.1:8000`）。前端 `VITE_API_BASE_URL` 留空走同源相对路径，因此无跨域。部署脚本 `deploy/_deploy_ip.py`（备份旧配置 → 递归上传 dist → 启用 → `nginx -t` → reload → 自检），幂等可重跑。
+20. **IP 直连上线（`75e41f0`，已被第 31 条取代）**：`http://47.95.158.86` 曾直接访问完整平台。nginx 两站点并存——`tax-api`（`default_server`、`server_name _`，只反代 `/api/`）与 `tax-credit`（`server_name 47.95.158.86` 精确匹配 IP，`root /var/www/tax-credit`、`try_files $uri $uri/ /index.html` 回落前端路由、`/assets/` 长缓存、`index.html` no-cache、`/api/` 反代 `127.0.0.1:8000`）。前端 `VITE_API_BASE_URL` 留空走同源相对路径，因此无跨域。部署脚本 `deploy/_deploy_ip.py`（备份旧配置 → 递归上传 dist → 启用 → `nginx -t` → reload → 自检），幂等可重跑。
 21. **政策问答升级为三栏对话工作台**：左「会话列表」— 中「消息流」— 右「笔记本」。回答卡含结论、按文号合并后折叠的依据、折叠的适用条件、置信度徽标、复制、存笔记；等待分三段文案（检索规则库 → 整理依据 → 生成结论），因为 `qa/ask` 实测约 10 秒。小屏 <1180px 左右两栏变抽屉。
 22. **问答会话与笔记落库（`75e41f0`）**：`qa_sessions` / `qa_messages` / `qa_notes` 三表（`backend/app/models/qa.py`），`answer_json` 原样存结构化答案以还原完整回答卡；`qa.py` 八个接口（会话列表/新建/详情/删除、追加消息、笔记列表/新增/删除）。隔离靠 `CurrentUser` + 归属校验，别人的会话返回 **404 而非 403**（避免用状态码探测）。删会话时**显式级联删**消息与笔记——SQLite 默认不启用外键。首条用户消息自动把会话标题改成问题前 18 字。前端 `PolicyQA.tsx` 不再读写 localStorage。
 23. **政策图谱重写**：从"卡片中心发散的扇形连线"改为**三列泳道**（可享权益 / 规则库 / 政策原文），四个规则库各一个域色（青绿 176 / 砖红 20 / 靛蓝 222 / 琥珀 38），政策按真实挂靠关系排进泳道、连线水平出线不交叉。悬停高亮完整路径（政策 → 规则库 → 权益），其余淡出。**未挂靠的 21 份不进画布**，只在侧栏列出。修了一处数据误判：`edges` 里 `target` 有两种（`rule-*` 是挂靠，其余是**政策引用政策**），原实现把两类混为一谈，导致 29 份只渲染出 22 个节点。
@@ -119,16 +120,29 @@
     - **找回密码**：`POST /auth/email/send?purpose=reset` + `/auth/email/reset`，成功后 `UPDATE user_sessions SET revoked=1`，旧 token 立即 401。
     - **数据**：`User.email / email_verified_at`；`email_codes(email, code_hash, purpose, user_id, expires_at, used_at, attempts, ip)`；`db._migrate_lightweight()` 补两列 + `ix_users_email_unique` 部分唯一索引。SMTP 驱动在 `core/mailer.py`（none|smtp，465 SSL / 587 STARTTLS），日志只打脱敏邮箱、不打验证码。
     - **前端**：`Login.tsx` 三入口（账号密码 / 手机验证码 / 邮箱验证码）+ 注册邮箱码 + 忘记密码；`CPortal.tsx` 挂 `EmailBindCard.tsx` 做绑定/更换；`api.ts` 增 `sendEmail / emailLogin / sendBindEmail / bindEmail / resetPassword`。
-    - **实测**：`pytest -q` 213 passed（新增 7 项邮箱回归）；`npm run build` 通过；服务器已配 QQ SMTP，`/auth/email/send` 真实发信 200。
+    - **实测**：`pytest -q` 213 passed（当时新增 7 项邮箱回归；当前全量已到 220）；`npm run build` 通过；服务器已配 QQ SMTP，`/auth/email/send` 真实发信 200。
 27. **管理后台 `/admin`（`d24fa91`）**：
     - **门禁**：`User.is_admin` + `CurrentAdmin`；普通用户 token 访问 `/admin/*` 一律 403。管理员账号由 `ADMIN_USERNAME / ADMIN_PASSWORD` 首次启动种子（`db._seed_admin()`），已存在同名账号不提权、不覆盖密码。
     - **接口**：`POST /admin/login`、`GET /admin/overview`、`GET /admin/users`（搜索/分页）、`GET /admin/users/{id}`（档案/扣除/家庭/快照/问答/审计/会话）、`POST /admin/users/{id}/active`（停用撤销会话）、`DELETE /admin/users/{id}`（清理业务数据并写管理员日志）。
     - **前端**：`pages/Admin.tsx` 独立分包（约 12KB gzip），token 存 `tca_admin_token`；`App.tsx` 在路径 `/admin` 时直接渲染，不经过普通登录态。列表脱敏联系方式，详情给完整字段。
 28. **登录标识扩展（`b680d0e`）**：账号密码登录的 `username` 字段带 `@` 时按邮箱找（邮箱格式非法按"账号或密码错误"处理，不泄露字段类型）；前端登录框改「用户名或邮箱」。**HTTPS 已切正式证书**：`arllm.cn` / `www.arllm.cn` 用 Let's Encrypt，nginx 80 → 301 到 443；`deploy/nginx-tax-credit.conf` 保持域名 + 443 配置。
 
+29. **登录 / 注册 / 找回密码分区（`f3dc6d5`）**：`pages/Login.tsx` 顶部改为三个独立 Tab，不再是"登录页里塞一个注册模式"。注册 Tab 明确要求用户名 + 显示名称（可选）+ 邮箱 + 邮箱验证码 + 密码；邮箱/短信倒计时各自独立；三个 Tab 共用同一张登录卡视觉。
+30. **管理后台 API 用量看板（`7afd4af`）**：
+    - `core/usage.py` + `UsageLog` 表记录外部调用：LLM 问答 / 测算的 provider、model、tokens_in/out、成本估算、duration_ms、question、answer_summary、status/error；邮件与短信调用也计入 kind=`email` / `sms`。
+    - `GET /admin/usage` 汇总 by_kind 的 calls / success / fail / tokens / cost，并给最近 20 条流水；`Admin.tsx` 新增「API 用量」卡片与最近调用表。
+    - **成本是估算**：按 `LLM_COST_INPUT_PER_1M=1.5`、`LLM_COST_OUTPUT_PER_1M=4.5` 人民币算，不是厂商账单；换模型时改 `.env` 即可。
+31. **ICP 备案号 + 正式域名（`40de056`、`bdb1839`、`546421a`）**：官网页脚挂工信部链接；展示号从主体号补全为带网站序号的 `湘ICP备2026061320号-1`。`arllm.cn` / `www.arllm.cn` A 记录指向 `47.95.158.86`，nginx 80 → 301 到 443，443 托管前端 + 同源反代 `/api/`。**当前 IP 直接访问会落到 `tax-api` 默认站的纯文本根路径，不再托管前端**；主入口请用域名。
+32. **注册防刷（`2a24e9c`、`8af66cf`、`5da04cb`）**：
+    - `core/captcha.py` 生成 SVG 图形验证码（4 位，去掉易混字符），服务端只存 hash；一次性消费、3 分钟过期、最多 5 次尝试、校验请求 IP。
+    - `GET /auth/captcha` 返回 `{captcha_id, image, expires_in}`；`POST /auth/register` 与 `POST /auth/email/send`（purpose=register）都要求 `captcha_id + captcha_code`，发码和注册分别按 IP 当日限额（默认 10 / 30 次）。
+    - 注册邮箱拒绝 `+` 子地址（防一个邮箱无限衍生）；前端注册页展示图形码，发码/注册失败自动刷新。
+    - `tests/test_email_auth.py` 会从 SVG 中读回明文验证码，锁定前后端契约；改 `CAPTCHA_LEN` / 字符集要同步改测试。
+33. **项目书配图 PPT（未入库）**：按《湖南省大学生创新训练项目申请书》里的 4 个图位做了 4 页示意图（总体链路 / 三模块关系 / 技术路线 / 平台界面），放在 `docs/项目书配图/项目书配图.pptx`，素材在 `docs/ppt-assets/`，DSL 中间产物在 `docs/.slidep/`。**不是运行依赖，目前未入库**；如需交付给队友，决定是否 `git add`。
+
 ## 5. 进行中 / 未完成
 
-1. **域名备案已完成**：主入口已切到 `https://arllm.cn` / `https://www.arllm.cn`，nginx 80 → 301 到 443，正式 Let's Encrypt 证书由 certbot 自动续期。Vercel 那条跨境链路只作备用，抖动时才会出现 502 `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR`。
+1. **公安联网备案未完成**：ICP 备案已完成（`湘ICP备2026061320号-1`），但公安联网备案的数据码有效期到 **2027-01-10**，按 "网站正式联通 30 日内" 要求应去 `www.beian.gov.cn` 办。ICP 与公安备案是两回事；办完拿到的公安备案号也要挂页脚。
 2. **PCI v2 效度仍未达标**：BT 分数与**旧 PCI** 的 Spearman 只有 **0.509**，与 `condition_density` 0.618、`definition_density` 0.589、`exception_density` 0.455、`concept_load` 0.403，而与 `clause_depth` 0.186、`numeric_density` 0.193、`reference_centrality` 0.055 几乎无关。自定门槛 0.6 仍未过。**另需注意**：两两胜负是由 5 位评分者的 1–10 分导出的，不是新的独立标注，因此 0.509 只能算"方法一致性"而非"构念效度"。29 份样本仍偏小。
 3. **规则库覆盖率低**（`engine/rule_audit.py` 实测）：29 份语料中规则型 19 份，**已建模仅 8 份（42.1%）**；量化要素 693 项中已建模 80 项（**11.5%**）。卡在"业务含义必须人工确认"，抽取器判断不了"50 万元"是门槛还是别的条件。
 4. **数据库无自动备份**：`/opt/tax-data/app.db` 单点，crontab 未配。卡在运维未排期。
@@ -139,28 +153,34 @@
 9. **政策长廊截图不全**：`frontend/public/policies/` 只有 7 张（`b-01/b-02/b-04/b-05/b-06/c-04/c-06`），长廊数据 12 条，差 5 张。卡在需逐页人工核对截图与文号。
 10. **账号安全**：服务器 root 口令曾在聊天中明文出现，尚未更换，也未改密钥登录。
 11. **邮箱认证的边界**：老账号（`username + password` 注册、从未绑定邮箱）不能用邮箱登录/找回密码，需先登录后在个人工作台绑定；邮箱验证码登录遇到未注册邮箱会自动建号，可能与用户已有的用户名账号形成两个账号（与手机验证码登录行为一致，暂未做自动合并）。
-12. **文档仍有两块没跟上**（《项目原理文档》已于 `d0a93bc` 升到 v1.3，这块已补齐）：① `README.md` 完全没有官网 / OCR / 政策监测 / 审计链 / 家庭优化 / 规则编译器章节，且第 81 行仍写"pytest 53 项"（实际 **206**）；② `docs/技术全景.md`、`docs/模型评估.md` 等过程文档没写规则编译器、审计链、时间窗、修复规划器四条新链路。**注意不要把这条当成"原理文档也落后"——原理文档已经是最新的了。**
+12. **文档仍有两块没跟上**（《项目原理文档》已于 `d0a93bc` 升到 v1.3，这块已补齐）：① `README.md` 完全没有官网 / OCR / 政策监测 / 审计链 / 家庭优化 / 规则编译器章节，且第 81 行仍写"pytest 53 项"（实际 **220**）；② `docs/技术全景.md`、`docs/模型评估.md` 等过程文档没写规则编译器、审计链、时间窗、修复规划器四条新链路。**注意不要把这条当成"原理文档也落后"——原理文档已经是最新的了。**
 13. **原理文档构建链很脆**（`d0a93bc` 才踩完）：`build/omml.py` 的公式转换有三处已知陷阱（嵌套 `\left…\right`、非 raw 字符串的转义污染、未登记的宏），见 §10 第 22—24 条。改 `sec_*.py` 里的任何公式后，**必须重跑构建并用 OMML 残留扫描验证**，不能只看 PDF 截图或 `get_text()`。
 
 14. **问答同步仍有边界**：会话与笔记已落库、可跨设备；但**回答本身不做缓存**，同一问题每次都要重跑 `qa/ask`（约 10 秒）。若要提速可加"问题指纹 → 答案"缓存，但必须带上规则版本号，否则政策变了会返回旧答案。
 15. **政策图谱的 21 份未挂靠政策没有详情入口**：目前只在右栏列表里显示 id 与标题，点不进去；`cites`（政策引用政策）关系只画了极淡虚线弧，没有可读的"谁引用了谁"面板。
+16. **图形验证码是轻量 SVG，不是第三方行为验证码**：能挡无脑脚本，挡不住专业打码平台。若真被持续刷，需要升级到行为验证或第三方 CAPTCHA。
+17. **IP 限频依赖 `X-Forwarded-For`**：当前 nginx 会写该头；若有人绕过 nginx 直打 8000 或伪造 XFF，限频会失效。生产应把 8000 只绑 127.0.0.1，并在 nginx 层清理/覆盖 XFF。
+18. **项目书配图 PPT 未入库**：`docs/项目书配图/` 等目录目前是本地未跟踪文件，换机器会丢；若属于交付物，需要决定是否提交。
 
 ## 6. 下一步（按优先级）
 
-1. **域名 + HTTPS 已切换**：`arllm.cn` / `www.arllm.cn` A 记录指向 `47.95.158.86`，`certbot --nginx` 已签发 Let's Encrypt 证书并自动续期，nginx 80 → 301 到 443。Vercel 备用链路仍指旧 IP，不阻塞。
+1. **公安联网备案**：用 ICP 系统给的数据码（有效期至 2027-01-10）到 `www.beian.gov.cn` 办公安备案；拿到公安备案号后加到官网页脚，并配 `beian.mps.gov.cn` 链接。
 2. **止血安全与数据**：换 root 口令 + 改密钥登录；给 `/opt/tax-data/app.db` 配每日 3:00 备份并**验证能恢复**（只备份不验证等于没备份）。
-3. **邮箱认证验收**：用真实邮箱走一遍「注册收码 → 验证建号 → 退出 → 邮箱验证码登录 → 绑定/更换 → 找回密码 → 旧会话 401」；同时确认 QQ 邮箱日发信额度与退信日志。`/audit/*` 五个接口的登录门禁已在 `01a4986` 完成，不再是待办。
-4. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
-5. **补文档缺口**：`README.md` 已补邮箱验证章节并把测试数改 **213**，但仍缺官网 / 审计链 / 家庭优化 / 规则编译器章节；`docs/技术全景.md` 仍缺 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
-6. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
-7. **PCI v2 效度**：明确"与旧 PCI 相关"和"与人工评分相关"是两件不同的事，重新做一次独立人工标注再谈门槛；不要把 0.509 写成"效度达标"。
-8. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
+3. **注册防刷验收**：用真浏览器走一遍「图形验证码 → 获取邮箱码 → 注册 → 反复错误验证码 5 次失效 → 同 IP 第 11 次注册被拦 → `user+alias@` 被拒」；确认 QQ 邮箱日发信额度够用。
+4. **邮箱认证验收**：用真实邮箱走一遍「注册收码 → 验证建号 → 退出 → 邮箱验证码登录 → 绑定/更换 → 找回密码 → 旧会话 401」。
+5. **API 用量看板验收**：跑一次问答/测算与发信，确认 `/admin/usage` 的 calls / tokens / cost / 最近提问都真实增长；成本口径要向评委说明是估算。
+6. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
+7. **补文档缺口**：`README.md` 已补邮箱验证章节并把测试数改 **220**，但仍缺官网 / 审计链 / 家庭优化 / 规则编译器章节；`docs/技术全景.md` 仍缺 OCR、政策监测、规则编译器、审计链四条链路。（**《项目原理文档》已于 `d0a93bc` 补齐 PCI v2、审计链、B 端决策，此项对它不再是待办；剩下可选的增量是"官网信息架构"一节。**）
+8. **补齐 5 张政策截图**，让首页轮播与政策长廊数据一致（`policyMedia.ts` 与 `policies.ts` 对账）。
+9. **PCI v2 效度**：明确"与旧 PCI 相关"和"与人工评分相关"是两件不同的事，重新做一次独立人工标注再谈门槛；不要把 0.509 写成"效度达标"。
+10. **官网收尾**：`?view=portal` 之外的深链分享（首页锚点）；政策卡片移动端横滑的惯性手感；官网文案与真实功能逐条对账（避免"承诺了没做的功能"）。
+11. **决定项目书配图 PPT 是否入库**：不入库则需另找交付方式；入库则先清掉 `docs/.slidep/` 中间产物，只保留 PPTX 与必要截图素材。
 
 ## 7. 关键文件清单
 
 | 文件路径 | 作用 | 是否可改 | 注意事项 |
 |---|---|---|---|
-| `README.md` | 对外总说明、定位、模型结论 | 可改 | 邮箱验证章节与测试数（213）已更新；仍**缺官网 / 审计链 / 家庭优化 / 规则编译器章节**，模型数仍写"三个" |
+| `README.md` | 对外总说明、定位、模型结论 | 可改 | 邮箱验证章节与测试数（220）已更新；仍**缺官网 / 审计链 / 家庭优化 / 规则编译器章节**，模型数仍写"三个" |
 | `DEPLOY.md` | 部署手册 | 可改 | 前半是通用模板（路径 `/srv` 与 `game-1.git` 都已过时），**第四节才是真实部署**（`/opt`）；第七节是政策监测 timer |
 | `HANDOFF.md` | 本交接卡 | 可改 | 交接完成后由接手人更新 |
 | `backend/app/core/config.py` | 配置中心（端口/CORS/LLM/SMS/OCR/EMAIL/PNA） | 可改 | 环境变量名必须保留 `AliasChoices` 双名兼容；`app_version` 目前 `0.2.0`；`email_provider` 默认 `none` |
@@ -170,15 +190,17 @@
 | `backend/app/models/qa.py` | 问答会话 / 消息 / 笔记三表 | 可改 | 新增字段要同步 `_migrate_lightweight()`；删会话的级联删写在路由里，不靠外键 |
 | `backend/app/api/v1/qa.py` | 问答 + 会话与笔记共 8 个接口 | 可改 | 会话归属校验返回 **404 而非 403**；`answer_json` 原样存结构化答案以还原回答卡 |
 | `frontend/src/pages/PolicyQA.tsx` | 问答三栏工作台 | 可改 | 服务端存储，已不再使用 localStorage；发消息要先落 user 消息再调 ask |
-| `backend/app/api/v1/auth.py` | 注册/登录/登出 + 手机/邮箱验证码 + 绑定 + 找回密码 | **谨慎** | 注册默认强制邮箱验证；邮箱发码对 `login/reset` 不区分邮箱是否存在（防枚举），`register` 会 409；找回密码必须撤销全部旧会话 |
-| `frontend/src/pages/Login.tsx` | 三入口登录/注册/找回密码 | 可改 | `Way` 三值 + `Mode` 三值；注册必须同时有邮箱和邮箱码；手机与邮箱倒计时各自独立 |
+| `backend/app/api/v1/auth.py` | 注册/登录/登出 + 手机/邮箱验证码 + 绑定 + 找回密码 + 图形验证码 | **谨慎** | 注册默认强制邮箱验证 + 图形验证码 + IP 限频；邮箱发码对 `login/reset` 不区分邮箱是否存在（防枚举），`register` 会 409；找回密码必须撤销全部旧会话 |
+| `backend/app/core/captcha.py` | SVG 图形验证码生成/校验 | 可改 | 只存 hash；一次性消费、3 分钟过期、最多 5 次；改字符长度要同步改 `tests/test_email_auth.py` 的 SVG 明文读取 |
+| `backend/app/core/usage.py` | 外部调用流水与成本估算 | 可改 | 成本是估算不是账单；`usage_logs` 表长期累积，后台默认只展示最近 20 条 |
+| `frontend/src/pages/Login.tsx` | 登录 / 注册 / 找回密码三分区 | 可改 | 三个独立 Tab；注册必须同时有用户名、邮箱、邮箱码与图形码；手机与邮箱倒计时各自独立 |
 | `frontend/src/components/EmailBindCard.tsx` | 个人工作台邮箱绑定/更换 | 可改 | 绑定必须收码；换邮箱不能直接改字段；已验证后才显示「已验证」徽标 |
-| `backend/app/api/v1/admin.py` | `/admin` 管理后台接口 | **谨慎** | 全部走 `CurrentAdmin`；删除用户会清业务数据但保留操作者日志；管理员不能删/停自己 |
-| `frontend/src/pages/Admin.tsx` | `/admin` 后台前端 | 可改 | 独立 token `tca_admin_token`；删除/停用前必须 confirm；列表脱敏联系方式 |
+| `backend/app/api/v1/admin.py` | `/admin` 管理后台接口 + `/admin/usage` 用量看板 | **谨慎** | 全部走 `CurrentAdmin`；删除用户会清业务数据但保留操作者日志；管理员不能删/停自己 |
+| `frontend/src/pages/Admin.tsx` | `/admin` 后台前端 | 可改 | 独立 token `tca_admin_token`；删除/停用前必须 confirm；列表脱敏联系方式；含「API 用量」卡片与最近调用表 |
 | `frontend/src/components/ScanEntryCard.tsx` | OCR 入口卡（独立组件） | 可改 | 与 `ProfileForm` 配合；展开后渲染 `OcrImport` |
-| `deploy/nginx-tax-credit.conf` | IP 直连的 nginx 站点 | 改后必须 `nginx -t` | **不能带 `default_server`**，否则与 `tax-api` 冲突报 duplicate |
+| `deploy/nginx-tax-credit.conf` | 正式域名 `arllm.cn` 的 nginx 站点 | 改后必须 `nginx -t` | **不能带 `default_server`**，否则与 `tax-api` 冲突报 duplicate；80 只做 301 到 443，证书路径指向 Let's Encrypt |
 | `deploy/_deploy_ip.py` | 前端 dist + nginx 一键部署 | 可改 | 幂等可重跑；SFTP `mkdir` 前要先 `stat`，否则已存在目录报错 |
-| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**213 项**） |
+| `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**220 项**） |
 | `backend/engine/rules/compiler.py` | 规则编译器（AST 白名单 + 校验和） | **谨慎** | 白名单是安全边界：**不要为了图方便放开函数调用/属性访问/下标**，那等于让规则 JSON 变成任意代码执行入口 |
 | `backend/runtime/audit.py` | 可审计证据链 | **谨慎** | 只存哈希不存原始涉税数据；改 `_record_hash` 的字段集合会让**历史链全部失效** |
 | `backend/engine/credit_impact.py` | 修复档位→可退税额的换算 | 可改 | 档位表已改由 `rules/credit_rules.json` 驱动，别再写死 |
@@ -193,7 +215,7 @@
 | `frontend/src/portal/decor/TaxArt.tsx` | 背景大图（折线图/账页/阶梯） | 可改 | 颜色只走 `--d-*` 变量；渐变 id 必须 `useId()` |
 | `frontend/src/portal/PortalPage.tsx` | 官网装配 + Lenis/ScrollTrigger/触屏判定 | 可改 | 触屏 (`hover: none` / `pointer: coarse`) 必须跳过 Lenis；滚动容器要用 `getScroller()`；新增动效要在 `gsap.context` 里注册 |
 | `frontend/src/motion/useScrollProgress.ts` | 滚动进度读取 | 可改 | 必须同时监听 `scrollingElement` 与 `body`，并读 `body.scrollTop` |
-| `vercel.json` / `frontend/vercel.json` | 反代目标与 SPA 回退 | **谨慎** | 两份内容需保持一致；IP 硬编码，备案后要换 |
+| `vercel.json` / `frontend/vercel.json` | 反代目标与 SPA 回退 | **谨慎** | 两份内容需保持一致；备案完成后主入口已切域名直连，Vercel 仅备用，rewrite 仍指旧 IP，不阻塞 |
 | `build/build_doc.py` + `build/sec_*.py` | 文档装配与章节（11 个文件：`build_doc` + `docxkit` + `omml` + 6 个 `sec_*` + `sec_decision`） | 可改 | 依赖本机 LibreOffice（`/c/Program Files/LibreOffice/program/soffice.exe`，不在 PATH）；公式编号按"章-序"自动分配；**改公式必须重跑 OMML 残留扫描**（§10 第 22—25 条） |
 | `build/omml.py` | LaTeX 子集 → Word 原生 OMML | **谨慎** | 符号表是白名单，未登记的宏会**静默输出字面文本**；`\left…\right` 必须逐层递归配对；`EQ_NAMES` 与 `K.EQ_LOG` 数量不符会直接抛 `RuntimeError` |
 | `backend/tests/` | 引擎/模型/管道/OCR/监测/审计/规则编译/时间窗/家庭回归 | 可改 | 新增计算口径必须补测试，别只改代码 |
@@ -223,7 +245,7 @@
 
 - **必须遵守的规则**
   - 业务规则口径：住房租金必须**显式勾选** `has_housing_rent`，不得"没房贷=在租房"（曾导致空档案算出 18000 元）。
-  - 提交前 `pytest -q` 必须全绿（**当前 218 passed**）。
+  - 提交前 `pytest -q` 必须全绿（**当前 220 passed**）。
   - 改 `frontend/src` 后 `npm run build` 必须过（含 `tsc -b`）。
   - 线上更新：本地 `git push origin main`（Vercel 自动构建前端）；服务器直连 GitHub 不稳时用仓库外 `_push_bundle.py` 走 git bundle，**不要**在 fetch 失败后直接 `git reset --hard origin/main`（会用陈旧引用回退代码）。前端静态用 `deploy/_deploy_ip.py` 上传，不要手工改服务器文件。
   - 规则 JSON 里**只能写表达式**，不能写任何可执行代码；编译器的 AST 白名单是安全边界，不要放宽。
@@ -239,7 +261,7 @@ cd backend && D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m uvic
 cd frontend && npm ci && npm run dev        # http://127.0.0.1:5173
 # 官网：http://127.0.0.1:5173/?view=portal
 
-# ---------- 测试（后端 218 项）----------
+# ---------- 测试（后端 220 项）----------
 D:/qing_zhuomian_/草稿区/1/.venv-tax/Scripts/python.exe -m pytest -q
 # 只看失败摘要：... -m pytest -q --tb=short 2>&1 | tail -20
 #   （注意：Windows/Git Bash 下 `... | tail -5` 偶尔拿到空输出且 Exit 0，别据此判断"没变化"）
@@ -331,7 +353,7 @@ systemctl restart tax-api && sleep 3
 2. **两份 `requirements.txt`**：根目录（Railway）与 `backend/`（生产）内容不同。历史上漏 `sqlalchemy` 导致全新机器启动即崩。
 3. **`.env` 必须在 `backend/.env` 且属主 `www-data`**：`main.py` 用 `Path(__file__).parents[1]/".env"` 定位；权限若是 `600 root`，systemd 下 `www-data` 读不到，报 `PermissionError`。
 4. **Vercel 502 不是后端挂了**：`ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR` 是东京边缘 → 北京源站的跨境抖动，nginx 日志同一分钟常为 200。已加中文提示 + 自动重试，根因只能靠备案后直连解决。
-5. **备案未完成时不能用域名直连后端**：浏览器直接访问 `http://47.95.158.86` 会被拦，前端只能经 Vercel 同源反代。
+5. **备案已过，但 IP 直连不再托管前端**：现在 `tax-credit` 的 `server_name` 是 `arllm.cn www.arllm.cn`；直接访问 `http://47.95.158.86` 会落到 `tax-api`（default_server）的纯文本根路径 `tax-credit-agent api is running`，这不是后端挂了。主入口请用 `https://arllm.cn`；若要恢复 IP 访问前端，把 IP 加回 `tax-credit` 的 `server_name`。
 6. **clone 下来会"缺文件"**：`docs/*.pdf`、`papers/pdf/`、`scripts/_raw/`、`papers/analysis/*.json`、`backend/data/policy_watch_state.json` 都在 `.gitignore` 里，**不是丢失，是刻意不入库**。
 7. **`styles.css` 媒体查询位置**：720px 块若写在基础样式之前会被反向覆盖，移动端直接失效。留在文件末尾。
 8. **SQLite 迁移是手写的**：`_migrate_lightweight()` 只有 `PRAGMA table_info` + `ALTER TABLE`，没有版本表。加字段忘改这里 → 线上 500，且只在旧库复现。
@@ -373,6 +395,10 @@ systemctl restart tax-api && sleep 3
 35. **管理员账号只在首次启动种子**：`db._seed_admin()` 只在用户名不存在时创建；改 `ADMIN_PASSWORD` 不会重置已有管理员。要换密码要么直接改库里的 `password_hash`（scrypt），要么删掉 `admin` 行后重启（会按 `.env` 重新种）。管理员密码只在服务器 `.env`，不进仓库。
 36. **HTTPS 已切正式域名证书**：`arllm.cn` / `www.arllm.cn` 用 Let's Encrypt 正式证书，`deploy/nginx-tax-credit.conf` 是唯一线上配置源；80 端口只做 301 到 443。证书由 certbot 自动续期，不要再用自签 IP 证书。
 37. **注册防刷（`2a24e9c`）**：注册页走 `GET /auth/captcha` 取图形验证码，`POST /auth/register` 和 `POST /auth/email/send`（purpose=register）都要求 `captcha_id + captcha_code`；图形码一次性消费、只存 hash、3 分钟过期、最多 5 次。注册和发码分别按 IP 当日限额（默认 10 / 30 次），注册邮箱拒绝 `+` 子地址。测试 `tests/test_email_auth.py` 会从 SVG 中读回验证码明文锁定前后端契约。
+38. **公安联网备案不是 ICP 备案**：ICP 主体号 `湘ICP备2026061320号`，网站展示号 `湘ICP备2026061320号-1`；公安备案另去 `www.beian.gov.cn`，数据码有效期至 2027-01-10。两个备案号都要挂页脚，别互相替代。
+39. **改图形验证码契约要同步测试**：`tests/test_email_auth.py::_captcha()` 用 `<text[^>]*>([^<]*)</text>` 从 SVG 中读回 4 位明文。若把验证码改成图片或其他长度，这个函数会先挂，别以为是后端坏了。
+40. **IP 限频依赖 `X-Forwarded-For`**：`_client_ip()` 优先取 XFF 第一段，nginx 会写这个头；但攻击者若能直连 8000 或伪造 XFF，限频可被绕过。生产应确保 8000 只监听 `127.0.0.1`，并在 nginx 里覆盖 XFF。
+41. **用量看板的成本不是账单**：`usage_logs.cost_cny` 用 `tokens × 单价` 估算，单价来自 `LLM_COST_INPUT_PER_1M / LLM_COST_OUTPUT_PER_1M`；DeepSeek 分峰谷价、缓存命中价，这里没有建模。对外只能说"估算"，别当作财务口径。
 
 ## 11. 新账号接手注意事项
 
@@ -398,7 +424,7 @@ systemctl restart tax-api && sleep 3
 
 - **有疑问先问什么**
   1. 服务器 `/opt/tax-credit-agent` 的 git remote 到底指向哪个仓库（`balance-tool` 还是 `game-1`）？这决定 push 到哪里才算生效。
-  2. 域名备案进度如何？决定 502 是继续忍还是马上根治。
+  2. 公安联网备案办了没有？数据码有效期到 2027-01-10，办完后公安备案号也要挂页脚。
   3. 这个项目的验收场景与截止时间（课程 / 大创 / 参赛）？决定优先级是先补文档还是先补功能。
   4. `47.95.158.86` 的 root 口令是否已更换？未换之前不要在共享环境里贴任何服务器输出。
 
@@ -411,14 +437,16 @@ systemctl restart tax-api && sleep 3
 - [ ] **生产环境审计链长度与链头**（本地只有 1 条记录、链头 `8d23916…6fc4d3`；生产 `/opt/tax-data/` 下是否有独立 `audit_chain.jsonl`、写了多少条）。
 - [x] ~~`/audit/*` 是否要加登录门禁~~ —— 已在 `01a4986` 给五个接口统一挂 `CurrentUser`，并有接口级 401 回归。
 - [ ] **邮箱 SMTP 的归属与额度**：当前用一个 QQ 邮箱的 SMTP 授权码发信（地址在服务器 `.env`）；这个邮箱是项目专用还是个人邮箱？QQ 免费邮箱日发信上限较低，答辩集中注册/找回时是否够用？
-- [ ] **邮箱认证上线后 GitHub 是否同步**：本地与服务器均为 `47b5495`，`origin` 是否已推送待确认（Vercel 按 GitHub 构建，未推则线上备用入口仍是旧前端）。
+- [x] ~~邮箱认证上线后 GitHub 是否同步~~ —— 已推 `origin/main`，Vercel 备用入口按 main 自动构建。
 - [ ] `TAX_AGENT_MODEL` 生产用的是 `deepseek-flash` 还是 `deepseek-v4-pro`（本地为 `flash`）。
 - [ ] 5 位 LLM 评分者的 prompt 与温度是否固定（影响 PCI v2 可复现性），见 `scripts/llm_rate_policies.py`。**注意 `pci_v2.json` 的 `notes` 明确写了"两两胜负由评分者的 1–10 分导出，不是新的独立标注"**——如果要做真正的构念效度，需要重新独立标注。
 - [ ] PCI v2 的 0.509（BT vs 旧 PCI）应如何对外表述：是"方法一致性"还是"效度"？文档口径需统一，不能含糊成"效度已达 0.51"。
 - [ ] 项目性质与验收标准（课程作业 / 大创 / 竞赛）及截止时间，仓库内无记录。
 - [ ] 百度 OCR 免费额度（1000 次/月）何时耗尽、超额后是否切 `http` 驱动。
 - [x] ~~`d0a93bc` 与 `463a1f2` 还没 push~~ —— 已在 `75e41f0` 一并推送。`47b5495` 已同步到服务器（bundle），GitHub 是否已推见上一条。
-- [ ] **HTTPS 何时能上**：现在 `http://47.95.158.86` 是明文，登录口令与 token 在链路上可见。备案下来前若要给评委演示，是否接受明文，或是否需要先用自签证书过渡。
+- [x] ~~域名备案进度~~ —— ICP 已通过，`湘ICP备2026061320号-1` 已挂页脚；域名 + 正式 HTTPS 已切。
+- [ ] **公安联网备案是否完成**：数据码有效期至 2027-01-10，办完后公安备案号也要挂页脚。
+- [ ] **项目书配图 PPT 是否入库**：当前 `docs/项目书配图/` 等目录未跟踪，换机器会丢。
 - [ ] **问答是否需要答案缓存**：同一问题每次都跑 10 秒。若加缓存，键必须是「问题指纹 + 规则版本」，否则政策更新后会返回旧答案。
 - [ ] **政策图谱 21 份未挂靠政策要不要给详情入口**：现在只在侧栏列 id 与标题，点了没下文。
 - [ ] 《项目原理文档》是否要加一节"官网信息架构"（目前 19 章里没有官网 / 前端工程之外的介绍，只在第 15 章讲了前端工程本身）。
