@@ -80,7 +80,7 @@ def main() -> int:
     run(ssh, "curl -s -o /dev/null -w '首页 HTTP %{http_code}\\n' http://127.0.0.1/")
     run(ssh, "curl -s -o /dev/null -w 'API  HTTP %{http_code}\\n' http://127.0.0.1/api/openapi.json")
 
-    print("== 完成：http://47.95.158.86 ==")
+    print("== 完成：https://arllm.cn ==")
     sftp.close()
     ssh.close()
     return 0

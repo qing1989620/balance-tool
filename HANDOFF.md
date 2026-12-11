@@ -9,7 +9,7 @@
 > ① **注册必须用户名 + 邮箱验证码**：`/auth/register` 校验 `email + code`，验证通过才建号；未配置 SMTP 时明确 503。
 > ② **登录三选一**：账号密码（用户名或邮箱） / 手机验证码 / 邮箱验证码；登录后可绑定/更换邮箱、邮箱找回密码。
 > ③ **管理后台 `/admin`**：管理员登录、总览、用户列表/详情、停用/启用、删除；`User.is_admin` 门禁，普通 token 403。
-> ④ **HTTPS 过渡**：`deploy/_deploy_ip.py` 自动生成 IP 自签证书，nginx 80/443 同站；备案后换正式证书。
+> ④ **HTTPS**：域名 `arllm.cn` / `www.arllm.cn` 已切到 Let's Encrypt 正式证书，nginx 80 → 301 到 443。
 > 详见 §4 第 2、26—28 条、§10 第 31—35 条。
 
 ## 1. 项目一句话目标
@@ -23,10 +23,10 @@
 
 ## 2. 当前阶段
 
-**开发完成 + 已上线试运行（灰度），尚未验收。当前主入口是 IP 直连，域名等备案。**
+**开发完成 + 已上线试运行（灰度），尚未验收。当前主入口已切到域名 + 正式 HTTPS。**
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
-- **线上主入口**：`http://47.95.158.86`（IP 直连，nginx `:80` 托管前端 + 同源反代 `/api/`；**纯 HTTP**，因为自签证书别人浏览器不信任，用户要求先保证所有人能正常打开）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。备案后用 certbot 上正式 HTTPS。页脚已挂 `湘ICP备2026061320号`。
+- **线上主入口**：`https://arllm.cn`（`www.arllm.cn` 同站；nginx 80 → 301 到 443，托管前端 + 同源反代 `/api/`）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。ICP：`湘ICP备2026061320号`。Let's Encrypt 证书由 certbot 自动续期。
 - 上一版交接卡（`d0a93bc`）之后又落了多轮；本轮最新是 `a945995`，期间的关键提交：
   - **IP 直连部署**：`deploy/nginx-tax-credit.conf` + `deploy/_deploy_ip.py`，nginx 两站点并存（`tax-api` 作 default_server 只反代 `/api/`，`tax-credit` 精确匹配 IP 托管前端）。
   - **问答落库**：`backend/app/models/qa.py`（`qa_sessions` / `qa_messages` / `qa_notes`）+ `qa.py` 八个接口；前端 `PolicyQA.tsx` 去掉 localStorage 改服务端读写。
@@ -124,11 +124,11 @@
     - **门禁**：`User.is_admin` + `CurrentAdmin`；普通用户 token 访问 `/admin/*` 一律 403。管理员账号由 `ADMIN_USERNAME / ADMIN_PASSWORD` 首次启动种子（`db._seed_admin()`），已存在同名账号不提权、不覆盖密码。
     - **接口**：`POST /admin/login`、`GET /admin/overview`、`GET /admin/users`（搜索/分页）、`GET /admin/users/{id}`（档案/扣除/家庭/快照/问答/审计/会话）、`POST /admin/users/{id}/active`（停用撤销会话）、`DELETE /admin/users/{id}`（清理业务数据并写管理员日志）。
     - **前端**：`pages/Admin.tsx` 独立分包（约 12KB gzip），token 存 `tca_admin_token`；`App.tsx` 在路径 `/admin` 时直接渲染，不经过普通登录态。列表脱敏联系方式，详情给完整字段。
-28. **登录标识扩展（`b680d0e`）**：账号密码登录的 `username` 字段带 `@` 时按邮箱找（邮箱格式非法按"账号或密码错误"处理，不泄露字段类型）；前端登录框改「用户名或邮箱」。**自签 HTTPS 已撤回**：别人浏览器不信任自签证书，按用户要求保持纯 HTTP；`deploy/_deploy_ip.py` 不再生成证书，nginx 只监听 80。备案后用 certbot 上正式 HTTPS，配置另加。
+28. **登录标识扩展（`b680d0e`）**：账号密码登录的 `username` 字段带 `@` 时按邮箱找（邮箱格式非法按"账号或密码错误"处理，不泄露字段类型）；前端登录框改「用户名或邮箱」。**HTTPS 已切正式证书**：`arllm.cn` / `www.arllm.cn` 用 Let's Encrypt，nginx 80 → 301 到 443；`deploy/nginx-tax-credit.conf` 保持域名 + 443 配置。
 
 ## 5. 进行中 / 未完成
 
-1. **域名备案仍未完成**（但已不阻塞使用）：主入口已改为 IP 直连 `http://47.95.158.86`，Vercel 那条跨境链路只作备用，抖动时才会出现 502 `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR`。备案下来后按 §6 第 1 条切域名 + 443 即可。**当前没有 HTTPS**，浏览器会显示"不安全"，答辩演示需提前说明或准备信任凭据。
+1. **域名备案已完成**：主入口已切到 `https://arllm.cn` / `https://www.arllm.cn`，nginx 80 → 301 到 443，正式 Let's Encrypt 证书由 certbot 自动续期。Vercel 那条跨境链路只作备用，抖动时才会出现 502 `ROUTER_EXTERNAL_TARGET_CONNECTION_ERROR`。
 2. **PCI v2 效度仍未达标**：BT 分数与**旧 PCI** 的 Spearman 只有 **0.509**，与 `condition_density` 0.618、`definition_density` 0.589、`exception_density` 0.455、`concept_load` 0.403，而与 `clause_depth` 0.186、`numeric_density` 0.193、`reference_centrality` 0.055 几乎无关。自定门槛 0.6 仍未过。**另需注意**：两两胜负是由 5 位评分者的 1–10 分导出的，不是新的独立标注，因此 0.509 只能算"方法一致性"而非"构念效度"。29 份样本仍偏小。
 3. **规则库覆盖率低**（`engine/rule_audit.py` 实测）：29 份语料中规则型 19 份，**已建模仅 8 份（42.1%）**；量化要素 693 项中已建模 80 项（**11.5%**）。卡在"业务含义必须人工确认"，抽取器判断不了"50 万元"是门槛还是别的条件。
 4. **数据库无自动备份**：`/opt/tax-data/app.db` 单点，crontab 未配。卡在运维未排期。
@@ -147,7 +147,7 @@
 
 ## 6. 下一步（按优先级）
 
-1. **备案后切域名 + HTTPS**：`api.fruitscope.cn` A 记录指向 `47.95.158.86` → `certbot --nginx -d api.fruitscope.cn` → 把 `nginx-tax-credit.conf` 的 `server_name` 换成域名并加 443 → Vercel 的 `rewrites` destination 同步换掉。**在此之前 `http://` 明文传输，登录口令会裸奔**，演示环境可接受、正式环境不可。
+1. **域名 + HTTPS 已切换**：`arllm.cn` / `www.arllm.cn` A 记录指向 `47.95.158.86`，`certbot --nginx` 已签发 Let's Encrypt 证书并自动续期，nginx 80 → 301 到 443。Vercel 备用链路仍指旧 IP，不阻塞。
 2. **止血安全与数据**：换 root 口令 + 改密钥登录；给 `/opt/tax-data/app.db` 配每日 3:00 备份并**验证能恢复**（只备份不验证等于没备份）。
 3. **邮箱认证验收**：用真实邮箱走一遍「注册收码 → 验证建号 → 退出 → 邮箱验证码登录 → 绑定/更换 → 找回密码 → 旧会话 401」；同时确认 QQ 邮箱日发信额度与退信日志。`/audit/*` 五个接口的登录门禁已在 `01a4986` 完成，不再是待办。
 4. **报表页接 `trace_steps`**：把后端已算好的逐数字映射在前端渲染出来——这是"可复核"最有说服力的一屏，比再加新模型划算。
@@ -371,7 +371,7 @@ systemctl restart tax-api && sleep 3
 33. **邮箱表与唯一索引要一起迁移**：`users.email` 是 `unique=True`，旧库还要 `CREATE UNIQUE INDEX ... WHERE email IS NOT NULL`（SQLite 允许多个 NULL）。只加列不加索引会出现两个账号绑同一邮箱；只加索引不改 `_migrate_lightweight()` 则旧库启动后查询 500。
 34. **找回密码必须撤销旧会话**：`/auth/email/reset` 成功后执行 `UPDATE user_sessions SET revoked=1`，否则 stolen token 仍能继续用。改这段时别只改密码哈希。
 35. **管理员账号只在首次启动种子**：`db._seed_admin()` 只在用户名不存在时创建；改 `ADMIN_PASSWORD` 不会重置已有管理员。要换密码要么直接改库里的 `password_hash`（scrypt），要么删掉 `admin` 行后重启（会按 `.env` 重新种）。管理员密码只在服务器 `.env`，不进仓库。
-36. **HTTPS 在备案前不上**：自签证书别人浏览器会弹 `NET::ERR_CERT_AUTHORITY_INVALID`，用户明确要求"别人也能正常打开"，所以 nginx 只监听 80、保持纯 HTTP；服务器上残留的 `/etc/nginx/ssl/*` 已不被 nginx 引用。备案后用 certbot 给正式域名签证书再改 nginx，不要再用自签 IP 证书。
+36. **HTTPS 已切正式域名证书**：`arllm.cn` / `www.arllm.cn` 用 Let's Encrypt 正式证书，`deploy/nginx-tax-credit.conf` 是唯一线上配置源；80 端口只做 301 到 443。证书由 certbot 自动续期，不要再用自签 IP 证书。
 
 ## 11. 新账号接手注意事项
 
