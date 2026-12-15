@@ -1,8 +1,8 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-11 15:52** · 分支 `main` · 最新功能提交 `546421a`（`chore: 备案号补全为本网站序号 -1`）· 本地 / GitHub / 服务器三处 HEAD 一致（服务器 `/opt/tax-credit-agent` 有 3 个 `.env.bak-*` 未跟踪备份，不影响代码）
-> 实测数据：`pytest -q` **220 passed**（11.80s）· `app.openapi()` **87 路径 / 95 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-15 21:35** · 分支 `main` · 最新功能提交 `8da7045`（`fix(usage): 兼容新版 pydantic-ai token 字段`）· 本地 / GitHub / 服务器三处 HEAD 一致（服务器 `/opt/tax-credit-agent` 有 3 个 `.env.bak-*` 未跟踪备份，不影响代码）
+> 实测数据：`pytest -q` **227 passed**（12.35s）· `app.openapi()` **89 路径 / 97 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 工作区：仓库内有 3 个**未入库**的项目书配图目录（`docs/.slidep/`、`docs/ppt-assets/`、`docs/项目书配图/`），是手工 PPT 产物，不是运行依赖。
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
@@ -12,7 +12,8 @@
 > ③ **注册防刷**（`2a24e9c`）：图形验证码 + 一次性消费 + IP 限频 + 拒绝 `+` 子地址；测试会从 SVG 读回明文锁定前后端契约。
 > ④ **管理后台 API 用量看板**（`7afd4af`）：LLM 调用 / tokens / 成本估算 / 真实提问，邮件与短信调用次数。
 > ⑤ **项目书配图 PPT**：按申请书 4 个图位做了 4 页示意图，产物未入库（见工作区说明）。
-> 详见 §4 第 29—33 条、§10 第 36—41 条。
+> ⑥ **政策问答积分制**（`1fc2dae`、`8da7045`）：每日送 150 积分、7 天过期，150 分 ≈ ¥0.30 模型成本；问答按实际 tokens 成本扣分；后台用户详情可加分/扣分并看流水。
+> 详见 §4 第 29—34 条、§10 第 36—42 条。
 
 ## 1. 项目一句话目标
 
@@ -36,6 +37,7 @@
   - **域名 + 正式 HTTPS（`bdb1839`）**：`deploy/nginx-tax-credit.conf` 切到 `arllm.cn www.arllm.cn`，80 → 301 到 443；certbot 签发 Let's Encrypt 证书并自动续期。
   - **注册防刷（`2a24e9c`、`8af66cf`、`5da04cb`）**：`core/captcha.py` + `CaptchaCode` 表；注册和注册发码都必须带 `captcha_id + captcha_code`；按 IP 当日限频；拒绝 `+` 子地址；阈值写进 `.env.example`。
   - **项目书配图**：按申请书 4 个图位做了 4 页 PPT 示意图（总体链路 / 三模块关系 / 技术路线 / 平台界面），文件在 `docs/项目书配图/`，未入库。
+  - **问答积分（`1fc2dae`、`8da7045`）**：`core/points.py` + `PointGrant` / `PointTransaction`；每日 150 分、7 天过期、按成本 500 分/元扣分；`/qa/points`、`/admin/users/{id}/points`、后台详情积分管理。顺带修了 `pydantic-ai` 新版 `input_tokens/output_tokens` 字段未读取导致 LLM 用量恒为 0 的问题。
 - 未完成项转为**公安联网备案**（数据码有效期至 2027-01-10，网站联通 30 日内）、**运维**（root 口令未换、数据库无备份）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达自定门槛）、**仓库卫生**（项目书配图 PPT 未入库），不阻塞演示，阻塞"正式上线"。
 - **接手人注意**：`546421a` 之后目前只有本交接卡改动待提交；本地、GitHub、服务器代码 HEAD 一致。服务器 `/opt/tax-credit-agent` 下有 3 个 `.env.bak-*` 未跟踪备份（含敏感配置，别提交、别贴出来）。§4 的代码条目全部有效。
 
@@ -139,6 +141,12 @@
     - 注册邮箱拒绝 `+` 子地址（防一个邮箱无限衍生）；前端注册页展示图形码，发码/注册失败自动刷新。
     - `tests/test_email_auth.py` 会从 SVG 中读回明文验证码，锁定前后端契约；改 `CAPTCHA_LEN` / 字符集要同步改测试。
 33. **项目书配图 PPT（未入库）**：按《湖南省大学生创新训练项目申请书》里的 4 个图位做了 4 页示意图（总体链路 / 三模块关系 / 技术路线 / 平台界面），放在 `docs/项目书配图/项目书配图.pptx`，素材在 `docs/ppt-assets/`，DSL 中间产物在 `docs/.slidep/`。**不是运行依赖，目前未入库**；如需交付给队友，决定是否 `git add`。
+34. **政策问答积分制（`1fc2dae`、`8da7045`）**：
+    - `core/points.py`：每日赠送 150 积分（中国时区按天，同日不重复发），7 天后过期；按发放批次记账，消费时先扣最早到期批次。
+    - `150 积分 = ¥0.30` 模型成本（`QA_POINTS_PER_CNY=500`）；`/qa/ask` 用 `answer_with_usage()` 取实际 tokens 成本换算积分，最低扣 1 分；降级回答不扣分；余额不足返回 402。
+    - 用户端 `GET /qa/points` 返回余额、每日赠送、过期天数、下次过期时间；问答页头部显示「积分 N」。
+    - 管理员端 `POST /admin/users/{user_id}/points` 支持正数加分、负数扣分（不能扣成负数）；`GET /admin/users/{user_id}` 带 `points`（余额、批次、最近流水），`Admin.tsx` 用户详情新增积分管理与流水。
+    - **重要修复**：`pydantic-ai` 当前版本 Usage 字段是 `input_tokens/output_tokens`，旧代码读 `request_tokens/response_tokens` 导致 LLM 用量与成本恒为 0；`core/usage.py::usage_tokens()` 已兼容新旧字段，`tax_qa` / `tax_calc` 都改用。线上实测一次问答 6500/1290 tokens、成本 ¥0.015555、扣 8 积分。
 
 ## 5. 进行中 / 未完成
 
@@ -399,6 +407,7 @@ systemctl restart tax-api && sleep 3
 39. **改图形验证码契约要同步测试**：`tests/test_email_auth.py::_captcha()` 用 `<text[^>]*>([^<]*)</text>` 从 SVG 中读回 4 位明文。若把验证码改成图片或其他长度，这个函数会先挂，别以为是后端坏了。
 40. **IP 限频依赖 `X-Forwarded-For`**：`_client_ip()` 优先取 XFF 第一段，nginx 会写这个头；但攻击者若能直连 8000 或伪造 XFF，限频可被绕过。生产应确保 8000 只监听 `127.0.0.1`，并在 nginx 里覆盖 XFF。
 41. **用量看板的成本不是账单**：`usage_logs.cost_cny` 用 `tokens × 单价` 估算，单价来自 `LLM_COST_INPUT_PER_1M / LLM_COST_OUTPUT_PER_1M`；DeepSeek 分峰谷价、缓存命中价，这里没有建模。对外只能说"估算"，别当作财务口径。
+42. **积分按成本扣，不是按次数扣**：`points_to_charge()` 用 `ceil(cost_cny * 500)`，最低 1 分；改 `QA_POINTS_PER_CNY` 会同时改变"150 分 ≈ 多少钱"的口径。`/qa/ask` 先查余额再调模型、答完按实际 cost 扣，**没有并发预扣锁**：同一账号并发请求在余额极低时可能有一两次穿透，后续若要严格需加预扣/结算或用户级锁。
 
 ## 11. 新账号接手注意事项
 
