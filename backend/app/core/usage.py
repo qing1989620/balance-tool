@@ -23,6 +23,21 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def usage_tokens(usage: Any) -> tuple[int, int]:
+    """从 pydantic-ai 的 Usage 对象取 (输入 tokens, 输出 tokens)。
+
+    新版本字段叫 input_tokens / output_tokens；老版本叫 request_tokens /
+    response_tokens。这里两边都兼容，避免再次出现"有调用但 tokens=0"。
+    """
+    tokens_in = getattr(usage, "input_tokens", None)
+    if tokens_in is None:
+        tokens_in = getattr(usage, "request_tokens", 0)
+    tokens_out = getattr(usage, "output_tokens", None)
+    if tokens_out is None:
+        tokens_out = getattr(usage, "response_tokens", 0)
+    return int(tokens_in or 0), int(tokens_out or 0)
+
+
 def estimate_llm_cost(tokens_in: int, tokens_out: int) -> float:
     """按当前配置的单价估算一次 LLM 调用的人民币成本。"""
     return (

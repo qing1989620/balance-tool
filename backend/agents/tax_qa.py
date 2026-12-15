@@ -19,7 +19,7 @@ from agents.deps import AgentDeps
 from agents.instructions import tax_qa as qa_instructions
 from agents.outputs.tax_qa import Citation, TaxAnswer
 from app.core.config import settings
-from app.core.usage import estimate_llm_cost, log_usage
+from app.core.usage import estimate_llm_cost, log_usage, usage_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +95,7 @@ def answer_with_usage(
             retries=settings.llm_max_retries,
         )
         usage = result.usage()
-        tokens_in = int(getattr(usage, "request_tokens", 0) or 0)
-        tokens_out = int(getattr(usage, "response_tokens", 0) or 0)
+        tokens_in, tokens_out = usage_tokens(usage)
         cost_cny = estimate_llm_cost(tokens_in, tokens_out)
         duration_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
         log_usage(

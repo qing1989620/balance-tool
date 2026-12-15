@@ -18,7 +18,7 @@ from agents.base import ModelConfig, build_agent
 from agents.deps import AgentDeps
 from agents.instructions import tax_calc as calc_instructions
 from agents.outputs.tax_calc import CalcOutput, KeyNumber
-from app.core.usage import estimate_llm_cost, log_usage
+from app.core.usage import estimate_llm_cost, log_usage, usage_tokens
 from engine.models import DecisionResult, EnterpriseProfile
 from runtime.audit import append_decision
 from runtime.trace import Trace
@@ -152,8 +152,7 @@ def run_with_model(
         output = result.output
         output.paths = [p for p in decision["paths"]]
         usage = result.usage()
-        tokens_in = int(getattr(usage, "request_tokens", 0) or 0)
-        tokens_out = int(getattr(usage, "response_tokens", 0) or 0)
+        tokens_in, tokens_out = usage_tokens(usage)
         duration_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
         log_usage(
             kind="llm_calc",

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -19,6 +20,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core import points
 from app.core.security import hash_password, utcnow
+from app.core.usage import usage_tokens
 from app.core.db import Base
 from app.models.user import PointGrant, PointTransaction, User
 
@@ -68,6 +70,11 @@ def test_points_to_charge_matches_yuan_conversion(db) -> None:
     assert points.points_to_charge(0.006) == 3
     assert points.points_to_charge(0.0001) == 1
     assert points.points_to_charge(0) == 0
+
+
+def test_usage_tokens_supports_new_and_old_fields() -> None:
+    assert usage_tokens(SimpleNamespace(input_tokens=120, output_tokens=30)) == (120, 30)
+    assert usage_tokens(SimpleNamespace(request_tokens=80, response_tokens=20)) == (80, 20)
 
 
 def test_charge_qa_never_goes_negative(db) -> None:
