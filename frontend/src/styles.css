@@ -214,6 +214,11 @@ textarea:focus-visible,
 .nav-item.active .nav-icon { color: var(--ink); }
 .nav-label { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.points-card { padding: 16px 18px; }
+.points-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.points-card-balance { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.points-card-balance strong { font-size: 30px; line-height: 1.1; letter-spacing: -0.02em; }
+
 @media (prefers-reduced-motion: reduce) {
   .nav-item:active { transform: none; }
 }

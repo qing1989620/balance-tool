@@ -16,6 +16,7 @@ import {
   type QaPointsDto,
   type QaSessionDto,
 } from "../api";
+import PointsCard from "../components/PointsCard";
 import { Reveal, SplitText } from "../motion";
 
 const SAMPLES = [
@@ -279,6 +280,9 @@ export default function PolicyQA() {
           <button className="qa-new" onClick={() => void newSession()}>
             <span>＋</span> 新建对话
           </button>
+          <div style={{ margin: "10px 0 12px" }}>
+            <PointsCard points={points} onRefresh={() => void refreshPoints()} />
+          </div>
           <div className="qa-side-label">历史会话</div>
           <ul className="qa-list">
             {sessions.map((s) => (

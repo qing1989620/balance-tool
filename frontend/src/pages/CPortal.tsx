@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, errText } from "../api";
+import { api, errText, type QaPointsDto } from "../api";
 import type {
   CProfile,
   DeductionCheckResult,
@@ -8,6 +8,7 @@ import type {
 } from "../types";
 import { Metric, yuan } from "../components/Field";
 import EmailBindCard from "../components/EmailBindCard";
+import PointsCard from "../components/PointsCard";
 import { Reveal, SplitText, Stagger } from "../motion";
 
 const EMPTY: CProfile = {
@@ -41,24 +42,27 @@ export default function CPortal({ displayName }: { displayName: string }) {
   const [check, setCheck] = useState<DeductionCheckResult | null>(null);
   const [pension, setPension] = useState<PensionResult | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
+  const [points, setPoints] = useState<QaPointsDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const [error, setError] = useState("");
 
   const loadAll = useCallback(async () => {
     try {
-      const [p, d, c, pen, t] = await Promise.all([
+      const [p, d, c, pen, t, pts] = await Promise.all([
         api.cProfile(),
         api.declarations(),
         api.deductionCheck(),
         api.pension(),
         api.timeline(),
+        api.qaPoints(),
       ]);
       setProfile(p);
       setDeclared(d.codes);
       setCheck(c);
       setPension(pen);
       setTimeline(t);
+      setPoints(pts);
     } catch (e) {
       setError(errText(e));
     }
@@ -100,6 +104,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
       {error ? <div className="callout bad">接口异常：{error}</div> : null}
 
       <EmailBindCard />
+      <PointsCard points={points} onRefresh={() => void loadAll()} />
 
       <div className="grid grid-2">
         <div className="card">
