@@ -1,8 +1,8 @@
 # 项目交接卡
 
 > 生成方式：只读扫描工作区（目录结构 / README / 配置 / 代码 / git）+ 实跑回归与构建，未修改任何业务文件。
-> 扫描时点：**2026-12-15 21:35** · 分支 `main` · 最新功能提交 `8da7045`（`fix(usage): 兼容新版 pydantic-ai token 字段`）· 本地 / GitHub / 服务器三处 HEAD 一致（服务器 `/opt/tax-credit-agent` 有 3 个 `.env.bak-*` 未跟踪备份，不影响代码）
-> 实测数据：`pytest -q` **227 passed**（12.35s）· `app.openapi()` **89 路径 / 97 操作** · `npm run build` 通过（`tsc -b` + vite）
+> 扫描时点：**2026-12-15 21:55** · 分支 `main` · 最新功能提交 `9d86d8b`（`style(ocr): 上传面板标题去重`）· 本地 / GitHub / 服务器三处 HEAD 一致（服务器 `/opt/tax-credit-agent` 有 3 个 `.env.bak-*` 未跟踪备份，不影响代码）
+> 实测数据：`pytest -q` **227 passed**（12.64s）· `app.openapi()` **89 路径 / 97 操作** · `npm run build` 通过（`tsc -b` + vite）
 > 工作区：仓库内有 3 个**未入库**的项目书配图目录（`docs/.slidep/`、`docs/ppt-assets/`、`docs/项目书配图/`），是手工 PPT 产物，不是运行依赖。
 > 原则：事实优先；无法从仓库内证实的一律标注 **待确认**。
 >
@@ -12,8 +12,9 @@
 > ③ **注册防刷**（`2a24e9c`）：图形验证码 + 一次性消费 + IP 限频 + 拒绝 `+` 子地址；测试会从 SVG 读回明文锁定前后端契约。
 > ④ **管理后台 API 用量看板**（`7afd4af`）：LLM 调用 / tokens / 成本估算 / 真实提问，邮件与短信调用次数。
 > ⑤ **项目书配图 PPT**：按申请书 4 个图位做了 4 页示意图，产物未入库（见工作区说明）。
-> ⑥ **政策问答积分制**（`1fc2dae`、`8da7045`、`4f86ea7`）：每日 150 积分改为**手动领取**、7 天过期，150 分 ≈ ¥0.30 模型成本；问答按实际 tokens 成本扣分；后台用户详情可加分/扣分并看流水；前端个人工作台与问答侧栏有积分卡片和领取按钮。
-> 详见 §4 第 29—34 条、§10 第 36—42 条。
+> ⑥ **政策问答积分制**（`1fc2dae`、`8da7045`、`4f86ea7`、`c1b45da`）：每日 150 积分改为**手动领取**、7 天过期，150 分 ≈ ¥0.30 模型成本；问答按实际 tokens 成本扣分；后台用户详情可加分/扣分并看流水；前端个人工作台与问答侧栏有积分卡片和领取按钮。
+> ⑦ **上传面板重做**（`4f86ea7`、`9d86d8b`）：`OcrImport` 从灰底原生上传控件改为与前端一致的虚线 dropzone + 胶囊「选择图片」按钮，支持点击/拖拽，移动端按钮整行。
+> 详见 §4 第 29—35 条、§10 第 36—42 条。
 
 ## 1. 项目一句话目标
 
@@ -30,16 +31,17 @@
 
 - 功能闭环：官网 → 注册/邮箱验证登录 → 建档 → 信用体检 / 退税测算 / 联合决策 / 家庭联合优化 / 审计证据链 / 政策问答 / 个人工作台，前后端已打通。
 - **线上主入口**：`https://arllm.cn`（`www.arllm.cn` 同站；nginx 80 → 301 到 443，托管前端 + 同源反代 `/api/`）。`https://www.fruitscope.cn`（Vercel）是备用入口，两处指向同一后端。ICP：`湘ICP备2026061320号-1`。Let's Encrypt 证书由 certbot 自动续期。
-- 上一版交接卡（`b680d0e` 时点）之后又落了多轮；本轮最新是 `546421a`，期间的关键提交：
+- 上一版交接卡（`b680d0e` 时点）之后又落了多轮；本轮最新是 `3f08129`（功能提交 `9d86d8b`），期间的关键提交：
   - **登录分区（`f3dc6d5`）**：`pages/Login.tsx` 把登录 / 注册 / 找回密码拆成三个独立 Tab，注册表单要求用户名 + 邮箱 + 邮箱验证码。
   - **API 用量看板（`7afd4af`）**：`core/usage.py` + `UsageLog` 表 + `GET /admin/usage` + `Admin.tsx` 的「API 用量」卡片与最近调用表，记录 LLM 调用 / tokens / 成本估算 / 真实提问与邮件短信次数。
   - **ICP 页脚（`40de056`）**：官网页脚挂 `湘ICP备2026061320号`；`546421a` 补全为带网站序号的 `湘ICP备2026061320号-1`。
   - **域名 + 正式 HTTPS（`bdb1839`）**：`deploy/nginx-tax-credit.conf` 切到 `arllm.cn www.arllm.cn`，80 → 301 到 443；certbot 签发 Let's Encrypt 证书并自动续期。
   - **注册防刷（`2a24e9c`、`8af66cf`、`5da04cb`）**：`core/captcha.py` + `CaptchaCode` 表；注册和注册发码都必须带 `captcha_id + captcha_code`；按 IP 当日限频；拒绝 `+` 子地址；阈值写进 `.env.example`。
   - **项目书配图**：按申请书 4 个图位做了 4 页 PPT 示意图（总体链路 / 三模块关系 / 技术路线 / 平台界面），文件在 `docs/项目书配图/`，未入库。
-  - **问答积分（`1fc2dae`、`8da7045`）**：`core/points.py` + `PointGrant` / `PointTransaction`；每日 150 分、7 天过期、按成本 500 分/元扣分；`/qa/points`、`/admin/users/{id}/points`、后台详情积分管理。顺带修了 `pydantic-ai` 新版 `input_tokens/output_tokens` 字段未读取导致 LLM 用量恒为 0 的问题。
+  - **问答积分（`1fc2dae`、`8da7045`、`c1b45da`、`4f86ea7`）**：`core/points.py` + `PointGrant` / `PointTransaction`；每日 150 分改为**手动领取**、7 天过期、按成本 500 分/元扣分；`/qa/points`、`POST /qa/points/claim`、`/admin/users/{id}/points`、后台详情积分管理；前端 `PointsCard` 在个人工作台与问答侧栏显示余额并提供领取按钮。顺带修了 `pydantic-ai` 新版 `input_tokens/output_tokens` 字段未读取导致 LLM 用量恒为 0 的问题。
+  - **上传面板重做（`4f86ea7`、`9d86d8b`）**：`OcrImport` 去掉灰底原生上传控件，改为虚线 dropzone + 胶囊「选择图片」按钮，支持点击/拖拽，移动端按钮整行；标题去重为「扫描录入 → 上传图片」。
 - 未完成项转为**公安联网备案**（数据码有效期至 2027-01-10，网站联通 30 日内）、**运维**（root 口令未换、数据库无备份）、**产品闭环**（报表页未消费 `trace_steps`）、**学术效度**（PCI v2 与旧 PCI 相关 0.509 未达自定门槛）、**仓库卫生**（项目书配图 PPT 未入库），不阻塞演示，阻塞"正式上线"。
-- **接手人注意**：`546421a` 之后目前只有本交接卡改动待提交；本地、GitHub、服务器代码 HEAD 一致。服务器 `/opt/tax-credit-agent` 下有 3 个 `.env.bak-*` 未跟踪备份（含敏感配置，别提交、别贴出来）。§4 的代码条目全部有效。
+- **接手人注意**：`3f08129` 之后目前没有未提交代码改动；本地、GitHub、服务器代码 HEAD 一致。服务器 `/opt/tax-credit-agent` 下有 3 个 `.env.bak-*` 未跟踪备份（含敏感配置，别提交、别贴出来）。§4 的代码条目全部有效。
 
 ## 3. 工作区与关键目录
 
@@ -141,12 +143,13 @@
     - 注册邮箱拒绝 `+` 子地址（防一个邮箱无限衍生）；前端注册页展示图形码，发码/注册失败自动刷新。
     - `tests/test_email_auth.py` 会从 SVG 中读回明文验证码，锁定前后端契约；改 `CAPTCHA_LEN` / 字符集要同步改测试。
 33. **项目书配图 PPT（未入库）**：按《湖南省大学生创新训练项目申请书》里的 4 个图位做了 4 页示意图（总体链路 / 三模块关系 / 技术路线 / 平台界面），放在 `docs/项目书配图/项目书配图.pptx`，素材在 `docs/ppt-assets/`，DSL 中间产物在 `docs/.slidep/`。**不是运行依赖，目前未入库**；如需交付给队友，决定是否 `git add`。
-34. **政策问答积分制（`1fc2dae`、`8da7045`）**：
+34. **政策问答积分制（`1fc2dae`、`8da7045`、`c1b45da`、`4f86ea7`）**：
     - `core/points.py`：每日 150 积分需要用户**手动领取**（`POST /qa/points/claim`，中国时区按天，同日不重复发），7 天后过期；按发放批次记账，消费时先扣最早到期批次。
     - `150 积分 = ¥0.30` 模型成本（`QA_POINTS_PER_CNY=500`）；`/qa/ask` 用 `answer_with_usage()` 取实际 tokens 成本换算积分，最低扣 1 分；降级回答不扣分；余额不足返回 402（今日未领会提示先领取）。
     - 用户端 `GET /qa/points` 返回余额、每日可领额度、是否已领、过期天数、下次过期时间；前端个人工作台与政策问答侧栏有 `PointsCard` 和「领取今日 150 积分」按钮。
     - 管理员端 `POST /admin/users/{user_id}/points` 支持正数加分、负数扣分（不能扣成负数）；`GET /admin/users/{user_id}` 带 `points`（余额、批次、最近流水），`Admin.tsx` 用户详情新增积分管理与流水。
     - **重要修复**：`pydantic-ai` 当前版本 Usage 字段是 `input_tokens/output_tokens`，旧代码读 `request_tokens/response_tokens` 导致 LLM 用量与成本恒为 0；`core/usage.py::usage_tokens()` 已兼容新旧字段，`tax_qa` / `tax_calc` 都改用。线上实测一次问答 6500/1290 tokens、成本 ¥0.015555、扣 8 积分。
+35. **上传面板重做（`4f86ea7`、`9d86d8b`）**：`components/OcrImport.tsx` 从灰底原生上传控件改为虚线 dropzone + 胶囊「选择图片」按钮，支持点击和拖拽，移动端按钮整行；外层 `ScanEntryCard` 标题「扫描录入」，内层面板标题改为「上传图片」，不再重复。已用真实 Edge 截图核对样式。
 
 ## 5. 进行中 / 未完成
 
@@ -197,7 +200,8 @@
 | `backend/app/core/ocr.py` | 百度 OCR 客户端 | 可改 | 密钥在 `backend/.env`；**没有 mock 驱动**（已刻意删除），`none` 按未开通处理 |
 | `backend/app/models/qa.py` | 问答会话 / 消息 / 笔记三表 | 可改 | 新增字段要同步 `_migrate_lightweight()`；删会话的级联删写在路由里，不靠外键 |
 | `backend/app/api/v1/qa.py` | 问答 + 会话与笔记共 8 个接口 | 可改 | 会话归属校验返回 **404 而非 403**；`answer_json` 原样存结构化答案以还原回答卡 |
-| `frontend/src/pages/PolicyQA.tsx` | 问答三栏工作台 | 可改 | 服务端存储，已不再使用 localStorage；发消息要先落 user 消息再调 ask |
+| `frontend/src/pages/PolicyQA.tsx` | 问答三栏工作台 | 可改 | 服务端存储，已不再使用 localStorage；发消息要先落 user 消息再调 ask；侧栏显示积分卡片与每日领取按钮 |
+| `frontend/src/components/PointsCard.tsx` | 问答积分卡片 | 可改 | 个人工作台与问答侧栏共用；显示余额、可领状态、下次过期时间；领取走 `POST /qa/points/claim` |
 | `backend/app/api/v1/auth.py` | 注册/登录/登出 + 手机/邮箱验证码 + 绑定 + 找回密码 + 图形验证码 | **谨慎** | 注册默认强制邮箱验证 + 图形验证码 + IP 限频；邮箱发码对 `login/reset` 不区分邮箱是否存在（防枚举），`register` 会 409；找回密码必须撤销全部旧会话 |
 | `backend/app/core/captcha.py` | SVG 图形验证码生成/校验 | 可改 | 只存 hash；一次性消费、3 分钟过期、最多 5 次；改字符长度要同步改 `tests/test_email_auth.py` 的 SVG 明文读取 |
 | `backend/app/core/usage.py` | 外部调用流水与成本估算 | 可改 | 成本是估算不是账单；`usage_logs` 表长期累积，后台默认只展示最近 20 条 |
@@ -206,6 +210,7 @@
 | `backend/app/api/v1/admin.py` | `/admin` 管理后台接口 + `/admin/usage` 用量看板 | **谨慎** | 全部走 `CurrentAdmin`；删除用户会清业务数据但保留操作者日志；管理员不能删/停自己 |
 | `frontend/src/pages/Admin.tsx` | `/admin` 后台前端 | 可改 | 独立 token `tca_admin_token`；删除/停用前必须 confirm；列表脱敏联系方式；含「API 用量」卡片与最近调用表 |
 | `frontend/src/components/ScanEntryCard.tsx` | OCR 入口卡（独立组件） | 可改 | 与 `ProfileForm` 配合；展开后渲染 `OcrImport` |
+| `frontend/src/components/OcrImport.tsx` | 上传图片 / 识别结果面板 | 可改 | 虚线 dropzone + 胶囊按钮；隐藏 input 仍保留 `accept`；拖拽走同一个 `pick()`；移动端按钮整行 |
 | `deploy/nginx-tax-credit.conf` | 正式域名 `arllm.cn` 的 nginx 站点 | 改后必须 `nginx -t` | **不能带 `default_server`**，否则与 `tax-api` 冲突报 duplicate；80 只做 301 到 443，证书路径指向 Let's Encrypt |
 | `deploy/_deploy_ip.py` | 前端 dist + nginx 一键部署 | 可改 | 幂等可重跑；SFTP `mkdir` 前要先 `stat`，否则已存在目录报错 |
 | `backend/engine/*.py` | 全部数值计算 | 可改，但**必须回归** | 改任何口径都要跑 `pytest -q`（**220 项**） |
