@@ -43,6 +43,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
   const [pension, setPension] = useState<PensionResult | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [points, setPoints] = useState<QaPointsDto | null>(null);
+  const [claimingPoints, setClaimingPoints] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const [error, setError] = useState("");
@@ -71,6 +72,19 @@ export default function CPortal({ displayName }: { displayName: string }) {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const claimPoints = async () => {
+    setClaimingPoints(true);
+    setError("");
+    try {
+      const res = await api.qaClaimPoints();
+      setPoints(res);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setClaimingPoints(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -104,7 +118,12 @@ export default function CPortal({ displayName }: { displayName: string }) {
       {error ? <div className="callout bad">接口异常：{error}</div> : null}
 
       <EmailBindCard />
-      <PointsCard points={points} onRefresh={() => void loadAll()} />
+      <PointsCard
+        points={points}
+        onRefresh={() => void loadAll()}
+        onClaim={() => void claimPoints()}
+        claiming={claimingPoints}
+      />
 
       <div className="grid grid-2">
         <div className="card">

@@ -81,8 +81,8 @@ def _session_out(db: Session, s: QaSession) -> dict[str, Any]:
 
 @router.get("/points")
 def qa_points(user: CurrentUser, db: DB) -> dict[str, Any]:
-    """当前用户的问答积分。首次访问当天会发 150 积分（7 天后过期）。"""
-    info = points.get_points_info(db, user.id, grant_daily=True)
+    """当前用户的问答积分。每日 150 积分需要手动领取，不会自动到账。"""
+    info = points.get_points_info(db, user.id)
     return {
         "balance": info.balance,
         "daily_grant": info.daily_grant,
@@ -90,17 +90,42 @@ def qa_points(user: CurrentUser, db: DB) -> dict[str, Any]:
         "points_per_cny": info.points_per_cny,
         "daily_value_cny": info.daily_value_cny,
         "next_expire_at": info.next_expire_at,
+        "can_claim_today": info.can_claim_today,
+        "claimed_today": info.claimed_today,
+    }
+
+
+@router.post("/points/claim")
+def qa_claim_points(user: CurrentUser, db: DB) -> dict[str, Any]:
+    """手动领取今日 150 积分；同一天重复调用不会重复发放。"""
+    claimed, info = points.claim_daily_points(db, user.id)
+    return {
+        "claimed": claimed,
+        "balance": info.balance,
+        "daily_grant": info.daily_grant,
+        "expire_days": info.expire_days,
+        "points_per_cny": info.points_per_cny,
+        "daily_value_cny": info.daily_value_cny,
+        "next_expire_at": info.next_expire_at,
+        "can_claim_today": info.can_claim_today,
+        "claimed_today": info.claimed_today,
+        "message": "已领取今日积分" if claimed else "今日积分已领取过",
     }
 
 
 @router.post("/ask")
 def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]:
     """政策问答。要求登录并按当次模型成本扣积分。"""
-    info = points.get_points_info(db, user.id, grant_daily=True)
+    info = points.get_points_info(db, user.id)
     if info.balance <= 0:
+        if info.can_claim_today:
+            raise HTTPException(
+                status_code=402,
+                detail="今日积分尚未领取，请先在政策问答页点击「领取今日 150 积分」",
+            )
         raise HTTPException(
             status_code=402,
-            detail="积分不足：每日赠送 150 积分，7 天有效；请明天再来或联系管理员增加积分",
+            detail="积分不足：每日可手动领取 150 积分，7 天有效；请明天再来或联系管理员增加积分",
         )
 
     try:
@@ -112,7 +137,7 @@ def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]
     if usage.get("cost_cny", 0) > 0:
         points.charge_qa(db, user.id, float(usage["cost_cny"]), ref=usage.get("status"))
     body = answer.model_dump(mode="json")
-    body["points"] = points.get_points_info(db, user.id, grant_daily=False).balance
+    body["points"] = points.get_points_info(db, user.id).balance
     return body
 
 

@@ -417,6 +417,11 @@ export const api = {
 
   // ---- 问答会话与笔记（落库，跨设备同步） ----
   qaPoints: () => request<QaPointsDto>("/qa/points"),
+  qaClaimPoints: () =>
+    request<QaPointsDto & { claimed: boolean; message: string }>("/qa/points/claim", {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   qaSessions: () => request<{ items: QaSessionDto[] }>("/qa/sessions"),
   qaCreateSession: (title = "新的对话") =>
     request<QaSessionDto>("/qa/sessions", { method: "POST", body: JSON.stringify({ title }) }),
@@ -522,6 +527,8 @@ export interface QaPointsDto {
   points_per_cny: number;
   daily_value_cny: number;
   next_expire_at: string | null;
+  can_claim_today: boolean;
+  claimed_today: boolean;
 }
 export interface QaNoteDto {
   id: string;

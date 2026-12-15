@@ -1,7 +1,7 @@
 """政策问答积分回归测试。
 
 锁定：
-1. 每日赠送 150，同一天不重复发；
+1. 每日 150 积分需要手动领取，同一天只可领一次；
 2. 150 积分按 ¥0.30 成本换算；
 3. 扣分不产生负余额；
 4. 管理员可加分/扣分，扣分不能超过余额；
@@ -50,12 +50,19 @@ def _user(db) -> User:
     return user
 
 
-def test_daily_grant_once_and_balance(db) -> None:
+def test_daily_claim_once_and_balance(db) -> None:
     user = _user(db)
-    first = points.get_points_info(db, user.id)
-    second = points.get_points_info(db, user.id)
+    before = points.get_points_info(db, user.id)
+    assert before.balance == 0
+    assert before.can_claim_today is True
+
+    claimed, first = points.claim_daily_points(db, user.id)
+    again, second = points.claim_daily_points(db, user.id)
+    assert claimed is True
+    assert again is False
     assert first.balance == 150
     assert second.balance == 150
+    assert first.can_claim_today is False
     assert first.daily_value_cny == 0.3
 
     rows = db.execute(select(PointGrant).where(PointGrant.user_id == user.id)).scalars().all()
@@ -79,11 +86,11 @@ def test_usage_tokens_supports_new_and_old_fields() -> None:
 
 def test_charge_qa_never_goes_negative(db) -> None:
     user = _user(db)
-    points.get_points_info(db, user.id)
+    points.claim_daily_points(db, user.id)
     result = points.charge_qa(db, user.id, 0.5)  # 需要 250 分，但只有 150
     assert result["charged"] == 150
     assert result["balance"] == 0
-    assert points.get_points_info(db, user.id, grant_daily=False).balance == 0
+    assert points.get_points_info(db, user.id).balance == 0
 
 
 def test_admin_adjust_add_and_deduct(db) -> None:
@@ -102,11 +109,11 @@ def test_admin_adjust_add_and_deduct(db) -> None:
 
 def test_expired_grant_not_counted(db) -> None:
     user = _user(db)
-    points.get_points_info(db, user.id)
+    points.claim_daily_points(db, user.id)
     grant = db.execute(select(PointGrant).where(PointGrant.user_id == user.id)).scalar_one()
     grant.expires_at = utcnow() - timedelta(seconds=1)
     db.commit()
 
-    assert points.get_points_info(db, user.id, grant_daily=False).balance == 0
+    assert points.get_points_info(db, user.id).balance == 0
     db.refresh(grant)
     assert grant.remaining == 0

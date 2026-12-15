@@ -46,6 +46,7 @@ export default function PolicyQA() {
   const [activeId, setActiveId] = useState("");
   const [notes, setNotes] = useState<QaNoteDto[]>([]);
   const [points, setPoints] = useState<QaPointsDto | null>(null);
+  const [claimingPoints, setClaimingPoints] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [booting, setBooting] = useState(true);
@@ -114,6 +115,20 @@ export default function PolicyQA() {
       setPoints(await api.qaPoints());
     } catch {
       /* 积分刷新失败不打断问答 */
+    }
+  };
+
+  const claimPoints = async () => {
+    setClaimingPoints(true);
+    setError("");
+    try {
+      const res = await api.qaClaimPoints();
+      setPoints(res);
+      toast(res.message || "已领取今日积分");
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setClaimingPoints(false);
     }
   };
 
@@ -271,7 +286,7 @@ export default function PolicyQA() {
         <SplitText as="h1" text="政策问答" step={62} />
         <Reveal variant="blur" delay={200} as="p">
           只依据本地规则库回答，每条结论必须带政策文号与条款；检索不到就明说，不猜。
-          会话与笔记存在账号下，手机和电脑看到的是同一份。每日赠送 150 积分，7 天有效，问答按当次模型成本扣积分。
+          会话与笔记存在账号下，手机和电脑看到的是同一份。每日可手动领取 150 积分，7 天有效，问答按当次模型成本扣积分。
         </Reveal>
       </div>
 
@@ -281,7 +296,12 @@ export default function PolicyQA() {
             <span>＋</span> 新建对话
           </button>
           <div style={{ margin: "10px 0 12px" }}>
-            <PointsCard points={points} onRefresh={() => void refreshPoints()} />
+            <PointsCard
+              points={points}
+              onRefresh={() => void refreshPoints()}
+              onClaim={() => void claimPoints()}
+              claiming={claimingPoints}
+            />
           </div>
           <div className="qa-side-label">历史会话</div>
           <ul className="qa-list">

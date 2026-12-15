@@ -521,7 +521,7 @@ export default function Admin() {
                   <span className="muted">可用积分</span>
                 </div>
                 <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
-                  每日赠送 {selected.points.daily_grant} 积分，{selected.points.expire_days} 天过期；
+                  每日可手动领取 {selected.points.daily_grant} 积分，{selected.points.expire_days} 天过期；
                   {selected.points.daily_grant} 积分 ≈ ¥{selected.points.daily_value_cny.toFixed(2)} 模型成本。
                 </p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>

@@ -35,6 +35,8 @@ class PointInfo:
     points_per_cny: float
     daily_value_cny: float
     next_expire_at: str | None
+    can_claim_today: bool = False
+    claimed_today: bool = False
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -90,7 +92,9 @@ def _settle(db: Session, user_id: str, now: datetime | None = None) -> tuple[lis
     return active, balance
 
 
-def _info(active: list[PointGrant], balance: int) -> PointInfo:
+def _info(
+    active: list[PointGrant], balance: int, *, can_claim_today: bool = False
+) -> PointInfo:
     expiries = [_as_utc(g.expires_at) for g in active if g.expires_at is not None]
     next_expire = min(expiries).isoformat() if expiries else None
     return PointInfo(
@@ -102,58 +106,68 @@ def _info(active: list[PointGrant], balance: int) -> PointInfo:
         if settings.qa_points_per_cny
         else 0.0,
         next_expire_at=next_expire,
+        can_claim_today=can_claim_today,
+        claimed_today=not can_claim_today,
     )
 
 
-def ensure_daily_grant(db: Session, user_id: str) -> bool:
-    """当天首次访问时发 150 积分；同一天只发一次。"""
+def _daily_key(user_id: str, now: datetime) -> str:
+    today = now.astimezone(CN_TZ).date()
+    return f"daily:{user_id}:{today.isoformat()}"
+
+
+def _has_claimed(db: Session, user_id: str, key: str) -> bool:
+    existing = db.execute(select(PointGrant.id).where(PointGrant.grant_key == key)).scalar_one_or_none()
+    return existing is not None
+
+
+def claim_daily_points(db: Session, user_id: str) -> tuple[bool, PointInfo]:
+    """用户手动领取当日 150 积分；同一天只可领一次。"""
     now = utcnow()
     active, balance = _settle(db, user_id, now)
-    today = now.astimezone(CN_TZ).date()
-    key = f"daily:{user_id}:{today.isoformat()}"
-    existing = db.execute(select(PointGrant.id).where(PointGrant.grant_key == key)).scalar_one_or_none()
-    if existing is not None:
+    key = _daily_key(user_id, now)
+    if _has_claimed(db, user_id, key):
         db.commit()
-        return False
+        return False, _info(active, balance, can_claim_today=False)
 
     amount = max(0, int(settings.qa_points_daily_grant))
     if amount <= 0:
         db.commit()
-        return False
+        return False, _info(active, balance, can_claim_today=False)
 
     grant = PointGrant(
         user_id=user_id,
         amount=amount,
         remaining=amount,
         source="daily",
-        reason="每日赠送",
+        reason="每日领取",
         grant_key=key,
         expires_at=now + timedelta(days=max(1, int(settings.qa_points_expire_days))),
     )
     db.add(grant)
     db.flush()
     new_balance = balance + amount
+    today = now.astimezone(CN_TZ).date().isoformat()
     db.add(
         PointTransaction(
             user_id=user_id,
             delta=amount,
             kind="daily_grant",
-            reason=f"每日赠送（{today.isoformat()}）",
+            reason=f"每日领取（{today}）",
             balance_after=new_balance,
             ref=grant.id,
         )
     )
     db.commit()
-    return True
+    return True, _info(active + [grant], new_balance, can_claim_today=False)
 
 
-def get_points_info(db: Session, user_id: str, *, grant_daily: bool = True) -> PointInfo:
-    if grant_daily:
-        ensure_daily_grant(db, user_id)
-    active, balance = _settle(db, user_id)
-    if not grant_daily:
-        db.commit()
-    return _info(active, balance)
+def get_points_info(db: Session, user_id: str, *, grant_daily: bool = False) -> PointInfo:
+    """读取余额；不会自动发积分。grant_daily 参数仅为兼容旧调用保留。"""
+    now = utcnow()
+    active, balance = _settle(db, user_id, now)
+    db.commit()
+    return _info(active, balance, can_claim_today=not _has_claimed(db, user_id, _daily_key(user_id, now)))
 
 
 def balance_snapshot(db: Session, user_id: str) -> int:
@@ -183,7 +197,6 @@ def points_to_charge(cost_cny: float) -> int:
 
 def charge_qa(db: Session, user_id: str, cost_cny: float, *, ref: str | None = None) -> dict[str, int]:
     """问答扣分。余额不足时扣到 0 为止，不产生负余额。"""
-    ensure_daily_grant(db, user_id)
     active, balance = _settle(db, user_id)
     due = points_to_charge(cost_cny)
     charged = min(due, balance)
@@ -279,13 +292,12 @@ def admin_adjust_points(
     return new_balance
 
 
-def points_overview(db: Session, user_id: str, *, grant_daily: bool = True) -> dict[str, Any]:
-    if grant_daily:
-        ensure_daily_grant(db, user_id)
-    active, balance = _settle(db, user_id)
-    if not grant_daily:
-        db.commit()
-    info = _info(active, balance)
+def points_overview(db: Session, user_id: str, *, grant_daily: bool = False) -> dict[str, Any]:
+    now = utcnow()
+    active, balance = _settle(db, user_id, now)
+    db.commit()
+    can_claim = not _has_claimed(db, user_id, _daily_key(user_id, now))
+    info = _info(active, balance, can_claim_today=can_claim)
     grants = (
         db.execute(
             select(PointGrant)
@@ -313,6 +325,8 @@ def points_overview(db: Session, user_id: str, *, grant_daily: bool = True) -> d
         "points_per_cny": info.points_per_cny,
         "daily_value_cny": info.daily_value_cny,
         "next_expire_at": info.next_expire_at,
+        "can_claim_today": info.can_claim_today,
+        "claimed_today": info.claimed_today,
         "grants": [
             {
                 "id": g.id,
