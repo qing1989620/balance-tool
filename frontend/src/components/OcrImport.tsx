@@ -83,7 +83,7 @@ export default function OcrImport({
           </svg>
         </span>
         <div>
-          <strong>扫描录入</strong>
+          <strong>上传图片</strong>
           <span className="ocr-sub">
             上传报表/发票照片自动识别，逐项确认后才写入档案。支持 PNG / JPG，单张 4 MB 以内。
             {result?.quota ? ` 今日已用 ${result.quota.used_today}/${result.quota.daily_limit} 次。` : ""}
