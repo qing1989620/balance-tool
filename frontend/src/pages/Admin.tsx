@@ -47,6 +47,11 @@ export default function Admin() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pointDelta, setPointDelta] = useState("");
+  const [pointReason, setPointReason] = useState("");
+  const [pointBusy, setPointBusy] = useState(false);
+  const [pointError, setPointError] = useState("");
+  const [pointNotice, setPointNotice] = useState("");
 
   const clearAuth = useCallback(() => {
     setAdminToken("");
@@ -56,6 +61,8 @@ export default function Admin() {
     setUsage(null);
     setUsers([]);
     setSelected(null);
+    setPointError("");
+    setPointNotice("");
   }, []);
 
   const loadUsers = useCallback(async (q = "") => {
@@ -130,6 +137,8 @@ export default function Admin() {
   const openUser = async (id: string) => {
     setDetailLoading(true);
     setError("");
+    setPointError("");
+    setPointNotice("");
     try {
       setSelected(await api.adminUser(id));
     } catch (e) {
@@ -163,6 +172,34 @@ export default function Admin() {
       await loadAll(query.trim());
     } catch (e) {
       setError(errText(e));
+    }
+  };
+
+  const adjustPoints = async () => {
+    if (!selected) return;
+    setPointError("");
+    setPointNotice("");
+    const delta = Number.parseInt(pointDelta, 10);
+    if (!Number.isFinite(delta) || delta === 0) {
+      setPointError("请输入非零整数：正数加分，负数扣分");
+      return;
+    }
+    if (!pointReason.trim()) {
+      setPointError("请填写调整原因，方便后续对账");
+      return;
+    }
+    setPointBusy(true);
+    try {
+      const res = await api.adminAdjustPoints(selected.id, delta, pointReason.trim());
+      setPointNotice(`已${delta > 0 ? "增加" : "扣除"} ${Math.abs(delta)} 积分，当前余额 ${res.balance}`);
+      setPointDelta("");
+      setPointReason("");
+      setSelected(await api.adminUser(selected.id));
+      await loadUsers(query.trim());
+    } catch (e) {
+      setPointError(errText(e));
+    } finally {
+      setPointBusy(false);
     }
   };
 
@@ -373,6 +410,7 @@ export default function Admin() {
                   <td>{user.profile_filled ? <span className="badge good">已填</span> : <span className="badge">空</span>}</td>
                   <td className="muted">
                     {user.counts.qa_sessions} 会话 · {user.counts.snapshots} 快照 · {user.counts.deductions} 扣除
+                    <div>积分 {user.points_balance}</div>
                   </td>
                   <td className="muted">
                     <div>{fmt(user.created_at)}</div>
@@ -474,6 +512,50 @@ export default function Admin() {
                 {Object.entries(selected.counts).map(([key, value]) => (
                   <div key={key}><strong>{value}</strong><span>{key}</span></div>
                 ))}
+              </div>
+
+              <h3>积分管理</h3>
+              <div style={{ border: "1px solid hsl(var(--color-line))", borderRadius: 10, padding: 12, marginBottom: 14 }}>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
+                  <strong style={{ fontSize: 24 }}>{selected.points.balance}</strong>
+                  <span className="muted">可用积分</span>
+                </div>
+                <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
+                  每日赠送 {selected.points.daily_grant} 积分，{selected.points.expire_days} 天过期；
+                  {selected.points.daily_grant} 积分 ≈ ¥{selected.points.daily_value_cny.toFixed(2)} 模型成本。
+                </p>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                  <input
+                    type="number"
+                    value={pointDelta}
+                    onChange={(e) => setPointDelta(e.target.value)}
+                    placeholder="+150 或 -50"
+                    style={{ width: 130 }}
+                  />
+                  <input
+                    value={pointReason}
+                    onChange={(e) => setPointReason(e.target.value)}
+                    placeholder="调整原因"
+                    style={{ flex: 1, minWidth: 160 }}
+                  />
+                  <button className="btn" onClick={() => void adjustPoints()} disabled={pointBusy}>
+                    {pointBusy ? "处理中…" : "调整积分"}
+                  </button>
+                </div>
+                {pointError ? <div className="callout bad" style={{ margin: "6px 0" }}>{pointError}</div> : null}
+                {pointNotice ? <div className="callout good" style={{ margin: "6px 0" }}>{pointNotice}</div> : null}
+                {selected.points.transactions.length ? (
+                  <ul className="admin-list">
+                    {selected.points.transactions.slice(0, 6).map((tx) => (
+                      <li key={tx.id}>
+                        <strong style={{ color: tx.delta >= 0 ? "var(--good)" : "var(--bad)" }}>
+                          {tx.delta > 0 ? "+" : ""}{tx.delta}
+                        </strong>
+                        <span>{tx.kind} · {tx.reason || "—"} · 余额 {tx.balance_after} · {fmt(tx.created_at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="muted">还没有积分流水</p>}
               </div>
 
               <h3>测算快照</h3>

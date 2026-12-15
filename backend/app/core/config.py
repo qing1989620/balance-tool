@@ -128,6 +128,14 @@ class Settings(BaseSettings):
     register_ip_daily_limit: int = 10
     email_send_ip_daily_limit: int = 30
 
+    # 政策问答积分。
+    # 每天赠送 150 积分，7 天后过期；150 积分 ≈ DeepSeek ¥0.30 的 API 成本，
+    # 即 1 元 = 500 积分。问答按当次 tokens 估算成本换算成积分扣除。
+    qa_points_daily_grant: int = 150
+    qa_points_expire_days: int = 7
+    qa_points_per_cny: float = 500.0
+    qa_points_min_charge: int = 1
+
     @property
     def ocr_enabled(self) -> bool:
         return self.ocr_provider.strip().lower() not in {"", "none"}

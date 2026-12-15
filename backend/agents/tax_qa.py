@@ -70,17 +70,20 @@ def _fallback(hits: list[dict[str, Any]], reason: str) -> TaxAnswer:
     )
 
 
-def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) -> TaxAnswer:
-    """回答问题。
-
-    离线模式（provider=test）不使用 TestModel 伪造回答，直接返回真实检索结果；
-    真实模型不可用时同样降级，保证输出始终有据可查。
-    """
+def answer_with_usage(
+    deps: AgentDeps, question: str, config: ModelConfig | None = None
+) -> tuple[TaxAnswer, dict[str, Any]]:
+    """回答问题并返回本次用量，供积分系统按实际成本扣分。"""
     hits = tools.tool_search_policy(deps, question)
     cfg = config or ModelConfig.from_env()
 
     if cfg.provider == "test":
-        return _fallback(hits, "当前为离线演示模式（未配置模型），仅展示规则库检索结果")
+        return _fallback(hits, "当前为离线演示模式（未配置模型），仅展示规则库检索结果"), {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost_cny": 0.0,
+            "status": "fallback",
+        }
 
     try:
         started = datetime.now(timezone.utc)
@@ -94,6 +97,7 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
         usage = result.usage()
         tokens_in = int(getattr(usage, "request_tokens", 0) or 0)
         tokens_out = int(getattr(usage, "response_tokens", 0) or 0)
+        cost_cny = estimate_llm_cost(tokens_in, tokens_out)
         duration_ms = int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
         log_usage(
             kind="llm_qa",
@@ -102,7 +106,7 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
             status="success",
             tokens_in=tokens_in,
             tokens_out=tokens_out,
-            cost_cny=estimate_llm_cost(tokens_in, tokens_out),
+            cost_cny=cost_cny,
             duration_ms=duration_ms,
             question=question,
             answer_summary=result.output.conclusion,
@@ -113,7 +117,12 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
             tokens_in,
             tokens_out,
         )
-        return result.output
+        return result.output, {
+            "tokens_in": tokens_in,
+            "tokens_out": tokens_out,
+            "cost_cny": cost_cny,
+            "status": "success",
+        }
     except Exception as exc:  # noqa: BLE001
         log_usage(
             kind="llm_qa",
@@ -123,4 +132,15 @@ def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) ->
             question=question,
             error=str(exc),
         )
-        return _fallback(hits, f"模型不可用：{exc}")
+        return _fallback(hits, f"模型不可用：{exc}"), {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost_cny": 0.0,
+            "status": "fallback",
+        }
+
+
+def answer(deps: AgentDeps, question: str, config: ModelConfig | None = None) -> TaxAnswer:
+    """向后兼容入口：只返回答案，不关心用量。"""
+    result, _usage = answer_with_usage(deps, question, config)
+    return result

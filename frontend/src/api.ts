@@ -416,6 +416,7 @@ export const api = {
   salience: (s = 0.6) => request<EconResult>(`/econ/salience?s=${s}`),
 
   // ---- 问答会话与笔记（落库，跨设备同步） ----
+  qaPoints: () => request<QaPointsDto>("/qa/points"),
   qaSessions: () => request<{ items: QaSessionDto[] }>("/qa/sessions"),
   qaCreateSession: (title = "新的对话") =>
     request<QaSessionDto>("/qa/sessions", { method: "POST", body: JSON.stringify({ title }) }),
@@ -457,6 +458,12 @@ export const api = {
     ),
   adminUser: (id: string) =>
     request<AdminUserDetail>(`/admin/users/${id}`, { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }),
+  adminAdjustPoints: (id: string, delta: number, reason: string) =>
+    post<{ user_id: string; delta: number; balance: number }>(
+      `/admin/users/${id}/points`,
+      { delta, reason },
+      { authToken: getAdminToken(), timeoutMs: AUTH_TIMEOUT_MS }
+    ),
   adminSetActive: (id: string, active: boolean) =>
     post<{ id: string; is_active: boolean }>(
       `/admin/users/${id}/active`,
@@ -507,6 +514,14 @@ export interface QaSessionDto {
   title: string;
   updated_at: string;
   msgs: QaMessageDto[];
+}
+export interface QaPointsDto {
+  balance: number;
+  daily_grant: number;
+  expire_days: number;
+  points_per_cny: number;
+  daily_value_cny: number;
+  next_expire_at: string | null;
 }
 export interface QaNoteDto {
   id: string;

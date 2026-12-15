@@ -21,7 +21,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.auth_deps import CurrentAdmin, find_user_by_username
-from app.core import mailer
+from app.core import mailer, points
 from app.core.db import engine, get_db
 from app.core.security import new_token, session_expiry, utcnow, verify_password
 from app.core.usage import usage_overview
@@ -33,6 +33,8 @@ from app.models.user import (
     EmailCode,
     HouseholdProfile,
     PhoneCode,
+    PointGrant,
+    PointTransaction,
     User,
     UserAction,
     UserProfile,
@@ -49,6 +51,11 @@ class AdminLoginIn(BaseModel):
 
 class ActiveIn(BaseModel):
     active: bool
+
+
+class PointsAdjustIn(BaseModel):
+    delta: int = Field(ge=-1_000_000, le=1_000_000)
+    reason: str = Field(default="", max_length=120)
 
 
 def _client_ip(request: Request) -> str:
@@ -127,6 +134,7 @@ def _user_summary(db: Session, user: User) -> dict[str, Any]:
         "last_login_at": _iso(user.last_login_at),
         "profile_filled": _profile_filled(profile),
         "last_ip": last_audit.ip if last_audit else "",
+        "points_balance": points.balance_snapshot(db, user.id),
         "counts": {
             "sessions": _count(db, UserSession, UserSession.user_id == user.id, UserSession.revoked.is_(False)),
             "deductions": _count(db, DeductionRecord, DeductionRecord.user_id == user.id),
@@ -306,6 +314,7 @@ def admin_user_detail(user_id: str, admin: CurrentAdmin, db: Session = Depends(g
         **_user_summary(db, user),
         "email": user.email,
         "phone": user.phone,
+        "points": points.points_overview(db, user.id, grant_daily=False),
         "profile": _profile_dict(profile) if profile else None,
         "declarations": [
             {
@@ -360,6 +369,34 @@ def admin_user_detail(user_id: str, admin: CurrentAdmin, db: Session = Depends(g
             for row in session_rows
         ],
     }
+
+
+@router.post("/users/{user_id}/points")
+def admin_adjust_points(
+    user_id: str,
+    payload: PointsAdjustIn,
+    request: Request,
+    admin: CurrentAdmin,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """管理员给用户加分/扣分。正数加分，负数扣分。"""
+    user = db.get(User, user_id)
+    if user is None or user.is_admin:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    try:
+        balance = points.admin_adjust_points(db, user.id, payload.delta, payload.reason, admin.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.add(
+        AuditLog(
+            user_id=admin.id,
+            action="admin_adjust_points",
+            detail=f"target={user.username} delta={payload.delta} reason={payload.reason[:80]}",
+            ip=_client_ip(request),
+        )
+    )
+    db.commit()
+    return {"user_id": user.id, "delta": payload.delta, "balance": balance}
 
 
 @router.post("/users/{user_id}/active")
@@ -425,6 +462,8 @@ def admin_delete_user(
     db.execute(delete(UserAction).where(UserAction.user_id == user.id))
     db.execute(delete(CalcSnapshot).where(CalcSnapshot.user_id == user.id))
     db.execute(delete(HouseholdProfile).where(HouseholdProfile.user_id == user.id))
+    db.execute(delete(PointTransaction).where(PointTransaction.user_id == user.id))
+    db.execute(delete(PointGrant).where(PointGrant.user_id == user.id))
     db.execute(delete(UserProfile).where(UserProfile.user_id == user.id))
     db.delete(user)
 

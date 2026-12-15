@@ -13,6 +13,7 @@ import {
   errText,
   type QaMessageDto,
   type QaNoteDto,
+  type QaPointsDto,
   type QaSessionDto,
 } from "../api";
 import { Reveal, SplitText } from "../motion";
@@ -43,6 +44,7 @@ export default function PolicyQA() {
   const [sessions, setSessions] = useState<QaSessionDto[]>([]);
   const [activeId, setActiveId] = useState("");
   const [notes, setNotes] = useState<QaNoteDto[]>([]);
+  const [points, setPoints] = useState<QaPointsDto | null>(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [booting, setBooting] = useState(true);
@@ -59,9 +61,10 @@ export default function PolicyQA() {
     let alive = true;
     (async () => {
       try {
-        const [s, n] = await Promise.all([api.qaSessions(), api.qaNotes()]);
+        const [s, n, p] = await Promise.all([api.qaSessions(), api.qaNotes(), api.qaPoints()]);
         if (!alive) return;
         setNotes(n.items);
+        setPoints(p);
         if (s.items.length) {
           setSessions(s.items);
           setActiveId(s.items[0].id);
@@ -103,6 +106,14 @@ export default function PolicyQA() {
   const toast = (text: string) => {
     setFlash(text);
     window.setTimeout(() => setFlash(""), 1600);
+  };
+
+  const refreshPoints = async () => {
+    try {
+      setPoints(await api.qaPoints());
+    } catch {
+      /* 积分刷新失败不打断问答 */
+    }
   };
 
   const newSession = async () => {
@@ -195,6 +206,7 @@ export default function PolicyQA() {
     } finally {
       setLoading(false);
       setDrawer(null);
+      void refreshPoints();
     }
   };
 
@@ -258,7 +270,7 @@ export default function PolicyQA() {
         <SplitText as="h1" text="政策问答" step={62} />
         <Reveal variant="blur" delay={200} as="p">
           只依据本地规则库回答，每条结论必须带政策文号与条款；检索不到就明说，不猜。
-          会话与笔记存在账号下，手机和电脑看到的是同一份。
+          会话与笔记存在账号下，手机和电脑看到的是同一份。每日赠送 150 积分，7 天有效，问答按当次模型成本扣积分。
         </Reveal>
       </div>
 
@@ -309,6 +321,13 @@ export default function PolicyQA() {
               </span>
             </div>
             <div className="qa-head-actions">
+              <button
+                className="qa-ghost"
+                onClick={() => void refreshPoints()}
+                title="问答按当次模型成本扣积分；每日赠送 150 积分，7 天后过期"
+              >
+                积分 {points?.balance ?? "—"}
+              </button>
               <button className="qa-ghost" onClick={() => setDrawer("sessions")}>
                 会话
               </button>

@@ -735,6 +735,7 @@ export interface AdminUserSummary {
   last_login_at: string | null;
   profile_filled: boolean;
   last_ip: string;
+  points_balance: number;
   counts: AdminUserCounts;
 }
 
@@ -767,9 +768,41 @@ export interface AdminOverview {
   recent_users: AdminUserSummary[];
 }
 
+export interface AdminPointGrant {
+  id: string;
+  amount: number;
+  remaining: number;
+  source: string;
+  reason: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
+export interface AdminPointTransaction {
+  id: string;
+  delta: number;
+  kind: string;
+  reason: string;
+  balance_after: number;
+  ref: string | null;
+  created_at: string;
+}
+
+export interface AdminPoints {
+  balance: number;
+  daily_grant: number;
+  expire_days: number;
+  points_per_cny: number;
+  daily_value_cny: number;
+  next_expire_at: string | null;
+  grants: AdminPointGrant[];
+  transactions: AdminPointTransaction[];
+}
+
 export interface AdminUserDetail extends AdminUserSummary {
   email: string | null;
   phone: string | null;
+  points: AdminPoints;
   profile: {
     annual_income: number;
     social_insurance: number;

@@ -247,3 +247,44 @@ class CaptchaCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     ip: Mapped[str] = mapped_column(String(45), default="")
+
+
+class PointGrant(Base):
+    """积分发放批次。
+
+    为什么要按批次存：每日赠送的 150 积分一周后过期，不能只记一个总余额，
+    否则无法知道"哪 150 分先到期、用的时候先扣哪一批"。
+    """
+
+    __tablename__ = "point_grants"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    remaining: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(16), default="daily")  # daily|admin
+    reason: Mapped[str] = mapped_column(String(120), default="")
+    # 每日赠送用 daily:<user_id>:<YYYY-MM-DD> 去重；管理员发放可为空
+    grant_key: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True, index=True)
+    created_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+
+    __table_args__ = (Index("ix_point_grants_user_expiry", "user_id", "expires_at"),)
+
+
+class PointTransaction(Base):
+    """积分流水：每日赠送、问答扣减、管理员增减、到期作废。"""
+
+    __tablename__ = "point_transactions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    user_id: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # daily_grant|qa_ask|admin_add|admin_deduct|expire
+    reason: Mapped[str] = mapped_column(String(160), default="")
+    balance_after: Mapped[int] = mapped_column(Integer, default=0)
+    ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+    __table_args__ = (Index("ix_point_tx_user_created", "user_id", "created_at"),)

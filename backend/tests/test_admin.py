@@ -131,6 +131,41 @@ def test_admin_detail_toggle_and_delete(ctx: tuple[TestClient, sessionmaker]) ->
         assert db.execute(select(QaMessage).where(QaMessage.text == "你好")).scalars().all() == []
 
 
+def test_admin_can_adjust_user_points(ctx: tuple[TestClient, sessionmaker]) -> None:
+    client, local = ctx
+    _make_user(local, "admin", "adminpass123", is_admin=True)
+    user_id, _ = _make_user(local, "points_user", "abc12345")
+    token = _login(client, "admin", "adminpass123")
+
+    detail = client.get(f"/api/v1/admin/users/{user_id}", headers=_auth(token))
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["points"]["balance"] == 0
+
+    add = client.post(
+        f"/api/v1/admin/users/{user_id}/points",
+        json={"delta": 200, "reason": "活动奖励"},
+        headers=_auth(token),
+    )
+    assert add.status_code == 200, add.text
+    assert add.json()["balance"] == 200
+
+    deduct = client.post(
+        f"/api/v1/admin/users/{user_id}/points",
+        json={"delta": -50, "reason": "人工扣减"},
+        headers=_auth(token),
+    )
+    assert deduct.status_code == 200, deduct.text
+    assert deduct.json()["balance"] == 150
+
+    over = client.post(
+        f"/api/v1/admin/users/{user_id}/points",
+        json={"delta": -999, "reason": "超额扣减"},
+        headers=_auth(token),
+    )
+    assert over.status_code == 400
+    assert "可扣积分不足" in over.json()["detail"]
+
+
 def test_admin_cannot_delete_self(ctx: tuple[TestClient, sessionmaker]) -> None:
     client, local = ctx
     admin_id, _ = _make_user(local, "admin", "adminpass123", is_admin=True)

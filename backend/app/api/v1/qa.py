@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from agents import tax_qa
 from app.api.auth_deps import CurrentUser
 from app.api.deps import Deps
+from app.core import points
 from app.core.db import get_db
 from app.core.security import utcnow
 from app.models.qa import QaMessage, QaNote, QaSession
@@ -78,12 +79,41 @@ def _session_out(db: Session, s: QaSession) -> dict[str, Any]:
     }
 
 
+@router.get("/points")
+def qa_points(user: CurrentUser, db: DB) -> dict[str, Any]:
+    """当前用户的问答积分。首次访问当天会发 150 积分（7 天后过期）。"""
+    info = points.get_points_info(db, user.id, grant_daily=True)
+    return {
+        "balance": info.balance,
+        "daily_grant": info.daily_grant,
+        "expire_days": info.expire_days,
+        "points_per_cny": info.points_per_cny,
+        "daily_value_cny": info.daily_value_cny,
+        "next_expire_at": info.next_expire_at,
+    }
+
+
 @router.post("/ask")
-def ask(req: QARequest, deps: Deps) -> dict[str, Any]:
+def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]:
+    """政策问答。要求登录并按当次模型成本扣积分。"""
+    info = points.get_points_info(db, user.id, grant_daily=True)
+    if info.balance <= 0:
+        raise HTTPException(
+            status_code=402,
+            detail="积分不足：每日赠送 150 积分，7 天有效；请明天再来或联系管理员增加积分",
+        )
+
     try:
-        return tax_qa.answer(deps, req.question).model_dump(mode="json")
+        answer, usage = tax_qa.answer_with_usage(deps, req.question)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"问答失败：{exc}") from exc
+
+    # 只在真正调用模型并产生成本时扣分；降级回答不扣分。
+    if usage.get("cost_cny", 0) > 0:
+        points.charge_qa(db, user.id, float(usage["cost_cny"]), ref=usage.get("status"))
+    body = answer.model_dump(mode="json")
+    body["points"] = points.get_points_info(db, user.id, grant_daily=False).balance
+    return body
 
 
 # ---------- 会话 ----------
