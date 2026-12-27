@@ -1,0 +1,26 @@
+[Unit]
+Description=Tax platform operator gateway (site-agent-console)
+After=network.target
+
+[Service]
+Type=simple
+User=tax-agent
+Group=tax-agent
+WorkingDirectory=/opt/tax-agent
+StateDirectory=tax-console
+StateDirectoryMode=0700
+RuntimeDirectory=tax-agent
+RuntimeDirectoryMode=0750
+Environment=SITE_AGENT_DATA_DIR=/var/lib/tax-console
+EnvironmentFile=-/etc/tax-agent/model.env
+ExecStart=/opt/node-v24.15.0-linux-x64/bin/node /opt/tax-agent/agent.mjs
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+Restart=on-failure
+RestartSec=3
+MemoryMax=240M
+
+[Install]
+WantedBy=multi-user.target

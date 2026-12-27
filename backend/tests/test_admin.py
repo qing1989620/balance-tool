@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1 import admin as admin_api
+from app.api.v1 import admin as admin_api, ops
 from app.core.db import Base, get_db
 from app.core.security import hash_password, new_token, session_expiry
 from app.models.qa import QaMessage, QaSession
@@ -42,6 +42,7 @@ def ctx(tmp_path: Path) -> tuple[TestClient, sessionmaker]:
 
     probe = FastAPI()
     probe.include_router(admin_api.router, prefix="/api/v1")
+    probe.include_router(ops.router, prefix="/api/v1")
     probe.dependency_overrides[get_db] = override_db
     return TestClient(probe), local
 
@@ -172,3 +173,40 @@ def test_admin_cannot_delete_self(ctx: tuple[TestClient, sessionmaker]) -> None:
     token = _login(client, "admin", "adminpass123")
     response = client.delete(f"/api/v1/admin/users/{admin_id}", headers=_auth(token))
     assert response.status_code == 404
+
+
+
+def test_admin_ops(ctx, monkeypatch):
+    client, local = ctx
+    identity, regular = _make_user(local, "manager", "adminpass123", is_admin=True)
+    uid, other = _make_user(local, "other", "userpass123")
+    calls = []
+    monkeypatch.setattr(ops, "_bridge", lambda path, actor, **kw: calls.append((path, actor, kw)) or {})
+    base = "/api/v1/admin/ops/"
+    assert client.get(base + "state").status_code == 401
+    for token in (regular, other):
+        assert client.get(base + "state", headers=_auth(token)).status_code == 403
+    auth = _auth(_login(client, "manager", "adminpass123"))
+    result = client.get(base + "state", headers=auth)
+    assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
+    assert calls.pop() == ("state", identity, {})
+    assert client.post(base + "chat", headers=auth, json={"message": "/check", "actor": uid}).status_code == 422
+    assert client.post(base + "chat", headers=auth, json={"message": "/check"}).status_code == 200
+    assert calls.pop() == ("chat", identity, {"message": "/check"})
+    decision = dict(decision="approve", request_id="a"*24)
+    def submit(**kwargs):
+        return client.post(base + "decide", headers=auth, json={**decision, **kwargs}).status_code
+    assert submit(request_id="../") == 422
+    assert submit() == 403
+    assert not calls
+    assert submit(password="adminpass123") == 200
+    assert calls.pop() == ("decide", identity, decision)
+    assert submit(decision="reject") == 200
+    for _ in range(4):
+        assert submit(password="wrong") == 403
+    assert submit(password="adminpass123") == 429
+    assert client.post(f"/api/v1/admin/users/{identity}/revoke", headers=auth).status_code == 404
+    assert client.post(f"/api/v1/admin/users/{uid}/revoke", headers=auth).json() == {"count": 1}
+    with local() as db:
+        assert db.get(UserSession, other) is None
+        assert db.get(User, uid).is_active

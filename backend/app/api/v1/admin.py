@@ -167,7 +167,7 @@ def admin_login(payload: AdminLoginIn, request: Request, db: Session = Depends(g
         raise HTTPException(status_code=403, detail="管理员账号已停用")
 
     user.last_login_at = utcnow()
-    token = new_token()
+    token = "ops." + new_token()[:60]
     db.add(UserSession(token=token, user_id=user.id, expires_at=session_expiry()))
     db.add(
         AuditLog(
@@ -478,3 +478,16 @@ def admin_delete_user(
     )
     db.commit()
     return {"deleted": user_id, "username": username}
+
+
+
+@router.post("/users/{user_id}/revoke")
+def revoke_sessions(user_id: str, request: Request, admin: CurrentAdmin, db: Session = Depends(get_db)):
+    user = db.get(User, user_id)
+    if user is None or user.is_admin:
+        raise HTTPException(404, "用户不存在")
+    result = db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    db.add(AuditLog(user_id=admin.id, action="admin_revoke_sessions",
+                    detail=f"target={user.id} count={result.rowcount}", ip=_client_ip(request)))
+    db.commit()
+    return {"count": result.rowcount}

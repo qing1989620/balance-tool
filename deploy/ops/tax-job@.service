@@ -1,0 +1,9 @@
+[Unit]
+Description=Tax platform maintenance %i
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/tax-agent/job.py %i
+TimeoutStartSec=30min
+Nice=5

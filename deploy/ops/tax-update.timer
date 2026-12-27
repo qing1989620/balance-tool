@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the tax platform main branch every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=50
+Unit=tax-job@auto.service
+
+[Install]
+WantedBy=timers.target

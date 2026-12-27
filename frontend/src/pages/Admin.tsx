@@ -1,3 +1,4 @@
+import AdminOps from "./AdminOps";
 /**
  * 管理后台（/admin）。
  *
@@ -33,6 +34,8 @@ function isAuthError(error: unknown): boolean {
 }
 
 export default function Admin() {
+  const [view,setView]=useState<"users"|"usage"|"ops">("users");
+  const [filter,setFilter]=useState("");
   const [token, setToken] = useState(getAdminToken());
   const [admin, setAdmin] = useState<AdminInfo | null>(null);
   const [username, setUsername] = useState("");
@@ -60,6 +63,7 @@ export default function Admin() {
     setOverview(null);
     setUsage(null);
     setUsers([]);
+    setView('users');
     setSelected(null);
     setPointError("");
     setPointNotice("");
@@ -67,6 +71,7 @@ export default function Admin() {
 
   const loadUsers = useCallback(async (q = "") => {
     const data = await api.adminUsers(q, 100, 0);
+    setFilter(q);
     setUsers(data.items);
     setTotal(data.total);
   }, []);
@@ -82,6 +87,7 @@ export default function Admin() {
           api.adminUsage(),
         ]);
         setOverview(head);
+        setFilter(q);
         setUsers(list.items);
         setTotal(list.total);
         setUsage(usageData);
@@ -147,6 +153,25 @@ export default function Admin() {
     } finally {
       setDetailLoading(false);
     }
+  };
+
+  const moreUsers = async () => {
+    setLoading(true);
+    try {
+      const data = await api.adminUsers(filter,100,users.length);
+      setUsers(prev=>[...prev,...data.items]);
+      setTotal(data.total);
+    } catch(e) {setError(errText(e));}
+    finally {setLoading(false);}
+  };
+
+  const revoke = async (user: AdminUserDetail) => {
+    if(!confirm("让「"+user.username+"」在所有设备退出登录？账号将保持原状态。"))return;
+    try {
+      const result=await api.adminRevoke(user.id);
+      setNotice("已撤销 "+result.count+" 个会话");
+      setSelected(await api.adminUser(user.id));
+    }catch(e){setError(errText(e));}
   };
 
   const setActive = async (user: AdminUserSummary, active: boolean) => {
@@ -277,10 +302,17 @@ export default function Admin() {
           <button className="btn btn-ghost" onClick={logout}>退出</button>
         </div>
       </header>
+      <nav className="admin-tabs" aria-label="后台功能">
+        {(["users","usage","ops"] as const).map((id,i)=><button key={id} aria-pressed={view===id}
+          onClick={()=>{setView(id);setNotice("");setError("");}}>
+          {["用户管理","用量分析","运维中心"][i]}
+        </button>)}
+      </nav>
 
       {error ? <div className="callout bad admin-alert">{error}</div> : null}
       {notice ? <div className="callout good admin-alert">{notice}</div> : null}
 
+      {view==="ops" ? <AdminOps/> : <>
       <section className="admin-metrics">
         {metrics.map((item) => (
           <div className="card admin-metric" key={item.label}>
@@ -291,7 +323,7 @@ export default function Admin() {
         ))}
       </section>
 
-      <section className="card admin-section">
+      {view==="usage" ? <section className="card admin-section">
         <div className="admin-section-head">
           <div>
             <div className="card-title">API 用量<small>大模型 / 邮件 / 短信</small></div>
@@ -358,7 +390,7 @@ export default function Admin() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section> : <>
 
       <section className="card admin-section">
         <div className="admin-section-head">
@@ -441,6 +473,7 @@ export default function Admin() {
             </tbody>
           </table>
         </div>
+        {users.length<total && <button className="btn btn-ghost" disabled={loading} onClick={moreUsers}>加载更多（{users.length} / {total}）</button>}
       </section>
 
       {detailLoading ? <div className="card admin-section"><span className="loading">正在加载用户详情…</span></div> : null}
@@ -460,6 +493,7 @@ export default function Admin() {
                 注册 {fmt(selected.created_at)} · 最近登录 {fmt(selected.last_login_at)} · 最近 IP {selected.last_ip || "—"}
               </p>
             </div>
+            <button className="btn btn-ghost" onClick={()=>revoke(selected)}>退出所有设备</button>
             <button className="btn btn-ghost" onClick={() => setSelected(null)}>关闭详情</button>
           </div>
 
@@ -615,6 +649,8 @@ export default function Admin() {
           </div>
         </section>
       ) : null}
+      </>}
+      </>}
     </main>
   );
 }

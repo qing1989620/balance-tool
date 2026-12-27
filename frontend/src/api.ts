@@ -1,3 +1,4 @@
+import type { OpsState, OpsReply } from "./pages/AdminOps";
 /**
  * API 客户端。
  *
@@ -160,7 +161,7 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   // 只有认证类放宽到 3 次（超时已压到 7s，总等待可控）；
   // 其余 POST 保持 1 次——decision/full 之类是 20s 长超时，重 3 次会让失败等 60s。
   const retryLimit =
-    method === "GET" ? 2 : path.includes("/auth/register") ? 0 : path.startsWith("/auth/") ? 2 : 1;
+    method === "GET" ? 2 : path.startsWith("/admin/") || path.includes("/auth/register") ? 0 : path.startsWith("/auth/") ? 2 : 1;
   const total = retryLimit + 1;
 
   let lastError: unknown = null;
@@ -446,6 +447,13 @@ export const api = {
   complexityFee: (body: Record<string, number>) => post<EconResult>("/econ/complexity-fee", body),
 
   // ---- 管理后台（独立 token）----
+  opsState: () => request<OpsState>("/admin/ops/state", { authToken: getAdminToken() }),
+  opsChat: (message: string) =>
+    post<OpsReply>("/admin/ops/chat", { message }, { authToken: getAdminToken(), timeoutMs: 20000 }),
+  opsDecision: (request_id: string, approve: boolean, password?: string) =>
+    post<OpsReply>("/admin/ops/decide", { request_id, decision: approve ? "approve" : "reject", password },
+      { authToken: getAdminToken(), timeoutMs: 20000 }),
+  adminRevoke: (id: string) => post<{count:number}>("/admin/users/" + id + "/revoke", {}, { authToken: getAdminToken() }),
   adminLogin: (username: string, password: string) =>
     post<{ token: string; expires_in_days: number; admin: { id: string; username: string; display_name: string } }>(
       "/admin/login",
