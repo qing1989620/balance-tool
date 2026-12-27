@@ -19,7 +19,8 @@ RELEASES = DATA / 'web'
 ORIGIN = 'https://github.com/qing1989620/balance-tool.git'
 PY = '/opt/venv/bin/python'
 NODE = '/opt/node-v24.15.0-linux-x64/bin'
-ACTIONS = ('check','backup','deploy','auto','rollback','restart','reload','policies','enable','pause')
+ACTIONS = ('check','backup','deploy','auto','rollback','restart','reload','policies','enable','pause',
+           'webrestart','dnsflush','timesync','journal','scheduler','syslog')
 PHASE = '准备'
 ENV = dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LANG='C.UTF-8', HOME='/root', GIT_TERMINAL_PROMPT='0')
 
@@ -206,6 +207,18 @@ def main(action):
     elif action=='reload':
         run('/usr/sbin/nginx','-t')
         run('systemctl','reload','nginx.service')
+    elif action=='webrestart':
+        run('/usr/sbin/nginx','-t')
+        run('systemctl','restart','nginx.service')
+        health()
+    elif action=='dnsflush':
+        run('/usr/bin/resolvectl','flush-caches')
+    elif action=='journal':
+        run('/usr/bin/journalctl','--rotate')
+    elif action in ('timesync','scheduler','syslog'):
+        unit={'timesync':'chrony.service','scheduler':'cron.service','syslog':'rsyslog.service'}[action]
+        run('systemctl','restart',unit)
+        run('systemctl','is-active','--quiet',unit)
     elif action=='policies':
         run('systemctl','start','tax-policy-watch.service',timeout=550)
     elif action in ('enable','pause'):

@@ -17,7 +17,15 @@ sudo systemctl restart tax-api
 sudo systemctl status tax-agent tax-api
 ```
 
-安装后通过 Unix 套接字 /run/tax-agent/ops.sock 与后端通信。上游演示后台、配置入口和通用执行器均未开放。tax-agent 仅获准调度列明的 systemd 单元。完整主机管理需单独登录云控制台。默认支持中文快捷指令及 /status、/check、/backup、/restart、/reload、/policies、/deploy、/rollback、/enable、/pause。可选模型会发送运维指令给外部服务，需评估数据使用范围后在主机单独配置 /etc/tax-agent/model.env（root 所有，0600，SITE_AGENT_MODEL_DEEPSEEK 与可选 TAX_MODEL），再重启 tax-agent。严禁在指令中填写凭据。
+安装后通过 Unix 套接字 /run/tax-agent/ops.sock 与后端通信。上游演示后台、配置入口和通用执行器均未开放。tax-agent 仅获准调度列明的 systemd 单元。完整主机管理需单独登录云控制台。模型调用由 FastAPI 使用平台已配置的 DeepSeek 接口完成，无需给 Node 进程配置密钥。自然语言对话和诊断摘要会发送至 DeepSeek。不要在聊天框中发送凭据或客户资料。单个进程为每个登录会话暂存最近五轮上下文，闲置超过 15 分钟后不再复用，也可以主动清除。直接点击按钮不调用模型。
+
+每次后台登录默认只读。可查询资源、服务、健康状态、任务和版本。用管理员密码为当前登录单独授权 15 分钟。
+
+- 平台档支持检查更新、发布、回滚、平台定时更新、备份、重启 API 和政策监测。
+- 整机档还允许重载或重启 Nginx、刷新 DNS 缓存、维护 chrony、Cron、rsyslog 和日志轮转。没有任意 Shell 或主机文件写入接口。
+- 只读档禁止上述调度。切换权限或到期会使旧待办失效，已经启动的任务和由主机独立运行的定时器不受影响。
+
+模型只能使用已登记的诊断工具或提出审批请求。网关分别在创建及批准时检查会话授权。模型无权决定授权级别或批准变更。
 
 ## 发布与恢复
 

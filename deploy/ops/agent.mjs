@@ -10,7 +10,7 @@ import { resolve } from 'node:path'
 
 const upstream = process.env.TAX_CONSOLE_DIR || '/opt/tax-agent/upstream'
 const load = file => import(pathToFileURL(resolve(upstream, file)))
-const { db, put, setting } = await load('store.js')
+const { db, put } = await load('store.js')
 const { buildAction, approvalList, decide, AppError, audit } = await load('gateway.js')
 const { chat } = await load('agent.js')
 const socket = process.env.TAX_SOCKET || '/run/tax-agent/ops.sock'
@@ -22,7 +22,13 @@ const tasks = {
   deploy: ['更新平台', '拉取 main 最新提交，测试和构建成功后发布'],
   rollback: ['回滚版本', '暂停自动更新并恢复上一版程序与前端，保留现有业务数据'],
   restart: ['重启接口服务', '短暂中断 API，随后检查服务健康状态'],
-  reload: ['重载 Nginx', '检查配置通过后平滑重载'],
+  reload: ['重载 Nginx', '检查配置通过后平滑重载整台主机的 Web 服务'],
+  webrestart: ['重启 Nginx', '检查配置后重启主机 Web 服务，所有站点可能短暂中断'],
+  dnsflush: ['刷新 DNS 缓存', '清空主机解析器的缓存，不修改 DNS 配置'],
+  timesync: ['重启时间同步', '重启 chrony 服务并检查运行状态'],
+  journal: ['轮转系统日志', '关闭当前日志段、开启新段，不清除历史日志'],
+  scheduler: ['重启 Cron', '重启主机的定时任务调度器，不更改任务表'],
+  syslog: ['重启系统日志服务', '重启 rsyslog 并检查运行状态'],
   policies: ['检查政策变化', '运行政策原文监测，不修改计算规则'],
   enable: ['开启自动更新', '每 15 分钟检查 main 分支，满足发布条件时更新'],
   pause: ['暂停自动更新', '停止定时检查，正在执行的任务会继续']
@@ -67,36 +73,80 @@ const target = http.createServer((req,res) => {
 await new Promise(resolve => target.listen(0,'127.0.0.1',resolve))
 db.exec("UPDATE approvals SET status='invalid' WHERE status IN ('running','pending'); DELETE FROM actions;")
 put('site',{origin:'http://127.0.0.1:'+target.address().port,header:'Authorization',secretEnv:'SITE_AGENT_SITE_LOCAL',revision:key.slice(0,10)})
-put('model',process.env.SITE_AGENT_MODEL_DEEPSEEK ? {
-  url:'https://api.deepseek.com/chat/completions',name:process.env.TAX_MODEL || 'deepseek-chat',secretEnv:'SITE_AGENT_MODEL_DEEPSEEK'
-}:null)
+// Permissions are held by the gateway, isolated per authenticated session.
+put('model',null)
+const levels=['read','platform','host']
+const hostTasks=new Set(['reload','webrestart','dnsflush','timesync','journal','scheduler','syslog'])
+const required=id=>id==='status'?'read':hostTasks.has(id)?'host':'platform'
+const grants=new Map()
+function reset(actor) {
+  grants.delete(actor)
+  db.prepare("UPDATE approvals SET status='invalid' WHERE actor=? AND status='pending'").run(actor)
+}
+function access(actor) {
+  const grant=grants.get(actor)
+  if (grant && Date.now()>=grant.until) {
+    reset(actor)
+    audit(actor,'scope_read','expired')
+  }
+  return grants.get(actor) || {level:'read',until:0}
+}
+function authorize(actor,operation) {
+  const current=access(actor)
+  if(!Object.hasOwn(tasks,operation)||levels.indexOf(current.level)<levels.indexOf(required(operation))){
+    audit(actor,'scope','denied')
+    throw new AppError(403, required(operation)==='host'?'请先授权整机运维':'请先授权平台运维')
+  }
+  return current
+}
+const revisions=new Map()
 const catalogue = Object.entries(tasks).map(([id,[name,description]])=>{
   const action=buildAction({id,name,description,enabled:true,path:'/'+id,params:[],method:id==='status'?'GET':'POST'})
   db.prepare('INSERT INTO actions VALUES (?,?)').run(id,JSON.stringify(action))
-  return {id,name,description}
+  revisions.set(id, action.revision)
+  return {id,name,description,level:required(id)}
 })
-const aliases = new Map([['查看服务器状态','status'],['查看服务器','status'],['查询负载','status'],['查看磁盘','status'],
-  ['查看内存','status'],['立即备份','backup'],['备份','backup'],['立即更新','deploy'],['更新网站','deploy'],
-  ['自动更新','enable'],['停止自动更新','pause'],['重启后端','restart'],['重启服务','restart'],['回滚','rollback']])
-for (const item of catalogue) aliases.set(item.name.toLowerCase().replaceAll(' ',''),item.id)
 async function handle(path,body) {
   const actor=body.actor
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(actor)) throw new AppError(403,'操作人无效')
+  const grant=access(actor)
+  if (path==='/scope') {
+    if (!levels.includes(body.level)) throw new AppError(400,'权限档位无效')
+    reset(actor)
+    if(body.level!=='read') grants.set(actor,{level:body.level,until:Date.now()+900000})
+    audit(actor,'scope_'+body.level,body.level==='read'?'revoked':'granted')
+    return {text:body.level==='read'?'已恢复只读，未审批任务已失效。':'已授权 15 分钟，切换前的待办已失效。',...access(actor)}
+  }
+  if (path==='/inspect') {
+    const services={}
+    for(const unit of ['nginx','tax-api','tax-agent','cron','chrony','rsyslog','systemd-resolved']) {
+      try {
+        services[unit]=Object.fromEntries(command('/usr/bin/systemctl',['show',unit+'.service','-p','ActiveState,MemoryCurrent,NRestarts,TasksCurrent'])
+          .split('\n').map(line=>line.split('=')))
+      } catch {services[unit]={ActiveState:'unknown'}}
+    }
+    const mem=readFileSync('/proc/meminfo','utf8')
+    const kb=name=>Number(mem.match(new RegExp('^'+name+':\\s+(\\d+)','m'))?.[1]||0)
+    const disk=statfsSync('/')
+    audit(actor,'inspect','succeeded')
+    return {services,swapUsedKiB:kb('SwapTotal')-kb('SwapFree'),swapTotalKiB:kb('SwapTotal'),
+      freeInodes:disk.ffree,totalInodes:disk.files,rebootSuggested:existsSync('/run/reboot-required')}
+  }
   if (path==='/state') {
     const recent=db.prepare('SELECT time,actor,action,outcome,request FROM audit ORDER BY id DESC LIMIT 40').all()
-    return { ...status(), catalogue, model:!!setting('model'), recent,
+    return { ...status(), catalogue, grant, recent,
       pending:approvalList().filter(a=>a.actor===actor).map(({id,action,created})=>({id,action,created})) }
   }
   if (path==='/chat') {
     if (typeof body.message!=='string'||body.message.length>240) throw new AppError(400,'指令无效')
     const text=body.message.trim()
-    const alias=aliases.get(text.toLowerCase().replace(/^(请帮我|请|帮我)/,'').replace(/[。！!？?\s]/g,''))
-    if (!alias && !/^\/[a-z]+$/.test(text) && !setting('model')) {
-      throw new AppError(400,'未识别指令。可以输入“查看服务器状态”“备份数据库”，或选择下方操作。')
-    }
-    if (db.prepare("SELECT count(*) AS n FROM approvals WHERE actor=? AND status='pending' AND created>=?").get(actor,Date.now()-900000).n>=8)
-      throw new AppError(429,'待审批任务较多，请先处理已有任务')
-    const reply=await chat({mode:'site',message:alias?'/'+alias:text},{name:actor,scope:null})
+    const operation=text.slice(1)
+    if(!/^\/[a-z]+$/.test(text)||!Object.hasOwn(tasks,operation)) throw new AppError(400,'未知操作')
+    const current=authorize(actor,operation)
+    if(operation!=='status' && db.prepare("SELECT 1 FROM approvals WHERE actor=? AND operation=? AND status='pending' AND created>=?").get(actor,operation,Date.now()-900000))
+      throw new AppError(409,'已有相同任务待审批')
+    const scope=catalogue.filter(item=>levels.indexOf(item.level)<=levels.indexOf(current.level)).map(item=>revisions.get(item.id))
+    const reply=await chat({mode:'site',message:text},{name:actor,scope})
     if (reply.status==='succeeded' && reply.action===tasks.status[0]) {
       const s=status()
       const percent=(free,total)=>Math.round(100*(1-free/total))+'%'
@@ -108,6 +158,7 @@ async function handle(path,body) {
     const {request_id:id,decision}=body
     if (!['approve','reject'].includes(decision)||!approvalList().some(a=>a.id===id&&a.actor===actor)) throw new AppError(409,'任务已处理、已过期或不属于当前账号')
     const task=db.prepare('SELECT operation FROM approvals WHERE id=?').get(id)
+    if (decision==='approve') authorize(actor,task.operation)
     audit(actor,task.operation,decision==='approve'?'confirmed':'cancelled',id)
     const reply=await decide(id,decision==='approve')
     return {status:reply.status,text:decision==='approve'?'已交给系统调度，请查看任务记录确认结果。':'已取消任务'}

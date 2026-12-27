@@ -15,7 +15,7 @@ install -m 644 tax-agent.service tax-job@.service tax-update.timer /etc/systemd/
 umask 077
 candidate=$(mktemp)
 trap 'rm -f "$candidate"' EXIT
-for job in check deploy backup restart reload policies enable pause rollback; do
+for job in check deploy backup restart reload policies enable pause rollback webrestart dnsflush timesync journal scheduler syslog; do
   echo "tax-agent ALL=(root) NOPASSWD: /usr/bin/systemctl --no-block start tax-job@$job.service" >>"$candidate"
 done
 visudo -cf "$candidate"

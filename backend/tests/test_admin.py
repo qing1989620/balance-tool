@@ -189,10 +189,22 @@ def test_admin_ops(ctx, monkeypatch):
     auth = _auth(_login(client, "manager", "adminpass123"))
     result = client.get(base + "state", headers=auth)
     assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
-    assert calls.pop() == ("state", identity, {})
+    operator = calls[-1][1]
+    assert operator.startswith(identity+"_") and len(operator) == 57
+    assert calls.pop() == ("state", operator, {})
+    auth2 = _auth(_login(client, "manager", "adminpass123"))
+    assert client.get(base+"state", headers=auth2).status_code == 200
+    assert calls.pop()[1] != operator
+    for level in ("read","platform","host"):
+        body = {"level":level}
+        if level != "read":
+            body["password"] = "adminpass123"
+        assert client.post(base+"scope",headers=auth,json=body).status_code == 200
+        assert calls.pop() == ("scope",operator,{"level":level})
+    assert client.post(base+"scope",headers=auth,json={"level":"root"}).status_code == 422
     assert client.post(base + "chat", headers=auth, json={"message": "/check", "actor": uid}).status_code == 422
     assert client.post(base + "chat", headers=auth, json={"message": "/check"}).status_code == 200
-    assert calls.pop() == ("chat", identity, {"message": "/check"})
+    assert calls.pop() == ("chat", operator, {"message": "/check"})
     decision = dict(decision="approve", request_id="a"*24)
     def submit(**kwargs):
         return client.post(base + "decide", headers=auth, json={**decision, **kwargs}).status_code
@@ -200,11 +212,12 @@ def test_admin_ops(ctx, monkeypatch):
     assert submit() == 403
     assert not calls
     assert submit(password="adminpass123") == 200
-    assert calls.pop() == ("decide", identity, decision)
+    assert calls.pop() == ("decide", operator, decision)
     assert submit(decision="reject") == 200
     for _ in range(4):
         assert submit(password="wrong") == 403
     assert submit(password="adminpass123") == 429
+    assert client.post(base+"scope",headers=auth,json={"level":"host","password":"adminpass123"}).status_code == 429
     assert client.post(f"/api/v1/admin/users/{identity}/revoke", headers=auth).status_code == 404
     assert client.post(f"/api/v1/admin/users/{uid}/revoke", headers=auth).json() == {"count": 1}
     with local() as db:

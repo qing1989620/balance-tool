@@ -1,4 +1,4 @@
-import type { OpsState, OpsReply } from "./pages/AdminOps";
+import type { OpsState, OpsReply, OpsLevel } from "./pages/AdminOps";
 /**
  * API 客户端。
  *
@@ -449,7 +449,10 @@ export const api = {
   // ---- 管理后台（独立 token）----
   opsState: () => request<OpsState>("/admin/ops/state", { authToken: getAdminToken() }),
   opsChat: (message: string) =>
-    post<OpsReply>("/admin/ops/chat", { message }, { authToken: getAdminToken(), timeoutMs: 20000 }),
+    post<OpsReply>("/admin/ops/chat", { message }, { authToken: getAdminToken(), timeoutMs: 80000 }),
+  opsScope: (level: OpsLevel, password?: string) =>
+    post<OpsReply>("/admin/ops/scope", {level,password}, {authToken:getAdminToken()}),
+  opsClear: () => post<OpsReply>("/admin/ops/clear", {}, {authToken:getAdminToken()}),
   opsDecision: (request_id: string, approve: boolean, password?: string) =>
     post<OpsReply>("/admin/ops/decide", { request_id, decision: approve ? "approve" : "reject", password },
       { authToken: getAdminToken(), timeoutMs: 20000 }),
