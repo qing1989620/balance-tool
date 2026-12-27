@@ -55,10 +55,12 @@ export default function AdminOps(){
   const name=(id:string)=>id==="auto"?"定时发布检查":data?.catalogue.find(t=>t.id===id)?.name||id;
   const current=data?.release.current;
   const pending=data?.pending.find(a=>a.id===pick);
+  const latest=data?.jobs[0];
+  const updateAvailable=current&&data?.release.remote&&current!==data.release.remote;
   const auto=data?.services["tax-update.timer"]==="active";
   const panel=(ids:string[])=>ids.map(id=>{
     const item=data?.catalogue.find(t=>t.id===id);
-    return item&&<button key={id} className="ops-action" disabled={busy||!!connection||(id==="rollback"&&!data?.release.previous)} onClick={()=>plan("/"+id)}>
+    return item&&<button key={id} className="ops-action" disabled={busy||!!connection||(id==="rollback"&&!data?.release.previous)||data?.pending.some(p=>p.action===item.name)||(latest?.task===id&&latest.status==="running")} onClick={()=>plan("/"+id)}>
       <span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight size={17}/>
     </button>;
   });
@@ -89,6 +91,11 @@ export default function AdminOps(){
           <button className="btn" disabled={busy||!text.trim()||!!connection}><Send size={16}/> 发送</button>
         </form>
         <small>仅执行下方列出的操作。变更须在 15 分钟内复核，密码仅在审批框中输入。</small>
+        {latest&&<div className="ops-latest" role="status">
+          <Clock3 size={15}/><b>最近任务 · {name(latest.task)}</b>
+          <span className={"badge "+(latest.status==="failed"?"bad":latest.status==="done"?"good":"")}>{status[latest.status]||latest.status}</span>
+          <span>{latest.detail}</span><time>{when(latest.time)}</time>
+        </div>}
         {notice&&<div role="status" className="callout good">{notice}</div>}
         {error&&<div role="alert" className="callout bad">{error}</div>}
         {data.pending.length>0&&<div className="ops-queue"><h3><ShieldCheck size={16}/> 待审批 · {data.pending.length}</h3>
@@ -105,14 +112,14 @@ export default function AdminOps(){
         </form>}
       </section>
       <div className="ops-pair">
-        <section className="card"><h2><GitBranch size={18}/> 版本与发布</h2>
+        <section className="card"><h2><GitBranch size={18}/> 版本与发布{updateAvailable&&<small>检测到版本差异</small>}</h2>
           <p>main · 当前 <b>{current?.slice(0,8)||"未知"}</b>　远端 {data.release.remote?.slice(0,8)||"待检查"}　上一版 {data.release.previous?.slice(0,8)||"暂无"}</p>
-          <small>上次检查　{when(data.release.checked)}</small>
+          <small>上次检查　{when(data.release.checked)}<br/>上次发布　{when(data.release.published)}</small>
           {panel(["check","deploy",auto?"pause":"enable","rollback"])}
         </section>
         <section className="card"><h2><DatabaseBackup size={18}/> 服务与数据</h2>
           <p>在线备份 · 接口维护 · 政策原文监测</p>
-          <small>上次平台备份　{when(data.release.backup)}</small>
+          <small>上次平台备份　{when(data.release.backup)}<br/>回滚仅恢复程序，保留业务数据。</small>
           {panel(["backup","restart","reload","policies"])}
         </section>
       </div>

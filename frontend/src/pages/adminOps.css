@@ -60,3 +60,8 @@
   .ops-item small{font-size:12px}
   .ops .btn{padding:8px 10px}
 }
+
+
+.ops-latest{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding-top:14px;
+  border-top:1px solid #e2e9e6;color:#435452;font-size:13px}
+.ops-latest time{margin-left:auto;color:#596967;font-variant-numeric:tabular-nums}
