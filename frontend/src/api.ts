@@ -239,11 +239,12 @@ export function studio<T>(path:string,body?:unknown,method=body===undefined?"GET
   return request<T>("/admin/studio/"+path,{method,authToken:getAdminToken(),timeoutMs:110000,
     body:body===undefined?undefined:JSON.stringify(body)});
 }
-export async function studioFile(path:string,file?:File){
+export async function studioFile(path:string,file?:Blob,part?:{id:string;offset:number;signal:AbortSignal}){
   const form=new FormData();
   if(file)form.append("file",file);
+  if(part){form.append("transfer",part.id);form.append("offset",String(part.offset));}
   const r=await fetch(url("/admin/studio/"+path),{method:file?"POST":"GET",
-    headers:{Authorization:"Bearer "+getAdminToken()},body:file?form:undefined});
+    headers:{Authorization:"Bearer "+getAdminToken()},body:file?form:undefined,signal:part?.signal});
   if(!r.ok)throw new ApiError(friendlyMessage(r.status,await r.text()),r.status,path);
   return r;
 }

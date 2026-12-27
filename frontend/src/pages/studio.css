@@ -104,3 +104,11 @@
  .st-empty{padding:0;justify-content:safe center}
 }
 @media(max-height:580px){.st-empty>img,.st-ideas,.st-empty h1{display:none}.st-box textarea{max-height:76px}}
+
+
+.st-transfer{padding:10px 12px;margin-bottom:8px;border-radius:12px;background:#f2f7f6;overflow-wrap:anywhere}
+.st-transfer b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+.st-transfer progress{display:block;width:100%;height:7px;accent-color:#236a60;margin-top:8px}
+.st-stored{border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
+.st-stored .st-row:last-child{flex-wrap:wrap;color:#236a60;font-size:12px}
+.st-stored span{min-width:0;overflow-wrap:anywhere}

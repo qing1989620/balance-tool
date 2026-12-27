@@ -61,3 +61,18 @@ class Meter(Base):
     outgoing: Mapped[int]
     low: Mapped[float]
     high: Mapped[float]
+
+
+
+class Transfer(Base):
+    """The file is invisible to chat and download until its Upload row commits."""
+    __tablename__ = "admin_transfers"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    thread: Mapped[str] = mapped_column(ForeignKey("admin_threads.id", ondelete="CASCADE"), index=True)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(180))
+    size: Mapped[int]
+    hashes: Mapped[list] = mapped_column(JSON)
+    received: Mapped[int] = mapped_column(default=0)
+    touched: Mapped[float] = mapped_column(default=time.time)
+    digest: Mapped[str] = mapped_column(String(64), default="")

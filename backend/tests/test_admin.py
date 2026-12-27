@@ -263,3 +263,45 @@ def test_admin_workspace(ctx, monkeypatch, tmp_path):
     account.update(create=False, active=False)
     client.post(base+"accounts",headers=auth,json=account)
     assert client.get(base+"me",headers=sub).status_code == 401
+
+
+
+def test_upload_resume_and_integrity(ctx, monkeypatch, tmp_path):
+    import hashlib
+    client, local = ctx
+    monkeypatch.setattr(studio.studio, "ROOT", tmp_path / "store")
+    _make_user(local, "admin", "adminpass123", is_admin=True)
+    auth = _auth(_login(client, "admin", "adminpass123"))
+    base = "/api/v1/admin/studio/"
+    tid = client.post(base+"threads", headers=auth, json={}).json()["id"]
+    path = base+"threads/"+tid
+    maximum = 500*1024**2
+    m = {"name":"release.zip", "size":maximum+1, "hashes":["a"*64]*63}
+    assert client.post(path+"/transfers", headers=auth, json=m).status_code == 413
+    m["size"] = maximum
+    task = client.post(path+"/transfers", headers=auth, json=m).json()
+    assert task["size"] == maximum
+    assert client.delete(base+"transfers/"+task["id"], headers=auth).status_code == 200
+    monkeypatch.setattr(studio,"CHUNK",8)
+    a,b = b"abcdefgh", b"xyz"
+    info = dict(name="release.zip", size=len(a+b), hashes=[hashlib.sha256(p).hexdigest() for p in (a,b)])
+    fid = client.post(path+"/transfers", headers=auth, json=info).json()["id"]
+    def part(offset, data):
+        return client.post(path+"/files",headers=auth,files={"file":("blob",data)},
+                           data={"transfer":fid,"offset":str(offset)})
+    assert part(8,b).status_code == 409
+    assert part(0,a).json()["received"] == 8
+    assert part(0,a).json()["received"] == 8
+    assert client.get(base+"files/"+fid, headers=auth).status_code == 404
+    assert part(8,b"bad").status_code == 422
+    assert client.post(path+"/transfers",headers=auth,json={**info,"resume":fid}).json()["received"] == 8
+    assert part(8,b).json()["sha256"] == hashlib.sha256(a+b).hexdigest()
+    assert part(8,b).status_code == 200
+    assert client.get(base+"files/"+fid,headers=auth).content == a+b
+    detail=client.get(path,headers=auth).json()
+    assert not detail["uploads"] and detail["usage"] == len(a+b)
+    assert not detail["files"][0]["readable"]
+    monkeypatch.setattr(studio, "QUOTA", 15)
+    assert client.post(path+"/transfers",headers=auth,json={**info,"name":"second"}).status_code == 413
+    assert client.delete(base+"files/"+fid,headers=auth).status_code==200
+    assert client.get(path,headers=auth).json()["usage"]==0

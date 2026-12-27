@@ -1,12 +1,15 @@
 """Per-administrator conversations and owner-managed delegation."""
+import hashlib
+import os
+import shutil
 import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.auth_deps import CurrentAdmin, authority, RIGHTS
@@ -16,7 +19,7 @@ from app.core import studio
 from app.core.config import settings
 from app.core.security import hash_password
 from app.models.user import User, UserSession, AuditLog
-from app.models.studio import Access, Thread, Turn, Upload, Meter
+from app.models.studio import Access, Thread, Turn, Upload, Meter, Transfer
 
 router = APIRouter(prefix="/admin/studio", tags=["admin"])
 
@@ -156,8 +159,10 @@ def summary(t):
     return dict(id=t.id, title=t.title, budget=t.budget, touched=t.touched)
 
 
-def file_info(f):
-    return dict(id=f.id, name=f.name, size=f.size, readable=f.readable)
+def file_info(f, row=None, owner=False):
+    return dict(id=f.id, name=f.name, size=f.size, readable=f.readable,
+                sha256=row.digest if row else "", received=f.size,
+                path=str(studio.ROOT / f.id) if owner else None)
 
 
 @router.get("/threads")
@@ -187,7 +192,11 @@ def files(db, tid):
 @router.get("/threads/{tid}")
 def detail(tid: str, actor: Operator, admin: CurrentAdmin, db: DB):
     t = thread(db, admin, tid)
-    return {**summary(t), "files": [file_info(f) for f in files(db, tid).values()],
+    rows = {r.id: r for r in db.scalars(select(Transfer).where(Transfer.thread == tid))}
+    owner = authority(admin, db)["owner"]
+    return {**summary(t), "files": [file_info(f, rows.get(f.id), owner) for f in files(db, tid).values()],
+            "uploads": [progress(r) for r in rows.values() if not r.digest],
+            "usage": usage(db, admin.id), "quota": QUOTA,
             "turns": [dict(id=r.id, question=r.question, answer=r.answer, files=r.attachments,
                            included=r.included, at=r.at) for r in turns(db, tid)]}
 
@@ -219,8 +228,10 @@ def toggle(tid: str, turn_id: str, actor: Operator, admin: CurrentAdmin, db: DB)
 @router.delete("/threads/{tid}")
 def remove(tid: str, actor: Operator, admin: CurrentAdmin, db: DB):
     t = thread(db, admin, tid)
-    paths = [studio.ROOT / f for f in files(db, tid)]
-    for model in (Upload, Turn):
+    storage_lock(db, admin)
+    ids = set(files(db, tid)) | set(db.scalars(select(Transfer.id).where(Transfer.thread == tid)))
+    paths = [studio.ROOT / f for f in ids]
+    for model in (Upload, Transfer, Turn):
         db.execute(delete(model).where(model.thread == tid))
     db.delete(t)
     db.commit()
@@ -228,36 +239,160 @@ def remove(tid: str, actor: Operator, admin: CurrentAdmin, db: DB):
         path.unlink(missing_ok=True)
     return {"ok": True}
 
-@router.post("/threads/{tid}/files")
-def upload(tid: str, actor: Operator, admin: CurrentAdmin, db: DB, file: UploadFile):
-    require(admin, db, "upload")
+CHUNK = 8 * 1024**2
+MAX_SIZE = 500 * 1024**2
+QUOTA = 2 * 1024**3
+RESERVE = 3 * 1024**3
+
+
+class Manifest(Input):
+    resume: str | None = None
+    name: str = Field(min_length=1, max_length=255)
+    size: int = Field(gt=0)
+    hashes: list[str] = Field(min_length=1, max_length=63)
+
+
+def filename(name):
+    return re.sub(r"[\x00-\x1f/\\]", "_", name or "file")[:180]
+
+
+def storage_lock(db, admin):
+    # Serialize reservations, writes and removal for this owner across workers.
+    db.execute(update(User).where(User.id == admin.id).values(is_active=User.is_active))
+
+
+def usage(db, owner):
+    complete = db.scalar(select(func.sum(Upload.size)).where(Upload.owner == owner)) or 0
+    pending = db.scalar(select(func.sum(Transfer.size)).where(
+        Transfer.owner == owner, Transfer.digest == "")) or 0
+    return complete + pending
+
+
+def space(db, owner, size):
+    if usage(db, owner) + size > QUOTA:
+        raise HTTPException(413, "个人空间不足，请删除旧文件或取消未完成的上传")
+    studio.ROOT.mkdir(exist_ok=True, parents=True, mode=0o700)
+    reserved = db.scalar(select(func.sum(Transfer.size - Transfer.received)).where(Transfer.digest == "")) or 0
+    if shutil.disk_usage(studio.ROOT).free < RESERVE + reserved + size:
+        raise HTTPException(507, "服务器剩余空间不足，请先清理文件")
+
+
+def progress(row):
+    return dict(id=row.id, name=row.name, size=row.size, received=row.received, sha256=row.digest)
+
+
+def reserve(db, admin, tid, data):
+    if data.size > MAX_SIZE:
+        raise HTTPException(413, "单个文件最大 500 MB")
+    if len(data.hashes) != (data.size + CHUNK - 1) // CHUNK or not all(
+            re.fullmatch("[a-f0-9]{64}", h) for h in data.hashes):
+        raise HTTPException(400, "分片数量或摘要无效")
+    storage_lock(db, admin)
     thread(db, admin, tid)
-    name = re.sub(r"[\x00-\x1f/\\]", "_", file.filename or "file")[:180]
-    limit = 8 * 1024**2
-    raw = file.file.read(limit + 1)
-    if not raw or len(raw) > limit:
-        raise HTTPException(413, "请选择非空文件，单个最大 8 MB")
-    used = db.scalar(select(func.sum(Upload.size)).where(Upload.owner == admin.id)) or 0
-    if used + len(raw) > 100 * 1024**2:
-        raise HTTPException(413, "个人存储上限 100 MB，请删除不需要的文件")
+    expired = db.scalars(select(Transfer).where(
+        Transfer.owner == admin.id, Transfer.digest == "", Transfer.touched < time.time() - 86400))
+    for row in expired:
+        (studio.ROOT / row.id).unlink(missing_ok=True)
+        db.delete(row)
+    db.flush()
+    name = filename(data.name)
+    existing = db.scalars(select(Transfer).where(
+        Transfer.thread == tid, Transfer.owner == admin.id, Transfer.name == name, Transfer.size == data.size))
+    for row in existing:
+        if row.hashes == data.hashes and (not data.resume or data.resume == row.id):
+            if row.received and not (studio.ROOT / row.id).is_file():
+                raise HTTPException(409, "上传记录与磁盘不一致，请删除此记录后重传")
+            row.touched = time.time()
+            return row
+    if data.resume:
+        raise HTTPException(409, "文件不匹配或断点已过期，请选择原文件或重新上传")
+    space(db, admin.id, data.size)
+    row = Transfer(thread=tid, owner=admin.id, name=name, size=data.size, hashes=data.hashes)
+    db.add(row)
+    db.flush()
+    return row
+
+
+@router.post("/threads/{tid}/transfers")
+def begin(tid: str, actor: Operator, admin: CurrentAdmin, db: DB, data: Manifest):
+    require(admin, db, "upload")
+    row = reserve(db, admin, tid, data)
+    db.commit()
+    return progress(row)
+
+
+def verify(path, row):
+    digest = hashlib.sha256()
+    with path.open("rb") as src:
+        for expected in row.hashes:
+            chunk = src.read(CHUNK)
+            if hashlib.sha256(chunk).hexdigest() != expected:
+                raise HTTPException(409, "磁盘分片校验失败，请取消本次上传后重试")
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@router.post("/threads/{tid}/files")
+def upload(tid: str, actor: Operator, admin: CurrentAdmin, db: DB, file: UploadFile,
+           transfer: str = Form(""), offset: int = Form(0)):
+    require(admin, db, "upload")
+    raw = file.file.read(CHUNK + 1)
+    if not raw or len(raw) > CHUNK:
+        raise HTTPException(413, "每个分片须为 1 字节至 8 MB，请使用新版工作台分片上传")
+    checksum = hashlib.sha256(raw).hexdigest()
+    if transfer:
+        storage_lock(db, admin)
+        row = db.get(Transfer, transfer)
+        if not row or row.owner != admin.id or row.thread != tid:
+            raise HTTPException(404, "未找到该上传任务")
+    else:
+        # Older clients send one multipart file without an initiation request.
+        row = reserve(db, admin, tid, Manifest(name=file.filename or "file", size=len(raw), hashes=[checksum]))
+    if offset < 0 or offset % CHUNK or offset > row.received or offset >= row.size:
+        raise HTTPException(409, "上传位置不一致，请重新选择原文件续传")
+    if len(raw) != min(CHUNK, row.size - offset) or checksum != row.hashes[offset // CHUNK]:
+        raise HTTPException(422, "文件分片大小或校验值不匹配")
+    if offset < row.received:
+        return file_info(db.get(Upload, row.id), row) if row.digest else progress(row)
+    if shutil.disk_usage(studio.ROOT).free < RESERVE + len(raw):
+        raise HTTPException(507, "服务器磁盘空间不足，可稍后续传")
+    path = studio.ROOT / row.id
+    if offset and (not path.exists() or path.stat().st_size < offset):
+        raise HTTPException(409, "服务器分片缺失，请取消后重传")
+    with path.open("r+b" if path.exists() else "xb") as fp:
+        path.chmod(0o600)
+        fp.seek(offset)
+        fp.write(raw)
+        fp.truncate()
+        fp.flush()
+        os.fsync(fp.fileno())
+    row.received += len(raw)
+    row.touched = time.time()
+    if row.received < row.size:
+        db.commit()
+        return progress(row)
+    row.digest = verify(path, row)
     try:
-        readable = "\0" not in raw.decode("utf-8-sig")
+        readable = row.size <= CHUNK and "\0" not in raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         readable = False
-    f = Upload(thread=tid, owner=admin.id, name=name, size=len(raw), readable=readable)
+    f = Upload(id=row.id, thread=tid, owner=admin.id, name=row.name, size=row.size, readable=readable)
     db.add(f)
-    db.flush()
-    studio.ROOT.mkdir(exist_ok=True, parents=True, mode=0o700)
-    path = studio.ROOT / f.id
-    with path.open("xb") as fp:
-        path.chmod(0o600)
-        fp.write(raw)
-    try:
-        log(db, admin, "ops_upload", f"{f.id} {f.size}")
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
-    return file_info(f)
+    log(db, admin, "ops_upload", f"{f.id} {f.size}")
+    return file_info(f, row)
+
+
+@router.delete("/transfers/{fid}")
+def cancel(fid: str, actor: Operator, admin: CurrentAdmin, db: DB):
+    require(admin, db, "upload")
+    storage_lock(db, admin)
+    row = db.get(Transfer, fid)
+    if not row or row.owner != admin.id or row.digest:
+        raise HTTPException(404, "该上传任务不存在或已完成")
+    db.delete(row)
+    db.commit()
+    (studio.ROOT / fid).unlink(missing_ok=True)
+    return {"ok": True}
 
 
 def owned(db, admin, fid):
@@ -280,7 +415,9 @@ def download(fid: str, actor: Operator, admin: CurrentAdmin, db: DB):
 
 @router.delete("/files/{fid}")
 def erase(fid: str, actor: Operator, admin: CurrentAdmin, db: DB):
+    storage_lock(db, admin)
     f = owned(db, admin, fid)
+    db.execute(delete(Transfer).where(Transfer.id == fid))
     db.delete(f)
     db.commit()
     (studio.ROOT / f.id).unlink(missing_ok=True)

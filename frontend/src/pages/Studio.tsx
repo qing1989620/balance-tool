@@ -1,3 +1,4 @@
+import {fileLimit, sizeText, transferFile, type Progress} from "./fileTransfer";
 import {useEffect,useRef,useState} from "react";
 import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,History,KeyRound,Layers,LogOut,PanelLeft,Paperclip,Pencil,Plus,Search,Server,Settings2,ShieldCheck,SquarePen,Trash2,Users,X,Activity,RotateCw,Download} from "lucide-react";
 import {api,studio,studioFile,errText} from "../api";
@@ -8,9 +9,9 @@ export type Profile={id:string;username:string;display_name:string;owner:boolean
 type Account={username:string;active:boolean;level:OpsLevel;rights:string[]};
 type Cost={incoming:number;outgoing:number;cached:number;low:number;high:number};
 type Bill={all:Cost;month:Cost;balances:{currency:string;total:string;paid:string;grant:string}[];error?:string};
-type FileItem={id:string;name:string;size:number;readable:boolean};
+type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean};
 type Summary={id:string;title:string;touched:number;budget:number};
-type Thread=Summary&{files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number};files:string[];at:number;included:boolean}[]};
+type Thread=Summary&{usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number};files:string[];at:number;included:boolean}[]};
 const label=(n:number)=>n===1e6?"1M":n/1000+"K";
 const money=(c:Cost)=>"¥"+c.low.toFixed(5)+" – "+c.high.toFixed(5);
 const date=(s:number)=>new Date(s*1000).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -42,6 +43,10 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
   const [pwd,setPwd]=useState("");
   const [edit,setEdit]=useState<Summary|null>(null);
   const area=useRef<HTMLTextAreaElement>(null);
+  const [progress,setProgress]=useState<Progress|null>(null);
+  const abort=useRef<AbortController|null>(null);
+  const resume=useRef<string|undefined>(undefined);
+  useEffect(()=>()=>abort.current?.abort(),[]);
   const file=useRef<HTMLInputElement>(null);
   const end=useRef<HTMLDivElement>(null);
   const last="ops.last."+p.id;
@@ -87,15 +92,28 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
       if(res.required)setNote("需要"+levels[res.required][0]+"，可在右上角权限菜单中切换。");
     });
   };
-  const upload=(files:File[])=>void run(async()=>{
+  const upload=(files:File[],expected?:string)=>void run(async()=>{
     if(!can("upload"))throw Error("当前账号未获上传权限");
+    if(files.some(f=>!f.size||f.size>fileLimit))throw Error("请选择非空文件，单个文件最大 500 MB");
+    const controller=new AbortController();
+    abort.current=controller; setMenu("");
     const id=await ensure();
-    for(const f of files){
-      if(f.size>8*1024**2)throw Error("单个文件不能超过 8 MB");
-      await studioFile("threads/"+id+"/files",f);await load(id);
+    try{
+      for(const f of files){
+        await transferFile(id,f,controller.signal,setProgress,expected);
+      }
+      setNote("文件已校验并存入服务器私有目录。仅勾选的文本会发给模型。");
+    }catch(e){
+      if(controller.signal.aborted)setNote("已暂停。点击续传并重新选择原文件。");
+      else throw e;
+    }finally{
+      setProgress(null);abort.current=null;setMenu("文件");await load(id);
     }
-    setMenu("文件");setNote("已存入服务器私有目录。勾选文本文件后才会发给模型。");
   });
+  const pickFiles=(id?:string)=>{
+    resume.current=id;
+    if(file.current){file.current.multiple=!id;file.current.click();}
+  };
   const setAccess=(id:OpsLevel)=>void run(async()=>{
     if(id!=="read"&&!confirm("为本次登录开启「"+levels[id][0]+"」15 分钟？切换后原待审批任务失效。"))return;
     await api.opsScope(id);await refresh();close();
@@ -118,6 +136,9 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
   const alerts=<>{error&&<div className="st-error" role="alert">{error}</div>}{note&&<div className="st-note" role="status">{note}</div>}</>;
   const composer=<div className="st-compose">
     {!menu&&alerts}
+    {progress&&<div className="st-transfer" role="status"><div className="st-row">
+      <div className="st-spacer"><b>{progress.name}</b><small>{progress.stage} · {sizeText(progress.done)} / {sizeText(progress.total)}</small></div>
+      <button onClick={()=>abort.current?.abort()}>暂停</button></div><progress value={progress.done} max={progress.total}/></div>}
     {!!status?.pending.length&&<div className="st-pending">
       {status.pending.map(x=><div key={x.id}><ShieldCheck size={17}/><b>{x.action}</b><span>待审批</span>
         {[false,true].map(ok=><button key={String(ok)} disabled={busy} onClick={()=>void run(async()=>{
@@ -126,12 +147,12 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
         })}>{ok?"批准执行":"取消"}</button>)}</div>)}
     </div>}
     <div className="st-box">
-      {up.length>0&&<button className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · 引用 {refs.length}</button>}
+      {can("upload")&&(up.length>0||!!thread?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {thread?.uploads.length?thread.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
       <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder="询问服务器状态，或描述你想完成的任务…" aria-label="发送消息"
         onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();send(text);}}}/>
       <div className="st-row">
-        {can("upload")&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs);}}/>
-          <button disabled={busy} aria-label="上传文件" title="上传到服务器 · 每个文件最大 8 MB" onClick={()=>file.current?.click()}><Paperclip size={19}/></button></>}
+        {can("upload")&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs,resume.current);resume.current=undefined;}}/>
+          <button disabled={busy} aria-label="上传文件" title="上传到服务器 · 每个文件最大 500 MB" onClick={()=>pickFiles()}><Paperclip size={19}/></button></>}
         <button className="st-chip" disabled={busy} onClick={()=>panel("上下文")}><Layers size={15}/>{label(budget)} 上下文</button>
         <span className="st-spacer"/>
         <button className="st-send" aria-label="发送" disabled={busy||!text.trim()} onClick={()=>send(text)}>{busy?<RotateCw size={17} className="st-spin"/>:<ArrowUp size={19}/>}</button>
@@ -236,11 +257,21 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
           <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noreferrer">查看官方计费规则 ↗</a>
         </>}
         {menu==="文件"&&<>
-          <p>单个文件不超过 8 MB，个人空间 100 MB。勾选 UTF-8 文本文件可在下一条消息中引用，最多 5 个。其他格式仅存储和下载。引用附件时仅提供只读分析。</p>
-          {up.map(f=><div className="st-row" key={f.id}><label className="st-spacer"><input type="checkbox" disabled={!f.readable||(!refs.includes(f.id)&&refs.length>=5)} checked={refs.includes(f.id)}
-            onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{Math.ceil(f.size/1024)} KB · {f.readable?"可引用":"仅存储"}</small></span></label>
+          <p>单文件最大 500 MB。选择原文件可在 24 小时内续传。部署包只保存在私有目录，不自动解压或执行。勾选 UTF-8 文本可供下一轮只读分析，最多 5 个。</p>
+          {thread&&<div className="st-transfer"><small>个人空间（含待续传文件）　{sizeText(thread.usage)} / {sizeText(thread.quota)}</small><progress value={thread.usage} max={thread.quota}/></div>}
+          <button onClick={()=>pickFiles()}><Paperclip size={16}/>继续添加文件</button>
+          {thread?.uploads.map(u=><div className="st-row st-transfer" key={u.id}>
+            <div className="st-spacer"><b>{u.name}</b><small>{sizeText(u.received)} / {sizeText(u.size)}</small></div>
+            <button onClick={()=>pickFiles(u.id)}>续传</button>
+            <button title="取消上传" onClick={()=>void run(async()=>{if(confirm("删除已上传的分片？")){await studio("transfers/"+u.id,undefined,"DELETE");await load(thread.id);}})}><Trash2 size={16}/></button>
+          </div>)}
+          {up.map(f=><div className="st-stored" key={f.id}><div className="st-row" key={f.id}><label className="st-spacer"><input type="checkbox" disabled={!f.readable||(!refs.includes(f.id)&&refs.length>=5)} checked={refs.includes(f.id)}
+            onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{sizeText(f.size)} · {f.readable?"可引用":"仅存储"}</small></span></label>
             <button title="下载" onClick={()=>void run(async()=>{const res=await studioFile("files/"+f.id);const a=document.createElement("a");a.href=URL.createObjectURL(await res.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);})}><Download size={16}/></button>
-            <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await load(thread!.id);}})}><Trash2 size={16}/></button></div>)}
+            <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await load(thread!.id);}})}><Trash2 size={16}/></button></div>
+            <div className="st-row">{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
+            {f.sha256&&<button title={f.sha256} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.sha256!);setNote("已复制 SHA-256");})}><Clipboard size={14}/>SHA-256</button>}</div>
+          </div>)}
           <button className="st-primary" onClick={close}>完成</button>
         </>}
         {menu==="对话选项"&&edit&&<>
