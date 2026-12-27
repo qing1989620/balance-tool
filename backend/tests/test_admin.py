@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -222,6 +223,7 @@ def test_admin_ops(ctx, monkeypatch):
 def test_admin_workspace(ctx, monkeypatch, tmp_path):
     client, local = ctx
     monkeypatch.setattr(studio.studio, "ROOT", tmp_path / "private")
+    monkeypatch.setattr(studio, "shutil", SimpleNamespace(disk_usage=lambda _: SimpleNamespace(free=10*1024**3)))
     _make_user(local, "admin", "adminpass123", is_admin=True)
     auth = _auth(_login(client, "admin", "adminpass123"))
     base = "/api/v1/admin/studio/"
@@ -270,6 +272,8 @@ def test_upload_resume_and_integrity(ctx, monkeypatch, tmp_path):
     import hashlib
     client, local = ctx
     monkeypatch.setattr(studio.studio, "ROOT", tmp_path / "store")
+    space = SimpleNamespace(free=10*1024**3)
+    monkeypatch.setattr(studio, "shutil", SimpleNamespace(disk_usage=lambda _: space))
     _make_user(local, "admin", "adminpass123", is_admin=True)
     auth = _auth(_login(client, "admin", "adminpass123"))
     base = "/api/v1/admin/studio/"
@@ -279,6 +283,9 @@ def test_upload_resume_and_integrity(ctx, monkeypatch, tmp_path):
     m = {"name":"release.zip", "size":maximum+1, "hashes":["a"*64]*63}
     assert client.post(path+"/transfers", headers=auth, json=m).status_code == 413
     m["size"] = maximum
+    space.free = studio.RESERVE + maximum - 1
+    assert client.post(path+"/transfers", headers=auth, json=m).status_code == 507
+    space.free = 10*1024**3
     task = client.post(path+"/transfers", headers=auth, json=m).json()
     assert task["size"] == maximum
     assert client.delete(base+"transfers/"+task["id"], headers=auth).status_code == 200
