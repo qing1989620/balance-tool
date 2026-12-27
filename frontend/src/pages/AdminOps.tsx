@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Bot, Check, ChevronRight, CircleAlert, Clock3, DatabaseBackup, GitBranch, History, RefreshCw, Send, Server, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, CircleAlert, Clock3, DatabaseBackup, GitBranch, History, RefreshCw, Server, ShieldCheck, X } from "lucide-react";
 import { api, errText } from "../api";
 import "./adminOps.css";
 
-const levels={
+export const levels={
   read:["只读诊断","查询状态、版本和任务记录，不改动代码或服务。"],
   platform:["平台运维","管理本站发布、备份、回滚、接口及政策监测。"],
   host:["整机运维","含平台运维，可维护主机 Web、DNS、时钟和日志等服务。"]
 };
 export type OpsLevel=keyof typeof levels;
-const toolNames:Record<string,string>={status:"资源状态",health:"连通性",timeline:"发布记录",remote:"GitHub",inspect:"主机服务"};
-const formatAnswer=(text:string)=>text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((part,i)=>
+export const toolNames:Record<string,string>={status:"资源状态",health:"连通性",timeline:"发布记录",remote:"GitHub",inspect:"主机服务"};
+export const formatAnswer=(text:string)=>text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((part,i)=>
   part.startsWith("**")?<strong key={i}>{part.slice(2,-2)}</strong>:part.startsWith("`")?<code key={i}>{part.slice(1,-1)}</code>:part);
 export type OpsState = {
   services: Record<string,string>; cores: number; load: number[]; uptime: number;
   memory: number; available: number; disk: number; free: number;
   release: {current?:string; previous?:string; remote?:string; checked?:number; backup?:number; published?:number};
-  grant:{level:OpsLevel;until:number}; modelName?:string;
+  ceiling:OpsLevel; grant:{level:OpsLevel;until:number}; modelName?:string;
   catalogue: {id:string;name:string;description:string;level:OpsLevel}[];
   pending: {id:string;action:string;created:number}[];
   recent: {time:number;actor:string;action:string;outcome:string;request:string}[];
@@ -30,15 +30,11 @@ const services:Record<string,string>={"tax-api.service":"后端 API","nginx.serv
 
 export default function AdminOps(){
   const [target,setTarget]=useState<OpsLevel|null>(null);
-  const [dialog,setDialog]=useState<{question:string;reply:OpsReply}[]>([]);
-  const [asking,setAsking]=useState("");
   const [data,setData]=useState<OpsState|null>(null);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const [text,setText]=useState("");
   const [busy,setBusy]=useState(false);
   const [pick,setPick]=useState("");
-  const [password,setPassword]=useState("");
   const [audit,setAudit]=useState(false);
   const [connection,setConnection]=useState("");
   const refresh=useCallback(async()=>{
@@ -50,27 +46,20 @@ export default function AdminOps(){
     const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},10000);
     return ()=>window.clearInterval(timer);
   },[refresh]);
-  const perform=async(fn:()=>Promise<OpsReply>,question="")=>{
+  const perform=async(fn:()=>Promise<OpsReply>)=>{
     if(busy)return;
-    setAsking(question);setBusy(true);setError("");setNotice("");
+    setBusy(true);setError("");setNotice("");
     try{
       const reply=await fn();
-      if(question){
-        setDialog(prev=>[...prev,{question,reply}].slice(-5));
-        setText("");
-      }else{
-        setNotice(reply.status==="pending"?(reply.action||"操作")+"已加入审批，请核对后确认。":reply.text);
-      }
+      setNotice(reply.status==="pending"?(reply.action||"操作")+"已加入审批，请核对后确认。":reply.text);
       setPick("");setTarget(null);
     }catch(e){setError(errText(e));}
-    finally{
-      setPassword("");setAsking("");await refresh();setBusy(false);
-      requestAnimationFrame(()=>document.querySelector(".ops-agent form.ops-input")?.scrollIntoView({block:"nearest"}));
-    }
+    finally{await refresh();setBusy(false);
+      document.querySelector(".ops-agent")?.scrollIntoView({block:"nearest"});}
   };
   const level=data?.grant?.level||"read";
   const choose=(next:OpsLevel)=>{
-    setTarget(null);setPassword("");setPick("");setError("");setNotice("");
+    setTarget(null);setPick("");setError("");setNotice("");
     if(next==="read")void perform(()=>api.opsScope(next));
     else setTarget(next);
     document.querySelector(".ops-levels")?.scrollIntoView({block:"center"});
@@ -78,9 +67,9 @@ export default function AdminOps(){
   const plan=(value:string)=>{
     const item=data?.catalogue.find(t=>"/"+t.id===value);
     if(item&&item.level!=="read"&&level!=="host"&&level!==item.level){choose(item.level);return;}
-    void perform(()=>api.opsChat(value),value.startsWith("/")?"":value);
+    void perform(()=>api.opsChat(value));
   };
-  const decide=(id:string,approve:boolean)=>void perform(()=>api.opsDecision(id,approve,approve?password:undefined));
+  const decide=(id:string,approve:boolean)=>void perform(()=>api.opsDecision(id,approve));
   const name=(id:string)=>id==="auto"?"定时发布检查":id==="inspect"?"主机诊断":id.startsWith("scope_")?levels[id.slice(6) as OpsLevel]?.[0]:data?.catalogue.find(t=>t.id===id)?.name||id;
   const current=data?.release.current;
   const pending=data?.pending.find(a=>a.id===pick);
@@ -89,7 +78,7 @@ export default function AdminOps(){
   const auto=data?.services["tax-update.timer"]==="active";
   const panel=(ids:string[])=>ids.map(id=>{
     const item=data?.catalogue.find(t=>t.id===id);
-    return item&&<button key={id} className="ops-action" disabled={busy||!!connection||(id==="rollback"&&!data?.release.previous)||data?.pending.some(p=>p.action===item.name)||(latest?.task===id&&latest.status==="running")} onClick={()=>plan("/"+id)}>
+    return item&&<button title={Object.keys(levels).indexOf(item.level)>Object.keys(levels).indexOf(data!.ceiling)?"当前账号未获此权限":item.description} key={id} className="ops-action" disabled={busy||!!connection||Object.keys(levels).indexOf(item.level)>Object.keys(levels).indexOf(data!.ceiling)||(id==="rollback"&&!data?.release.previous)||data?.pending.some(p=>p.action===item.name)||(latest?.task===id&&latest.status==="running")} onClick={()=>plan("/"+id)}>
       <span><strong>{item.name}</strong><small>{item.description}</small></span><ChevronRight size={17}/>
     </button>;
   });
@@ -114,37 +103,19 @@ export default function AdminOps(){
     </section>
     {data&&<>
       <section className="card ops-agent">
-        <div className="ops-title">
-          <h2><Bot size={20}/> 运维 Agent</h2><span>{data.model?"DeepSeek · "+data.modelName:"模型未配置"}</span>
-          <button className="btn btn-ghost" disabled={busy} onClick={()=>void perform(async()=>{const reply=await api.opsClear();setDialog([]);setText("");return reply;})}>清除对话</button>
-        </div>
+        <h2>权限与审批</h2>
         <div className="ops-levels" role="group" aria-label="权限上限">
-          {(Object.keys(levels) as OpsLevel[]).map(id=><button key={id} aria-pressed={level===id} disabled={busy||level===id}
+          {(Object.keys(levels) as OpsLevel[]).map(id=><button key={id} aria-pressed={level===id} disabled={busy||level===id||Object.keys(levels).indexOf(id)>Object.keys(levels).indexOf(data.ceiling)}
             onClick={()=>choose(id)}><b>{levels[id][0]}{level===id?" · 当前":""}</b><small>{levels[id][1]}</small></button>)}
         </div>
         <small>自动按任务选择所需权限，上限为{levels[level][0]}。{level!=="read"?"本次授权至 "+new Date(data.grant.until).toLocaleTimeString()+"，到期恢复只读。":"后台定时发布按独立开关运行。"}切换档位会撤销未批准的任务。</small>
-        {target&&<form className="ops-confirm" onSubmit={e=>{e.preventDefault();void perform(()=>api.opsScope(target,password));}}>
+        {target&&<form className="ops-confirm" onSubmit={e=>{e.preventDefault();void perform(()=>api.opsScope(target));}}>
           <strong><ShieldCheck size={16}/> 授权本次登录使用「{levels[target][0]}」15 分钟</strong>
           <span>{levels[target][1]}授权后需重新发起操作，变更仍需复核。</span>
-          <input autoFocus type="password" aria-label="授权密码" autoComplete="current-password" placeholder="平台管理员密码" required value={password} onChange={e=>setPassword(e.target.value)}/>
-          <button className="btn" disabled={busy||!password||!!connection}>确认授权</button>
-          <button type="button" className="btn btn-ghost" onClick={()=>{setTarget(null);setPassword("");}}>取消</button>
+
+          <button className="btn" disabled={busy||!!connection}>确认授权</button>
+          <button type="button" className="btn btn-ghost" onClick={()=>{setTarget(null);}}>取消</button>
         </form>}
-        {dialog.length===0&&<div className="ops-suggestions">
-          {["检查服务健康和响应时间","哪个服务最占内存？","线上和 GitHub 版本一致吗？"].map(q=><button key={q} disabled={busy||!data.model} onClick={()=>plan(q)}>{q}</button>)}
-        </div>}
-        {dialog.map(({question,reply},i)=><div className="ops-dialog" key={i}>
-          <div>{question}</div>
-          <small>{reply.model||"运维助手"} {reply.tools?.map(t=><span key={t}>{toolNames[t]||t}</span>)}</small>
-          <p>{formatAnswer(reply.text)}</p>
-          {reply.required&&level!==reply.required&&level!=="host"&&<button className="btn btn-ghost" disabled={busy} onClick={()=>{setText(question);choose(reply.required!);}}>授权{levels[reply.required][0]}</button>}
-        </div>)}
-        {asking&&<div className="ops-dialog" role="status"><div>{asking}</div>正在分析，请稍候…</div>}
-        <form className="ops-input" onSubmit={e=>{e.preventDefault();plan(text.trim());}}>
-          <input aria-label="运维指令" maxLength={1200} disabled={busy} value={text} onChange={e=>setText(e.target.value)} placeholder="例如，网站响应慢，帮我判断问题出在哪里"/>
-          <button className="btn" disabled={busy||!text.trim()||!!connection}><Send size={16}/> 发送</button>
-        </form>
-        <small>自然语言问题和必要的运行指标会发往 DeepSeek，支持连续追问。请勿发送密码、密钥和客户资料。</small>
         {latest&&<div className="ops-latest" role="status">
           <Clock3 size={15}/><b>最近任务 · {name(latest.task)}</b>
           <span className={"badge "+(latest.status==="failed"?"bad":latest.status==="done"?"good":"")}>{status[latest.status]||latest.status}</span>
@@ -155,14 +126,14 @@ export default function AdminOps(){
         {data.pending.length>0&&<div className="ops-queue"><h3><ShieldCheck size={16}/> 待审批 · {data.pending.length}</h3>
           {data.pending.map(p=><div className="ops-item" key={p.id}><strong>{p.action}</strong><small>截止 {new Date(Math.min(p.created+900000,data.grant.until||Infinity)).toLocaleTimeString()}</small>
             <button className="btn btn-ghost" disabled={busy} onClick={()=>decide(p.id,false)}><X size={14}/> 取消</button>
-            <button className="btn" disabled={busy} onClick={()=>{setTarget(null);setPick(p.id);setPassword("");}}>复核</button></div>)}
+            <button className="btn" disabled={busy} onClick={()=>{setTarget(null);setPick(p.id);}}>复核</button></div>)}
         </div>}
         {pending&&<form className="ops-confirm" onSubmit={e=>{e.preventDefault();decide(pending.id,true);}}>
           <strong><CircleAlert size={16}/> 确认在生产环境执行「{pending.action}」</strong>
           <span>{data.catalogue.find(t=>t.name===pending.action)?.description}</span>
-          <input type="password" aria-label="管理员密码" autoComplete="current-password" placeholder="管理员密码" required value={password} onChange={e=>setPassword(e.target.value)}/>
-          <button className="btn" disabled={busy||!password||!!connection}><Check size={15}/> 批准执行</button>
-          <button type="button" className="btn btn-ghost" onClick={()=>{setPassword("");setPick("");}}>返回</button>
+
+          <button className="btn" disabled={busy||!!connection}><Check size={15}/> 批准执行</button>
+          <button type="button" className="btn btn-ghost" onClick={()=>{setPick("");}}>返回</button>
         </form>}
       </section>
       <div className="ops-pair">

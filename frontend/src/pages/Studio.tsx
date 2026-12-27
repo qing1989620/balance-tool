@@ -1,0 +1,255 @@
+import {useEffect,useRef,useState} from "react";
+import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,History,KeyRound,Layers,LogOut,PanelLeft,Paperclip,Pencil,Plus,Search,Server,Settings2,ShieldCheck,SquarePen,Trash2,Users,X,Activity,RotateCw,Download} from "lucide-react";
+import {api,studio,studioFile,errText} from "../api";
+import {levels,formatAnswer,toolNames,type OpsLevel,type OpsState,type OpsReply} from "./AdminOps";
+import "./studio.css";
+
+export type Profile={id:string;username:string;display_name:string;owner:boolean;level:OpsLevel;rights:string[];budgets:number[];model:string};
+type Account={username:string;active:boolean;level:OpsLevel;rights:string[]};
+type Cost={incoming:number;outgoing:number;cached:number;low:number;high:number};
+type Bill={all:Cost;month:Cost;balances:{currency:string;total:string;paid:string;grant:string}[];error?:string};
+type FileItem={id:string;name:string;size:number;readable:boolean};
+type Summary={id:string;title:string;touched:number;budget:number};
+type Thread=Summary&{files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number};files:string[];at:number;included:boolean}[]};
+const label=(n:number)=>n===1e6?"1M":n/1000+"K";
+const money=(c:Cost)=>"¥"+c.low.toFixed(5)+" – "+c.high.toFixed(5);
+const date=(s:number)=>new Date(s*1000).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const roles=Object.keys(levels) as OpsLevel[];
+const rights:Record<string,string>={users:"用户资料与账号管理",usage:"平台用量与问答明细",billing:"DeepSeek 账户余额与费用",upload:"上传和管理自己的文件"};
+const blank:Account={username:"",level:"read",active:true,rights:[]};
+type Panel="设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"";
+const questions=["检查平台健康状况","分析内存占用","对比线上与 GitHub 版本"];
+export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"users"|"usage"|"ops")=>void;logout:()=>void}){
+  const [side,setSide]=useState(innerWidth>800);
+  const [menu,setMenu]=useState<Panel>("");
+  const [threads,setThreads]=useState<Summary[]>([]);
+  const [thread,setThread]=useState<Thread|null>(null);
+  const [status,setStatus]=useState<OpsState|null>(null);
+  const [budget,setBudget]=useState(32000);
+  const [text,setText]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [sending,setSending]=useState("");
+  const [error,setError]=useState("");
+  const [note,setNote]=useState("");
+  const [search,setSearch]=useState("");
+  const [refs,setRefs]=useState<string[]>([]);
+  const [bill,setBill]=useState<Bill|null>(null);
+  const [keyInfo,setKeyInfo]=useState<{mask:string;override:boolean}|null>(null);
+  const [secret,setSecret]=useState("");
+  const [accounts,setAccounts]=useState<Account[]>([]);
+  const [account,setAccount]=useState<Account>(blank);
+  const [creating,setCreating]=useState(true);
+  const [pwd,setPwd]=useState("");
+  const [edit,setEdit]=useState<Summary|null>(null);
+  const area=useRef<HTMLTextAreaElement>(null);
+  const file=useRef<HTMLInputElement>(null);
+  const end=useRef<HTMLDivElement>(null);
+  const last="ops.last."+p.id;
+  const level=status?.grant.level||"read";
+  const can=(right:string)=>p.rights.includes(right);
+  const refresh=async()=>setStatus(await api.opsState());
+  const list=async()=>{const items=await studio<Summary[]>("threads");setThreads(items);return items;};
+  const load=async(id:string)=>{
+    const t=await studio<Thread>("threads/"+id);setThread(t);setBudget(t.budget);sessionStorage.setItem(last,id);
+  };
+  const run=async(fn:()=>Promise<void>)=>{
+    if(busy)return;setBusy(true);setError("");setNote("");
+    try{await fn();}catch(e){setError(errText(e));}finally{setBusy(false);setSending("");}
+  };
+  const close=()=>{setMenu("");setSecret("");setPwd("");setError("");setNote("");};
+  const mobile=()=>{if(innerWidth<=800)setSide(false);};
+  const panel=(v:Panel)=>{
+    close();mobile();setMenu(v);
+    if(v==="费用")void run(async()=>setBill(await studio<Bill>("billing")));
+    if(v==="设置"&&p.owner)void run(async()=>setKeyInfo(await studio("key")));
+    if(v==="管理员")void run(async()=>{setAccounts(await studio("accounts"));setAccount(blank);setCreating(true);});
+  };
+  const fresh=()=>{setThread(null);setText("");setRefs([]);setSearch("");sessionStorage.removeItem(last);close();mobile();area.current?.focus();};
+  useEffect(()=>{
+    void run(async()=>{const items=await list();const saved=sessionStorage.getItem(last);
+      if(saved&&items.some(t=>t.id===saved))await load(saved);await refresh();});
+    const timer=setInterval(()=>{if(!document.hidden)void refresh().catch(e=>setError(errText(e)));},12000);
+    return ()=>clearInterval(timer);
+  },[]);
+  useEffect(()=>{end.current?.scrollIntoView({block:"end"});},[thread?.id,thread?.turns.length,sending]);
+  useEffect(()=>{if(area.current){area.current.style.height="auto";area.current.style.height=area.current.scrollHeight+"px";}},[text]);
+  const ensure=async()=>{
+    if(thread)return thread.id;
+    const t=await studio<Summary>("threads",{budget});await load(t.id);await list();return t.id;
+  };
+  const send=(value:string)=>{
+    const q=value.trim();if(!q)return;
+    void run(async()=>{
+      setSending(q);
+      const id=await ensure();
+      const res=await studio<OpsReply>("threads/"+id+"/send",{text:q,files:refs});
+      setText("");setRefs([]);await load(id);await list();await refresh();
+      if(res.required)setNote("需要"+levels[res.required][0]+"，可在右上角权限菜单中切换。");
+    });
+  };
+  const upload=(files:File[])=>void run(async()=>{
+    if(!can("upload"))throw Error("当前账号未获上传权限");
+    const id=await ensure();
+    for(const f of files){
+      if(f.size>8*1024**2)throw Error("单个文件不能超过 8 MB");
+      await studioFile("threads/"+id+"/files",f);await load(id);
+    }
+    setMenu("文件");setNote("已存入服务器私有目录。勾选文本文件后才会发给模型。");
+  });
+  const setAccess=(id:OpsLevel)=>void run(async()=>{
+    if(id!=="read"&&!confirm("为本次登录开启「"+levels[id][0]+"」15 分钟？切换后原待审批任务失效。"))return;
+    await api.opsScope(id);await refresh();close();
+  });
+  const setKey=(value:string|null)=>void run(async()=>{
+    if(!confirm(value?"确认替换所有管理员共用的运维 Key？":"确认恢复平台默认 Key？"))return;
+    await studio("key",{secret:value});setSecret("");setKeyInfo(await studio("key"));setNote("已更新运维 Key");setBill(null);
+  });
+  const accountSave=()=>void run(async()=>{
+    if(!creating&&!confirm("保存后，此账号需要重新登录。继续吗？"))return;
+    await studio("accounts",{...account,create:creating,password:pwd||undefined});
+    setAccounts(await studio("accounts"));setAccount(blank);setCreating(true);setPwd("");setNote("管理员设置已保存");
+  });
+  const changeBudget=(n:number)=>void run(async()=>{
+    if(thread){await studio("threads/"+thread.id,{budget:n},"PATCH");await load(thread.id);}
+    setBudget(n);
+  });
+  const up=thread?.files||[];
+  const empty=!thread?.turns.length&&!sending;
+  const alerts=<>{error&&<div className="st-error" role="alert">{error}</div>}{note&&<div className="st-note" role="status">{note}</div>}</>;
+  const composer=<div className="st-compose">
+    {!menu&&alerts}
+    {!!status?.pending.length&&<div className="st-pending">
+      {status.pending.map(x=><div key={x.id}><ShieldCheck size={17}/><b>{x.action}</b><span>待审批</span>
+        {[false,true].map(ok=><button key={String(ok)} disabled={busy} onClick={()=>void run(async()=>{
+          if(ok&&!confirm("确认在生产环境执行「"+x.action+"」？\n"+(status.catalogue.find(t=>t.name===x.action)?.description||"")))return;
+          const r=await api.opsDecision(x.id,ok);await refresh();setNote(r.text);
+        })}>{ok?"批准执行":"取消"}</button>)}</div>)}
+    </div>}
+    <div className="st-box">
+      {up.length>0&&<button className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · 引用 {refs.length}</button>}
+      <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder="询问服务器状态，或描述你想完成的任务…" aria-label="发送消息"
+        onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();send(text);}}}/>
+      <div className="st-row">
+        {can("upload")&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs);}}/>
+          <button disabled={busy} aria-label="上传文件" title="上传到服务器 · 每个文件最大 8 MB" onClick={()=>file.current?.click()}><Paperclip size={19}/></button></>}
+        <button className="st-chip" disabled={busy} onClick={()=>panel("上下文")}><Layers size={15}/>{label(budget)} 上下文</button>
+        <span className="st-spacer"/>
+        <button className="st-send" aria-label="发送" disabled={busy||!text.trim()} onClick={()=>send(text)}>{busy?<RotateCw size={17} className="st-spin"/>:<ArrowUp size={19}/>}</button>
+      </div>
+    </div>
+    {empty&&<div className="st-ideas">{questions.map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
+    <div className="st-warning">问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。</div>
+  </div>;
+  return <main className={"st"+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(can("upload")&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
+    {side&&<><div className="st-scrim" onClick={()=>setSide(false)}/><aside>
+      <div className="st-row st-brand"><img src="/logo.svg" alt=""/>税无遗策<span className="st-spacer"/><button aria-label="收起侧栏" onClick={()=>setSide(false)}><PanelLeft size={18}/></button></div>
+      <button className="st-new" disabled={busy} onClick={fresh}><SquarePen size={17}/>新对话</button>
+      <label className="st-search"><Search size={16}/><input placeholder="搜索对话" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <button onClick={()=>go("ops")}><Server size={17}/>运维中心</button>
+      {can("users")&&<button onClick={()=>go("users")}><Users size={17}/>用户管理</button>}
+      {can("usage")&&<button onClick={()=>go("usage")}><Activity size={17}/>用量分析</button>}
+      {can("billing")&&<button disabled={busy} onClick={()=>panel("费用")}><CircleDollarSign size={17}/>余额与费用</button>}
+      <div className="st-caption"><History size={14}/>对话记录</div>
+      <div className="st-history">{threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=><div key={t.id} className={t.id===thread?.id?"selected":""}>
+        <button title={t.title} disabled={busy} onClick={()=>void run(async()=>{await load(t.id);setText("");setRefs([]);mobile();})}><span>{t.title}</span></button>
+        <button aria-label="对话选项" disabled={busy} onClick={()=>{setEdit(t);panel("对话选项");}}><Ellipsis size={16}/></button>
+      </div>)}
+      {!threads.length&&<small>发送第一条消息后，对话将保存在这里。</small>}</div>
+      <div className="st-profile"><button disabled={busy} onClick={()=>panel("设置")}><b>{p.username[0].toUpperCase()}</b><span>{p.username}<small>{p.owner?"主管理员":"管理员"}</small></span><Settings2 size={17}/></button><button title="退出登录" aria-label="退出登录" onClick={logout}><LogOut size={17}/></button></div>
+    </aside></>}
+    <section className="st-main">
+      <header className="st-row">
+        {!side&&<button aria-label="打开侧栏" onClick={()=>setSide(true)}><PanelLeft size={19}/></button>}
+        <strong>{p.model==="deepseek-flash"?"DeepSeek Flash":p.model}</strong>
+        <span className="st-spacer"/>
+        <button disabled={busy} className={"st-access "+level} onClick={()=>panel("权限")}><ShieldCheck size={16}/>{levels[level][0]}<ChevronDown size={14}/></button>
+        <button disabled={busy} aria-label="设置" onClick={()=>panel("设置")}><Settings2 size={19}/></button>
+        <button disabled={busy} aria-label="新对话" onClick={fresh}><SquarePen size={18}/></button>
+      </header>
+      {empty?<div className="st-empty"><img src="/logo.svg" alt=""/><h1>今天想处理什么？</h1>{composer}</div>:<>
+        <div className="st-scroll"><div className="st-feed">
+          {thread?.turns.map(r=><article key={r.id}>
+            <div className="st-user">{r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
+            <div className="st-assistant"><img src="/logo.svg" alt=""/><div>
+              {!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
+              <div className="st-answer">{formatAnswer(r.answer.text)}</div>
+              <div className="st-row st-meta"><button title="复制回答" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(r.answer.text);setNote("已复制");})}><Clipboard size={14}/></button>
+                <small>{date(r.at)}　{r.answer.usage.incoming+r.answer.usage.outgoing} tokens　{money(r.answer.usage)}　{r.included?"":"已排除上下文"}</small></div>
+            </div></div>
+          </article>)}
+          {sending&&<><div className="st-user">{sending}</div><div className="st-row"><RotateCw className="st-spin" size={15}/>正在分析…</div></>}
+          <div ref={end}/>
+        </div></div>{composer}</>}
+    </section>
+    {menu&&<div className="st-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)close();}}>
+      <section role="dialog" aria-modal="true" aria-label={menu} className="st-modal">
+        <div className="st-row"><h2>{menu==="上下文"?"上下文管理器":menu}</h2><span className="st-spacer"/>{busy&&<RotateCw className="st-spin" size={16}/>}<button aria-label="关闭" disabled={busy} onClick={close}><X size={20}/></button></div>
+        {alerts}
+        <fieldset disabled={busy}>
+        {menu==="设置"&&<>
+          <div className="st-label">{p.username} · {p.owner?"主管理员":"管理员"}</div>
+          <button onClick={()=>panel("权限")}><ShieldCheck size={17}/>权限上限 · {levels[p.level][0]}</button>
+          <button onClick={()=>panel("上下文")}><Layers size={17}/>上下文管理器</button>
+          {can("billing")&&<button onClick={()=>panel("费用")}><CircleDollarSign size={17}/>DeepSeek 余额与费用</button>}
+          {p.owner&&<>
+            <button onClick={()=>panel("管理员")}><Users size={17}/>管理员账号与授权</button>
+            <h3><KeyRound size={16}/> DeepSeek API Key</h3>
+            <p>{keyInfo?.override?"运维专用":"平台默认"}　{keyInfo?.mask}。仅影响管理员 AI 对话，验证通过后生效。</p>
+            <input autoComplete="new-password" type="password" value={secret} onChange={e=>setSecret(e.target.value)} placeholder="输入新的运维 Key"/>
+            <div className="st-row"><button className="st-primary" disabled={!secret.trim()} onClick={()=>setKey(secret.trim())}>验证并保存</button>{keyInfo?.override&&<button onClick={()=>setKey(null)}>恢复默认</button>}</div>
+          </>}
+          <button onClick={logout}><LogOut size={16}/>退出登录</button>
+        </>}
+        {menu==="权限"&&<>
+          <p>上限为{levels[p.level][0]}。切换后原待审批项失效，变更仍需点选确认，无需重复输入密码。定时更新独立运行。</p>
+          {roles.map((id,i)=><button className="st-choice" key={id} disabled={i>roles.indexOf(p.level)||level===id} onClick={()=>setAccess(id)}>
+            <span><b>{levels[id][0]}</b><small>{levels[id][1]}</small></span>{level===id&&<Check size={18}/>}</button>)}
+          {!!status?.grant.until&&<p>授权至 {date(status.grant.until/1000)}，到期恢复只读。</p>}
+        </>}
+        {menu==="管理员"&&<>
+          <p>子管理员可使用 AI 和只读诊断。其余功能按需授权。只有主管理员可分配权限或更换 Key。</p>
+          {accounts.map(a=><button key={a.username} className="st-choice" onClick={()=>{setAccount(a);setCreating(false);setPwd("");setNote("");}}>
+            <span>{a.username} · {levels[a.level][0]}{!a.active&&" · 已停用"}</span><Pencil size={15}/></button>)}
+          <button onClick={()=>{setAccount(blank);setCreating(true);setPwd("");}}><Plus size={16}/>创建管理员</button>
+          <h3>{creating?"新账号":"编辑 "+account.username}</h3>
+          <input autoComplete="off" aria-label="管理员账号" placeholder="3–32 位字母、数字、下划线或短横线" disabled={!creating} value={account.username} onChange={e=>setAccount({...account,username:e.target.value})}/>
+          <input type="password" autoComplete="new-password" placeholder={creating?"设置独立密码，至少 12 位":"重置密码，留空则不修改"} value={pwd} onChange={e=>setPwd(e.target.value)}/>
+          <label>运维权限上限<select value={account.level} onChange={e=>setAccount({...account,level:e.target.value as OpsLevel})}>{roles.map(id=><option key={id} value={id}>{levels[id][0]}</option>)}</select></label>
+          {Object.entries(rights).map(([id,name])=><label key={id}><input type="checkbox" checked={account.rights.includes(id)} onChange={e=>setAccount({...account,rights:e.target.checked?[...account.rights,id]:account.rights.filter(t=>t!==id)})}/>{name}</label>)}
+          <label><input type="checkbox" checked={account.active} onChange={e=>setAccount({...account,active:e.target.checked})}/>启用此账号</label>
+          <button className="st-primary" disabled={!account.username||(creating&&pwd.length<12)} onClick={accountSave}>{creating?"创建账号":"保存并撤销旧会话"}</button>
+        </>}
+        {menu==="上下文"&&<>
+          <p>选择当前对话的输入窗口。优先保留最近的完整问答，预留系统提示和回复空间。窗口按文本估算，实际用量以模型返回为准。</p>
+          <div className="st-budgets">{p.budgets.map(n=><button key={n} aria-pressed={budget===n} onClick={()=>changeBudget(n)}>{label(n)}</button>)}</div>
+          <h3>参与后续对话的记录</h3>
+          <p>取消勾选会从上下文排除该轮，历史记录仍会保留。原始附件仅随当次引用发送。</p>
+          {thread?.turns.slice().reverse().map(t=><label key={t.id}><input type="checkbox" checked={t.included} onChange={()=>void run(async()=>{await studio("threads/"+thread.id+"/toggle/"+t.id,{});await load(thread.id);})}/>{t.question.slice(0,58)}</label>)}
+        </>}
+        {menu==="费用"&&<>
+          <button onClick={()=>panel("费用")}><RotateCw size={15}/>刷新账户余额</button>
+          {bill?.error&&<p>{bill.error}</p>}
+          {bill?.balances.map(b=><div className="st-total" key={b.currency}><small>DeepSeek 实时可用余额 · {b.currency}</small><strong>{b.total}</strong><small>充值余额 {b.paid}　赠金 {b.grant}</small></div>)}
+          {bill&&[bill.month,bill.all].map((c,i)=><div className="st-total" key={i}><b>{i?"工作台累计":"近 30 天"} · 估算区间</b><strong>{money(c)}</strong>
+            <small>输入 {c.incoming}　缓存命中 {c.cached}　输出 {c.outgoing} tokens</small></div>)}
+          <p>余额覆盖当前 Key 对应账户。用量仅统计本功能上线后的管理员 AI 请求，包含工具调用与历史 Key，按空闲及高峰单价给出范围。</p>
+          <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noreferrer">查看官方计费规则 ↗</a>
+        </>}
+        {menu==="文件"&&<>
+          <p>单个文件不超过 8 MB，个人空间 100 MB。勾选 UTF-8 文本文件可在下一条消息中引用，最多 5 个。其他格式仅存储和下载。引用附件时仅提供只读分析。</p>
+          {up.map(f=><div className="st-row" key={f.id}><label className="st-spacer"><input type="checkbox" disabled={!f.readable||(!refs.includes(f.id)&&refs.length>=5)} checked={refs.includes(f.id)}
+            onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{Math.ceil(f.size/1024)} KB · {f.readable?"可引用":"仅存储"}</small></span></label>
+            <button title="下载" onClick={()=>void run(async()=>{const res=await studioFile("files/"+f.id);const a=document.createElement("a");a.href=URL.createObjectURL(await res.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);})}><Download size={16}/></button>
+            <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await load(thread!.id);}})}><Trash2 size={16}/></button></div>)}
+          <button className="st-primary" onClick={close}>完成</button>
+        </>}
+        {menu==="对话选项"&&edit&&<>
+          <input value={edit.title} maxLength={100} onChange={e=>setEdit({...edit,title:e.target.value})}/>
+          <div className="st-row"><button className="st-primary" disabled={!edit.title.trim()} onClick={()=>void run(async()=>{await studio("threads/"+edit.id,{title:edit.title},"PATCH");await list();close();})}>保存标题</button>
+          <button onClick={()=>void run(async()=>{if(confirm("删除此对话及其服务器附件？此操作不可恢复。")){await studio("threads/"+edit.id,undefined,"DELETE");if(edit.id===thread?.id)fresh();await list();close();}})}><Trash2 size={15}/>删除对话</button></div>
+        </>}
+        </fieldset>
+      </section>
+    </div>}
+  </main>;
+}

@@ -1,19 +1,16 @@
 """The browser never receives service credentials or a shell."""
-from datetime import timedelta
 from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import func, select
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.auth_deps import CurrentAdmin, get_user_session
+from app.api.auth_deps import CurrentAdmin, get_user_session, authority, LEVELS
 from app.api.v1 import ops_agent
 from app.core.db import get_db
-from app.core.security import utcnow, verify_password
 from app.models.user import AuditLog, UserSession
 
 router = APIRouter(prefix="/admin/ops", tags=["admin"])
@@ -30,14 +27,12 @@ class Command(BaseModel):
 class Scope(BaseModel):
     model_config = ConfigDict(extra="forbid")
     level: Literal["read", "platform", "host"]
-    password: SecretStr | None = None
 
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: Literal["approve", "reject"]
     request_id: str = Field(pattern=r"^[a-f0-9]{24}$")
-    password: SecretStr | None = None
 
 
 def _bridge(path: str, actor: str, **body):
@@ -65,9 +60,9 @@ Operator = Annotated[str, Depends(_operator)]
 
 
 @router.get("/state")
-def state(actor: Operator):
+def state(actor: Operator, admin: CurrentAdmin, db: DB):
     data = _bridge("state", actor)
-    return {**data, "model": ops_agent.configured(),
+    return {**data, "ceiling": authority(admin, db)["level"], "model": ops_agent.configured(),
             "modelName": ops_agent.settings.llm_model if ops_agent.configured() else ""}
 
 
@@ -76,7 +71,7 @@ def chat(actor: Operator, command: Command):
     message = command.message.strip()
     if message.startswith("/"):
         return _bridge("chat", actor, message=message)
-    return ops_agent.respond(actor, message, _bridge)
+    raise HTTPException(400, "请在对话工作台发送问题")
 
 
 @router.post("/clear")
@@ -85,23 +80,10 @@ def clear(actor: Operator):
     return {"text": "对话已清除，任务和审批记录保留。"}
 
 
-def _verify(admin, password, request, db, detail):
-    failed = db.scalar(select(func.count()).select_from(AuditLog).where(
-        AuditLog.user_id == admin.id, AuditLog.action == "ops_bad_password",
-        AuditLog.created_at >= utcnow() - timedelta(minutes=5)))
-    if failed and failed >= 5:
-        raise HTTPException(429, "验证失败次数过多，请在五分钟后重试")
-    if not password or not verify_password(password.get_secret_value(), admin.password_hash):
-        db.add(AuditLog(user_id=admin.id, action="ops_bad_password", detail=detail,
-                        ip=request.client.host if request.client else ""))
-        db.commit()
-        raise HTTPException(403, "请重新核对管理员密码")
-
-
 @router.post("/scope")
 def scope(actor: Operator, admin: CurrentAdmin, payload: Scope, request: Request, db: DB):
-    if payload.level != "read":
-        _verify(admin, payload.password, request, db, payload.level)
+    if LEVELS.index(payload.level) > LEVELS.index(authority(admin, db)["level"]):
+        raise HTTPException(403, "超出主管理员授予的权限")
     db.add(AuditLog(user_id=admin.id, action="ops_scope", detail=payload.level,
                     ip=request.client.host if request.client else ""))
     db.commit()
@@ -110,8 +92,6 @@ def scope(actor: Operator, admin: CurrentAdmin, payload: Scope, request: Request
 
 @router.post("/decide")
 def decide(actor: Operator, admin: CurrentAdmin, payload: Decision, request: Request, db: DB):
-    if payload.decision == "approve":
-        _verify(admin, payload.password, request, db, payload.request_id)
     db.add(AuditLog(user_id=admin.id, action="ops_" + payload.decision, detail=payload.request_id,
                     ip=request.client.host if request.client else ""))
     db.commit()

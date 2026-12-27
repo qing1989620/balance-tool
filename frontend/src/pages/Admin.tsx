@@ -1,3 +1,5 @@
+import Studio, {type Profile} from "./Studio";
+import {studio} from "../api";
 import AdminOps from "./AdminOps";
 /**
  * 管理后台（/admin）。
@@ -34,7 +36,8 @@ function isAuthError(error: unknown): boolean {
 }
 
 export default function Admin() {
-  const [view,setView]=useState<"users"|"usage"|"ops">("users");
+  const [view,setView]=useState<"users"|"usage"|"ops"|"chat">("chat");
+  const [profile,setProfile]=useState<Profile|null>(null);
   const [filter,setFilter]=useState("");
   const [token, setToken] = useState(getAdminToken());
   const [admin, setAdmin] = useState<AdminInfo | null>(null);
@@ -63,7 +66,7 @@ export default function Admin() {
     setOverview(null);
     setUsage(null);
     setUsers([]);
-    setView('users');
+    setView("chat");setProfile(null);setQuery("");
     setSelected(null);
     setPointError("");
     setPointNotice("");
@@ -81,10 +84,13 @@ export default function Admin() {
       setLoading(true);
       setError("");
       try {
+        const p=await studio<Profile>("me");
+        setProfile(p);setAdmin(p);
+        const users=view==="users"&&p.rights.includes("users");
         const [head, list, usageData] = await Promise.all([
-          api.adminOverview(),
-          api.adminUsers(q, 100, 0),
-          api.adminUsage(),
+          users?api.adminOverview():null,
+          users?api.adminUsers(q, 100, 0):{items:[],total:0},
+          view==="usage"&&p.rights.includes("usage")?api.adminUsage():null,
         ]);
         setOverview(head);
         setFilter(q);
@@ -98,7 +104,7 @@ export default function Admin() {
         setLoading(false);
       }
     },
-    [clearAuth],
+    [clearAuth,view],
   );
 
   useEffect(() => {
@@ -286,6 +292,8 @@ export default function Admin() {
     );
   }
 
+  if(!profile)return <main className="admin-page">{error||"正在连接工作台…"} <button className="btn" onClick={logout}>退出</button></main>;
+  if(view==="chat")return <Studio profile={profile} go={setView} logout={logout}/>;
   return (
     <main className="admin-page">
       <header className="admin-top">
@@ -303,9 +311,9 @@ export default function Admin() {
         </div>
       </header>
       <nav className="admin-tabs" aria-label="后台功能">
-        {(["users","usage","ops"] as const).map((id,i)=><button key={id} aria-pressed={view===id}
+        {(["chat","users","usage","ops"] as const).map((id,i)=>(id==="chat"||id==="ops"||profile.rights.includes(id))&&<button key={id} aria-pressed={view===id}
           onClick={()=>{setView(id);setNotice("");setError("");}}>
-          {["用户管理","用量分析","运维中心"][i]}
+          {["AI 对话","用户管理","用量分析","运维中心"][i]}
         </button>)}
       </nav>
 

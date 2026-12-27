@@ -235,6 +235,19 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
 const post = <T>(path: string, body: unknown, options?: RequestOptions) =>
   request<T>(path, { ...options, method: "POST", body: JSON.stringify(body) });
 
+export function studio<T>(path:string,body?:unknown,method=body===undefined?"GET":"POST"){
+  return request<T>("/admin/studio/"+path,{method,authToken:getAdminToken(),timeoutMs:110000,
+    body:body===undefined?undefined:JSON.stringify(body)});
+}
+export async function studioFile(path:string,file?:File){
+  const form=new FormData();
+  if(file)form.append("file",file);
+  const r=await fetch(url("/admin/studio/"+path),{method:file?"POST":"GET",
+    headers:{Authorization:"Bearer "+getAdminToken()},body:file?form:undefined});
+  if(!r.ok)throw new ApiError(friendlyMessage(r.status,await r.text()),r.status,path);
+  return r;
+}
+
 export interface LlmHealth {
   ok: boolean;
   provider: string;
@@ -450,11 +463,11 @@ export const api = {
   opsState: () => request<OpsState>("/admin/ops/state", { authToken: getAdminToken() }),
   opsChat: (message: string) =>
     post<OpsReply>("/admin/ops/chat", { message }, { authToken: getAdminToken(), timeoutMs: 80000 }),
-  opsScope: (level: OpsLevel, password?: string) =>
-    post<OpsReply>("/admin/ops/scope", {level,password}, {authToken:getAdminToken()}),
+  opsScope: (level: OpsLevel) =>
+    post<OpsReply>("/admin/ops/scope", {level}, {authToken:getAdminToken()}),
   opsClear: () => post<OpsReply>("/admin/ops/clear", {}, {authToken:getAdminToken()}),
-  opsDecision: (request_id: string, approve: boolean, password?: string) =>
-    post<OpsReply>("/admin/ops/decide", { request_id, decision: approve ? "approve" : "reject", password },
+  opsDecision: (request_id: string, approve: boolean) =>
+    post<OpsReply>("/admin/ops/decide", { request_id, decision: approve ? "approve" : "reject" },
       { authToken: getAdminToken(), timeoutMs: 20000 }),
   adminRevoke: (id: string) => post<{count:number}>("/admin/users/" + id + "/revoke", {}, { authToken: getAdminToken() }),
   adminLogin: (username: string, password: string) =>

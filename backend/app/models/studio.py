@@ -1,0 +1,63 @@
+"""Private administrator workspaces, distinct from customer Q&A."""
+import time
+import uuid
+
+from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+
+
+def uid():
+    return uuid.uuid4().hex
+
+
+class Access(Base):
+    __tablename__ = "admin_access"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    level: Mapped[str] = mapped_column(String(16))
+    rights: Mapped[list] = mapped_column(JSON)
+
+
+class Thread(Base):
+    __tablename__ = "admin_threads"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(100), default="新对话")
+    budget: Mapped[int] = mapped_column(default=32000)
+    touched: Mapped[float] = mapped_column(default=time.time)
+
+
+class Turn(Base):
+    __tablename__ = "admin_turns"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    thread: Mapped[str] = mapped_column(ForeignKey("admin_threads.id", ondelete="CASCADE"), index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[dict] = mapped_column(JSON)
+    attachments: Mapped[list] = mapped_column(JSON)
+    included: Mapped[bool] = mapped_column(default=True)
+    at: Mapped[float] = mapped_column(default=time.time)
+
+
+class Upload(Base):
+    __tablename__ = "admin_uploads"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    thread: Mapped[str] = mapped_column(ForeignKey("admin_threads.id", ondelete="CASCADE"), index=True)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(180))
+    size: Mapped[int]
+    readable: Mapped[bool]
+
+
+class Meter(Base):
+    __tablename__ = "admin_meter"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    owner: Mapped[str] = mapped_column(String(32), index=True)
+    thread: Mapped[str] = mapped_column(String(32), index=True)
+    at: Mapped[float] = mapped_column(default=time.time)
+    model: Mapped[str] = mapped_column(String(64))
+    incoming: Mapped[int]
+    cached: Mapped[int]
+    outgoing: Mapped[int]
+    low: Mapped[float]
+    high: Mapped[float]

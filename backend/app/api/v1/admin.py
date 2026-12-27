@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.auth_deps import CurrentAdmin, find_user_by_username
+from app.api.auth_deps import CurrentAdmin, find_user_by_username, authority
 from app.core import mailer, points
 from app.core.db import engine, get_db
 from app.core.security import new_token, session_expiry, utcnow, verify_password
@@ -46,7 +46,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 class AdminLoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=32)
-    password: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ActiveIn(BaseModel):
@@ -166,6 +166,7 @@ def admin_login(payload: AdminLoginIn, request: Request, db: Session = Depends(g
     if not user.is_active:
         raise HTTPException(status_code=403, detail="管理员账号已停用")
 
+    authority(user, db)
     user.last_login_at = utcnow()
     token = "ops." + new_token()[:60]
     db.add(UserSession(token=token, user_id=user.id, expires_at=session_expiry()))

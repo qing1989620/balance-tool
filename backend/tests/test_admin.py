@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1 import admin as admin_api, ops
+from app.api.v1 import admin as admin_api, ops, studio
 from app.core.db import Base, get_db
 from app.core.security import hash_password, new_token, session_expiry
 from app.models.qa import QaMessage, QaSession
@@ -42,6 +42,7 @@ def ctx(tmp_path: Path) -> tuple[TestClient, sessionmaker]:
 
     probe = FastAPI()
     probe.include_router(admin_api.router, prefix="/api/v1")
+    probe.include_router(studio.router, prefix="/api/v1")
     probe.include_router(ops.router, prefix="/api/v1")
     probe.dependency_overrides[get_db] = override_db
     return TestClient(probe), local
@@ -178,7 +179,7 @@ def test_admin_cannot_delete_self(ctx: tuple[TestClient, sessionmaker]) -> None:
 
 def test_admin_ops(ctx, monkeypatch):
     client, local = ctx
-    identity, regular = _make_user(local, "manager", "adminpass123", is_admin=True)
+    identity, regular = _make_user(local, "admin", "adminpass123", is_admin=True)
     uid, other = _make_user(local, "other", "userpass123")
     calls = []
     monkeypatch.setattr(ops, "_bridge", lambda path, actor, **kw: calls.append((path, actor, kw)) or {})
@@ -186,19 +187,17 @@ def test_admin_ops(ctx, monkeypatch):
     assert client.get(base + "state").status_code == 401
     for token in (regular, other):
         assert client.get(base + "state", headers=_auth(token)).status_code == 403
-    auth = _auth(_login(client, "manager", "adminpass123"))
+    auth = _auth(_login(client, "admin", "adminpass123"))
     result = client.get(base + "state", headers=auth)
     assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
     operator = calls[-1][1]
     assert operator.startswith(identity+"_") and len(operator) == 57
     assert calls.pop() == ("state", operator, {})
-    auth2 = _auth(_login(client, "manager", "adminpass123"))
+    auth2 = _auth(_login(client, "admin", "adminpass123"))
     assert client.get(base+"state", headers=auth2).status_code == 200
     assert calls.pop()[1] != operator
     for level in ("read","platform","host"):
         body = {"level":level}
-        if level != "read":
-            body["password"] = "adminpass123"
         assert client.post(base+"scope",headers=auth,json=body).status_code == 200
         assert calls.pop() == ("scope",operator,{"level":level})
     assert client.post(base+"scope",headers=auth,json={"level":"root"}).status_code == 422
@@ -209,17 +208,58 @@ def test_admin_ops(ctx, monkeypatch):
     def submit(**kwargs):
         return client.post(base + "decide", headers=auth, json={**decision, **kwargs}).status_code
     assert submit(request_id="../") == 422
-    assert submit() == 403
-    assert not calls
-    assert submit(password="adminpass123") == 200
+    assert submit() == 200
     assert calls.pop() == ("decide", operator, decision)
     assert submit(decision="reject") == 200
-    for _ in range(4):
-        assert submit(password="wrong") == 403
-    assert submit(password="adminpass123") == 429
-    assert client.post(base+"scope",headers=auth,json={"level":"host","password":"adminpass123"}).status_code == 429
     assert client.post(f"/api/v1/admin/users/{identity}/revoke", headers=auth).status_code == 404
     assert client.post(f"/api/v1/admin/users/{uid}/revoke", headers=auth).json() == {"count": 1}
     with local() as db:
         assert db.get(UserSession, other) is None
         assert db.get(User, uid).is_active
+
+
+
+def test_admin_workspace(ctx, monkeypatch, tmp_path):
+    client, local = ctx
+    monkeypatch.setattr(studio.studio, "ROOT", tmp_path / "private")
+    _make_user(local, "admin", "adminpass123", is_admin=True)
+    auth = _auth(_login(client, "admin", "adminpass123"))
+    base = "/api/v1/admin/studio/"
+    account = dict(username="reader",password="uniquepass123",create=True,active=True,rights=["upload"],level="read")
+    assert client.post(base+"accounts", headers=auth, json=account).status_code == 200
+    sub = _auth(_login(client, "reader", "uniquepass123"))
+    assert client.get(base+"me",headers=sub).json()["owner"] is False
+    for path in ("accounts","key","billing"):
+        assert client.get(base+path,headers=sub).status_code == 403
+    for path in ("users","usage","overview"):
+        assert client.get("/api/v1/admin/"+path,headers=sub).status_code == 403
+    assert client.post(base+"accounts",headers=sub,json=account).status_code == 403
+    assert client.post("/api/v1/admin/ops/scope",headers=sub,json={"level":"host"}).status_code == 403
+    t = client.post(base+"threads",headers=auth,json={"budget":1000000}).json()
+    path = base+"threads/"+t["id"]
+    assert client.get(path,headers=sub).status_code == 404
+    file = client.post(path+"/files",headers=auth,files={"file":("../../a.txt", b"hello")}).json()
+    assert client.get(base+"files/"+file["id"],headers=sub).status_code == 404
+    assert client.get(base+"files/"+file["id"],headers=auth).content == b"hello"
+    histories = []
+    def answer(actor, question, bridge, context=None):
+        histories.append((question,context))
+        studio.ops_agent.meter.get().append((100,10,50))
+        return {"text":"回复"}
+    monkeypatch.setattr(studio.ops_agent,"respond",answer)
+    result = client.post(path+"/send",headers=auth,json={"text":"test","files":[file["id"]]}).json()
+    assert result["usage"]["incoming"] == 100 and "hello" in histories[0][0]
+    detail = client.get(path,headers=auth).json()
+    assert detail["title"]=="test" and len(detail["turns"])==1
+    client.post(path+"/toggle/"+detail["turns"][0]["id"],headers=auth)
+    client.post(path+"/send",headers=auth,json={"text":"next"})
+    assert histories[1][1] == []
+    assert client.delete(path,headers=auth).status_code == 200
+    assert not (studio.studio.ROOT / file["id"]).exists()
+    monkeypatch.setattr(studio.studio,"balance",lambda secret: [])
+    assert client.post(base+"key",headers=auth,json={"secret":"fake-key-for-testing"}).status_code == 200
+    assert "fake-key" not in client.get(base+"key",headers=auth).text
+    assert client.get(base+"billing",headers=auth).json()["all"]["incoming"]==200
+    account.update(create=False, active=False)
+    client.post(base+"accounts",headers=auth,json=account)
+    assert client.get(base+"me",headers=sub).status_code == 401

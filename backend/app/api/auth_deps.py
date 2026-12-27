@@ -8,13 +8,28 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import utcnow
 from app.models.user import User, UserSession
+from app.core.config import settings
+from app.models.studio import Access
+
+RIGHTS = ("users", "usage", "upload", "billing")
+LEVELS = ("read", "platform", "host")
+
+
+def authority(user: User, db: Session):
+    if user.is_admin and user.username == settings.admin_username.strip().lower():
+        return {"owner": True, "level": "host", "rights": list(RIGHTS)}
+    access = db.get(Access, user.id)
+    if not access or access.level not in LEVELS:
+        raise HTTPException(403, "该管理员尚未获分配权限")
+    return {"owner": False, "level": access.level, "rights": access.rights}
+
 
 
 def get_current_user(
@@ -48,10 +63,19 @@ def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-def get_current_admin(user: CurrentUser) -> User:
+def get_current_admin(user: CurrentUser, request: Request, db: Annotated[Session, Depends(get_db)],
+                      authorization: Annotated[str | None, Header()] = None) -> User:
     """管理接口专用：普通用户 token 一律 403。"""
     if not user.is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="需要管理员权限")
+    if not (authorization or "")[7:].strip().startswith("ops."):
+        raise HTTPException(403, "请从管理后台登录")
+    permissions = authority(user, db)
+    endpoint = request.scope["route"].path.split("/admin/")[-1].split("/")[0]
+    if endpoint not in ("ops", "studio"):
+        required = "users" if endpoint in ("overview", "users") else "usage" if endpoint == "usage" else None
+        if not required or required not in permissions["rights"]:
+            raise HTTPException(403, "当前账号无此管理权限")
     return user
 
 
