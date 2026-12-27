@@ -28,6 +28,13 @@ class Thread(Base):
     touched: Mapped[float] = mapped_column(default=time.time)
 
 
+class PersonalSpace(Base):
+    """Existing threads remain work threads. A non-null library owner denotes the private folder."""
+    __tablename__ = "admin_personal_spaces"
+    thread: Mapped[str] = mapped_column(ForeignKey("admin_threads.id", ondelete="CASCADE"), primary_key=True)
+    library_owner: Mapped[str | None] = mapped_column(ForeignKey("users.id"), unique=True)
+
+
 class Turn(Base):
     __tablename__ = "admin_turns"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)

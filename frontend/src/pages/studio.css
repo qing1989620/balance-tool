@@ -112,3 +112,27 @@
 .st-stored{border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:0}
 .st-stored .st-row:last-child{flex-wrap:wrap;color:#236a60;font-size:12px}
 .st-stored span{min-width:0;overflow-wrap:anywhere}
+
+
+.st-modes{display:grid;grid-template-columns:.87fr 1.13fr;border-radius:12px;background:#e9edec;padding:3px;gap:2px;margin:0 0 12px}
+.st-modes button{justify-content:center;white-space:nowrap;gap:5px;padding:8px 6px;font-size:13px;color:#56635e}
+.st-modes button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #263e3620;color:#174939;font-weight:600}
+.st-quota small+progress:not(:last-child){margin-bottom:9px}
+.st-personal{--line:#e5e5f0;--sub:#707185}
+.st-personal aside{background:#f8f8fc}
+.st-personal .st-modes{background:#ececf6}
+.st-personal .st-modes button[aria-pressed=true],.st-personal .st-access{color:#52468b}
+.st-personal .st-access,.st-personal .st-user,.st-personal .st-profile b{background:#f0effa;color:#39335b}
+.st-study-mark{display:grid;place-items:center;border-radius:18px;width:55px;height:55px;background:#efedf9;color:#564995;margin-bottom:14px}
+.st-personal .st-send,.st-personal button.st-primary{background:#4c417c}
+.st-personal .st-transfer{background:#efeff8}
+.st-personal .st-transfer progress{accent-color:#695b9d}
+.st-personal aside .st-quota{margin:8px 0 0;padding:10px}
+.st-personal aside .st-quota small{font-size:11px}
+.st-personal .st-meta{flex-wrap:wrap}
+.st-personal .st-meta button{font-size:12px;gap:4px}
+.st-modal textarea.st-notebook{padding:12px;line-height:1.8;resize:vertical;min-height:135px;max-height:48vh;border:1px solid var(--line);border-radius:12px;color:#24203c}
+.st-modal textarea.st-notebook:focus{border-color:#8172c5}
+.st aside{overflow-y:auto}
+@media(max-height:730px){.st aside .st-quota{display:none}.st-caption{margin-top:4px}.st-history{min-height:90px}}
+@media(max-width:390px){.st-personal .st-main>header strong{font-size:13px}.st-personal .st-main>header .st-access{font-size:12px;gap:3px}}

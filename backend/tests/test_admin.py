@@ -312,3 +312,77 @@ def test_upload_resume_and_integrity(ctx, monkeypatch, tmp_path):
     assert client.post(path+"/transfers",headers=auth,json={**info,"name":"second"}).status_code == 413
     assert client.delete(base+"files/"+fid,headers=auth).status_code==200
     assert client.get(path,headers=auth).json()["usage"]==0
+
+
+
+def test_personal_office(ctx, monkeypatch, tmp_path):
+    client, local = ctx
+    root = tmp_path / "studio"
+    monkeypatch.setattr(studio.studio, "ROOT", root)
+    monkeypatch.setattr(studio, "shutil", SimpleNamespace(disk_usage=lambda _: SimpleNamespace(free=30*1024**3)))
+    monkeypatch.setattr(studio.ops_agent, "configured", lambda: True)
+    monkeypatch.setattr(studio, "_bridge", lambda *_: pytest.fail("private AI reached ops gateway"))
+    def answer(messages, tools):
+        assert tools == []
+        assert "my homework" in messages[-1]["content"]
+        return {"content": "a plan"}
+    monkeypatch.setattr(studio.ops_agent, "_ask", answer)
+    owner, _ = _make_user(local, "admin", "adminpass123", is_admin=True)
+    auth = _auth(_login(client, "admin", "adminpass123"))
+    base = "/api/v1/admin/studio/"
+    def post(route, data, headers=auth):
+        return client.post(base+route, json=data, headers=headers)
+    def read(route, headers=auth):
+        return client.get(base+route, headers=headers)
+    def upload(tid, contents, headers=auth):
+        return client.post(base+"threads/"+tid+"/files", headers=headers, files={"file":("test.txt",contents)})
+    folder = post("personal",{}).json()
+    assert folder["quota"] == 8*1024**3 and folder["personalQuota"] == 3*1024**3
+    fid = folder["id"]
+    assert post("personal",{}).json()["id"] == fid
+    assert client.delete(base+"threads/"+fid, headers=auth).status_code == 400
+    work = post("threads",{}).json()["id"]
+    private = post("threads",{"personal":True}).json()["id"]
+    assert [t["id"] for t in read("threads").json()] == [work]
+    assert [t["id"] for t in read("threads?personal=true").json()] == [private]
+    item = upload(fid, b"my homework").json()["id"]
+    assert (root/"personal"/owner/item).is_file()
+    public_item = upload(work,b"work").json()["id"]
+    assert upload(private,b"bad").status_code == 400
+    for tid, other in [(work,item),(private, public_item)]:
+        assert post("threads/"+tid+"/send",{"text":"hello","files":[other]}).status_code == 400
+    result = post("threads/"+private+"/send",{"text":"help me","files":[item]})
+    assert result.json()["text"] == "a plan"
+    assert client.delete(base+"threads/"+private, headers=auth).status_code == 200
+    assert read("files/"+item).content == b"my homework"
+    stats = post("personal",{}).json()
+    assert stats["usage"] == 15 and stats["personalUsage"] == 11
+    monkeypatch.setattr(studio, "PRIVATE_QUOTA", 12)
+    assert upload(fid,b"overflow").status_code == 413
+    assert upload(work,b"more").status_code == 200
+    monkeypatch.setattr(studio, "QUOTA", 19)
+    assert upload(fid,b"x").status_code == 413
+    account = dict(username="student",password="student123456",create=True,active=True,rights=[],level="read")
+    assert post("accounts",account).status_code == 200
+    def login():
+        return _auth(_login(client,"student","student123456"))
+    sub = login()
+    assert post("personal",{},sub).status_code == 403
+    assert post("threads",{"personal":True},sub).status_code == 403
+    account.update(create=False, rights=["personal"])
+    assert post("accounts",account).status_code == 200
+    sub = login()
+    own = post("personal",{},sub).json()
+    assert own["id"] != fid and own["quota"]==2*1024**3
+    assert read("files/"+item,sub).status_code == 404
+    assert read("threads/"+fid,sub).status_code == 404
+    subfile = upload(own["id"],b"private",sub).json()["id"]
+    assert read("files/"+subfile).status_code == 404
+    work2 = post("threads",{},sub).json()["id"]
+    assert upload(work2,b"bad",sub).status_code == 403
+    account.update(rights=["upload"])
+    post("accounts",account)
+    assert read("files/"+subfile,sub).status_code == 401
+    sub = login()
+    assert read("files/"+subfile,sub).status_code == 403
+    assert read("threads/"+own["id"],sub).status_code == 403

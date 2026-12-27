@@ -1,6 +1,6 @@
 import {fileLimit, sizeText, transferFile, type Progress} from "./fileTransfer";
 import {useEffect,useRef,useState} from "react";
-import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,History,KeyRound,Layers,LogOut,PanelLeft,Paperclip,Pencil,Plus,Search,Server,Settings2,ShieldCheck,SquarePen,Trash2,Users,X,Activity,RotateCw,Download} from "lucide-react";
+import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,History,KeyRound,Layers,LogOut,PanelLeft,Paperclip,Pencil,Plus,Search,Server,Settings2,ShieldCheck,SquarePen,Trash2,Users,X,Activity,RotateCw,Download,FolderLock,BookOpen,BriefcaseBusiness,NotebookPen} from "lucide-react";
 import {api,studio,studioFile,errText} from "../api";
 import {levels,formatAnswer,toolNames,type OpsLevel,type OpsState,type OpsReply} from "./AdminOps";
 import "./studio.css";
@@ -11,16 +11,30 @@ type Cost={incoming:number;outgoing:number;cached:number;low:number;high:number}
 type Bill={all:Cost;month:Cost;balances:{currency:string;total:string;paid:string;grant:string}[];error?:string};
 type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean};
 type Summary={id:string;title:string;touched:number;budget:number};
-type Thread=Summary&{usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number};files:string[];at:number;included:boolean}[]};
+type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number};files:string[];at:number;included:boolean}[]};
 const label=(n:number)=>n===1e6?"1M":n/1000+"K";
 const money=(c:Cost)=>"¥"+c.low.toFixed(5)+" – "+c.high.toFixed(5);
 const date=(s:number)=>new Date(s*1000).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const roles=Object.keys(levels) as OpsLevel[];
-const rights:Record<string,string>={users:"用户资料与账号管理",usage:"平台用量与问答明细",billing:"DeepSeek 账户余额与费用",upload:"上传和管理自己的文件"};
+const rights:Record<string,string>={users:"用户资料与账号管理",usage:"平台用量与问答明细",billing:"DeepSeek 账户余额与费用",upload:"上传和管理工作区文件",personal:"私人办公区（独立对话和私人文件夹）"};
 const blank:Account={username:"",level:"read",active:true,rights:[]};
-type Panel="设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"";
+type Panel="设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"笔记"|"";
+const ideas=["安排本周的学习计划","陪我练习英语对话","帮我整理生活开支"];
 const questions=["检查平台健康状况","分析内存占用","对比线上与 GitHub 版本"];
-export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"users"|"usage"|"ops")=>void;logout:()=>void}){
+type Props={profile:Profile;go:(v:"users"|"usage"|"ops")=>void;logout:()=>void};
+export default function Studio(props:Props){
+  const key="studio.mode."+props.profile.id;
+  const [personal,setPersonal]=useState(()=>props.profile.rights.includes("personal")&&sessionStorage.getItem(key)==="personal");
+  const switchMode=()=>{sessionStorage.setItem(key,personal?"work":"personal");setPersonal(!personal);};
+  return <Workspace {...props} key={personal?"personal":"work"} personal={personal} switchMode={switchMode}/>;
+}
+
+function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boolean;switchMode:()=>void}){
+  const [library,setLibrary]=useState<Thread|null>(null);
+  const [fileQuery,setFileQuery]=useState("");
+  const [noteTitle,setNoteTitle]=useState("");
+  const [noteBody,setNoteBody]=useState("");
+  const [copyNote,setCopyNote]=useState(false);
   const [side,setSide]=useState(innerWidth>800);
   const [menu,setMenu]=useState<Panel>("");
   const [threads,setThreads]=useState<Summary[]>([]);
@@ -49,13 +63,25 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
   useEffect(()=>()=>abort.current?.abort(),[]);
   const file=useRef<HTMLInputElement>(null);
   const end=useRef<HTMLDivElement>(null);
-  const last="ops.last."+p.id;
+  const last=(personal?"personal.last.":"ops.last.")+p.id;
   const level=status?.grant.level||"read";
   const can=(right:string)=>p.rights.includes(right);
-  const refresh=async()=>setStatus(await api.opsState());
-  const list=async()=>{const items=await studio<Summary[]>("threads");setThreads(items);return items;};
+  const refresh=async()=>{
+    if(personal)setLibrary(await studio<Thread>("personal",{}));
+    else setStatus(await api.opsState());
+  };
+  const canUpload=personal||can("upload");
+  const folder=personal?library:thread;
+  const refreshFiles=async()=>{if(personal)await refresh();else if(thread)await load(thread.id);};
+  const switchSpace=()=>{if(!text.trim()||confirm("未发送的草稿将清空，确认切换？"))switchMode();};
+  const openNote=(title="",body="",copy=false)=>{
+    setNoteTitle(title);setNoteBody(body);setCopyNote(copy);panel("笔记");
+  };
+  const list=async()=>{const items=await studio<Summary[]>(personal?"threads?personal=true":"threads");setThreads(items);return items;};
   const load=async(id:string)=>{
-    const t=await studio<Thread>("threads/"+id);setThread(t);setBudget(t.budget);sessionStorage.setItem(last,id);
+    const t=await studio<Thread>("threads/"+id);
+    if(t.personal!==personal)throw Error("请在对应空间打开对话");
+    setThread(t);setBudget(t.budget);sessionStorage.setItem(last,id);
   };
   const run=async(fn:()=>Promise<void>)=>{
     if(busy)return;setBusy(true);setError("");setNote("");
@@ -66,13 +92,15 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
   const panel=(v:Panel)=>{
     close();mobile();setMenu(v);
     if(v==="费用")void run(async()=>setBill(await studio<Bill>("billing")));
-    if(v==="设置"&&p.owner)void run(async()=>setKeyInfo(await studio("key")));
+    if(v==="文件")setFileQuery("");
+    if(v==="设置"&&p.owner&&!personal)void run(async()=>setKeyInfo(await studio("key")));
     if(v==="管理员")void run(async()=>{setAccounts(await studio("accounts"));setAccount(blank);setCreating(true);});
   };
   const fresh=()=>{setThread(null);setText("");setRefs([]);setSearch("");sessionStorage.removeItem(last);close();mobile();area.current?.focus();};
   useEffect(()=>{
     void run(async()=>{const items=await list();const saved=sessionStorage.getItem(last);
       if(saved&&items.some(t=>t.id===saved))await load(saved);await refresh();});
+    if(personal)return;
     const timer=setInterval(()=>{if(!document.hidden)void refresh().catch(e=>setError(errText(e)));},12000);
     return ()=>clearInterval(timer);
   },[]);
@@ -80,7 +108,7 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
   useEffect(()=>{if(area.current){area.current.style.height="auto";area.current.style.height=area.current.scrollHeight+"px";}},[text]);
   const ensure=async()=>{
     if(thread)return thread.id;
-    const t=await studio<Summary>("threads",{budget});await load(t.id);await list();return t.id;
+    const t=await studio<Summary>("threads",{budget,personal});await load(t.id);await list();return t.id;
   };
   const send=(value:string)=>{
     const q=value.trim();if(!q)return;
@@ -93,11 +121,12 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
     });
   };
   const upload=(files:File[],expected?:string)=>void run(async()=>{
-    if(!can("upload"))throw Error("当前账号未获上传权限");
+    if(!canUpload)throw Error("当前账号未获上传权限");
     if(files.some(f=>!f.size||f.size>fileLimit))throw Error("请选择非空文件，单个文件最大 500 MB");
     const controller=new AbortController();
     abort.current=controller; setMenu("");
-    const id=await ensure();
+    const id=personal?library?.id:await ensure();
+    if(!id)throw Error("文件夹未连接，请刷新后重试");
     try{
       for(const f of files){
         await transferFile(id,f,controller.signal,setProgress,expected);
@@ -107,7 +136,7 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
       if(controller.signal.aborted)setNote("已暂停。点击续传并重新选择原文件。");
       else throw e;
     }finally{
-      setProgress(null);abort.current=null;setMenu("文件");await load(id);
+      setProgress(null);abort.current=null;setMenu("文件");setFileQuery("");if(personal)await refresh();else await load(id);
     }
   });
   const pickFiles=(id?:string)=>{
@@ -131,7 +160,13 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
     if(thread){await studio("threads/"+thread.id,{budget:n},"PATCH");await load(thread.id);}
     setBudget(n);
   });
-  const up=thread?.files||[];
+  const up=folder?.files||[];
+  const quota=folder&&<div className="st-transfer st-quota">
+    {personal&&<><small>私人文件夹　{sizeText(folder.personalUsage)} / {sizeText(folder.personalQuota)}</small>
+      <progress value={folder.personalUsage} max={folder.personalQuota}/></>}
+    <small>账号总空间（含待续传文件）　{sizeText(folder.usage)} / {sizeText(folder.quota)}</small>
+    <progress value={folder.usage} max={folder.quota}/>
+  </div>;
   const empty=!thread?.turns.length&&!sending;
   const alerts=<>{error&&<div className="st-error" role="alert">{error}</div>}{note&&<div className="st-note" role="status">{note}</div>}</>;
   const composer=<div className="st-compose">
@@ -147,30 +182,38 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
         })}>{ok?"批准执行":"取消"}</button>)}</div>)}
     </div>}
     <div className="st-box">
-      {can("upload")&&(up.length>0||!!thread?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {thread?.uploads.length?thread.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
-      <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder="询问服务器状态，或描述你想完成的任务…" aria-label="发送消息"
+      {canUpload&&((personal?refs.length:up.length)>0||!!folder?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {folder?.uploads.length?folder.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
+      <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder={personal?"聊聊学习、生活，或从我的文件夹引用资料…":"询问服务器状态，或描述你想完成的任务…"} aria-label="发送消息"
         onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();send(text);}}}/>
       <div className="st-row">
-        {can("upload")&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs,resume.current);resume.current=undefined;}}/>
+        {canUpload&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs,resume.current);resume.current=undefined;}}/>
           <button disabled={busy} aria-label="上传文件" title="上传到服务器 · 每个文件最大 500 MB" onClick={()=>pickFiles()}><Paperclip size={19}/></button></>}
         <button className="st-chip" disabled={busy} onClick={()=>panel("上下文")}><Layers size={15}/>{label(budget)} 上下文</button>
         <span className="st-spacer"/>
         <button className="st-send" aria-label="发送" disabled={busy||!text.trim()} onClick={()=>send(text)}>{busy?<RotateCw size={17} className="st-spin"/>:<ArrowUp size={19}/>}</button>
       </div>
     </div>
-    {empty&&<div className="st-ideas">{questions.map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
-    <div className="st-warning">问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。</div>
+    {empty&&<div className="st-ideas">{(personal?ideas:questions).map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
+    <div className="st-warning">{personal?"私人对话不连接运维工具。消息和勾选的文本将发送给 DeepSeek。":"问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。"}</div>
   </div>;
-  return <main className={"st"+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(can("upload")&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
+  return <main className={"st"+(personal?" st-personal":"")+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(canUpload&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
     {side&&<><div className="st-scrim" onClick={()=>setSide(false)}/><aside>
       <div className="st-row st-brand"><img src="/logo.svg" alt=""/>税无遗策<span className="st-spacer"/><button aria-label="收起侧栏" onClick={()=>setSide(false)}><PanelLeft size={18}/></button></div>
+      {can("personal")&&<div className="st-modes" aria-label="选择工作空间">
+        <button disabled={busy} aria-pressed={!personal} onClick={()=>personal&&switchSpace()}><BriefcaseBusiness size={15}/>工作区</button>
+        <button disabled={busy} aria-pressed={personal} onClick={()=>!personal&&switchSpace()}><BookOpen size={15}/>私人办公区</button>
+      </div>}
       <button className="st-new" disabled={busy} onClick={fresh}><SquarePen size={17}/>新对话</button>
       <label className="st-search"><Search size={16}/><input placeholder="搜索对话" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      {personal?<><button disabled={busy} onClick={()=>panel("文件")}><FolderLock size={17}/>我的文件夹<span className="st-spacer"/><small>{up.length}</small></button>
+        <button disabled={busy} onClick={()=>openNote()}><NotebookPen size={17}/>新建笔记</button>
+        {quota}</>:<>
       <button onClick={()=>go("ops")}><Server size={17}/>运维中心</button>
       {can("users")&&<button onClick={()=>go("users")}><Users size={17}/>用户管理</button>}
       {can("usage")&&<button onClick={()=>go("usage")}><Activity size={17}/>用量分析</button>}
       {can("billing")&&<button disabled={busy} onClick={()=>panel("费用")}><CircleDollarSign size={17}/>余额与费用</button>}
-      <div className="st-caption"><History size={14}/>对话记录</div>
+      </>}
+      <div className="st-caption"><History size={14}/>{personal?"私人对话":"对话记录"}</div>
       <div className="st-history">{threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=><div key={t.id} className={t.id===thread?.id?"selected":""}>
         <button title={t.title} disabled={busy} onClick={()=>void run(async()=>{await load(t.id);setText("");setRefs([]);mobile();})}><span>{t.title}</span></button>
         <button aria-label="对话选项" disabled={busy} onClick={()=>{setEdit(t);panel("对话选项");}}><Ellipsis size={16}/></button>
@@ -181,20 +224,20 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
     <section className="st-main">
       <header className="st-row">
         {!side&&<button aria-label="打开侧栏" onClick={()=>setSide(true)}><PanelLeft size={19}/></button>}
-        <strong>{p.model==="deepseek-flash"?"DeepSeek Flash":p.model}</strong>
+        <strong>{personal?"私人办公区":p.model==="deepseek-flash"?"DeepSeek Flash":p.model}</strong>
         <span className="st-spacer"/>
-        <button disabled={busy} className={"st-access "+level} onClick={()=>panel("权限")}><ShieldCheck size={16}/>{levels[level][0]}<ChevronDown size={14}/></button>
+        {personal?<button disabled={busy} className="st-access" onClick={()=>panel("文件")}><FolderLock size={16}/>我的文件夹</button>:<button disabled={busy} className={"st-access "+level} onClick={()=>panel("权限")}><ShieldCheck size={16}/>{levels[level][0]}<ChevronDown size={14}/></button>}
         <button disabled={busy} aria-label="设置" onClick={()=>panel("设置")}><Settings2 size={19}/></button>
         <button disabled={busy} aria-label="新对话" onClick={fresh}><SquarePen size={18}/></button>
       </header>
-      {empty?<div className="st-empty"><img src="/logo.svg" alt=""/><h1>今天想处理什么？</h1>{composer}</div>:<>
+      {empty?<div className="st-empty">{personal?<div className="st-study-mark"><BookOpen size={26}/></div>:<img src="/logo.svg" alt=""/>}<h1>{personal?"今天想聊点什么？":"今天想处理什么？"}</h1>{composer}</div>:<>
         <div className="st-scroll"><div className="st-feed">
           {thread?.turns.map(r=><article key={r.id}>
             <div className="st-user">{r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
             <div className="st-assistant"><img src="/logo.svg" alt=""/><div>
               {!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
               <div className="st-answer">{formatAnswer(r.answer.text)}</div>
-              <div className="st-row st-meta"><button title="复制回答" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(r.answer.text);setNote("已复制");})}><Clipboard size={14}/></button>
+              <div className="st-row st-meta">{personal&&<button disabled={busy} title="保存为私人笔记" onClick={()=>openNote(r.question.slice(0,36),r.answer.text)}><NotebookPen size={15}/>保存笔记</button>}<button title="复制回答" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(r.answer.text);setNote("已复制");})}><Clipboard size={14}/></button>
                 <small>{date(r.at)}　{r.answer.usage.incoming+r.answer.usage.outgoing} tokens　{money(r.answer.usage)}　{r.included?"":"已排除上下文"}</small></div>
             </div></div>
           </article>)}
@@ -204,15 +247,15 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
     </section>
     {menu&&<div className="st-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)close();}}>
       <section role="dialog" aria-modal="true" aria-label={menu} className="st-modal">
-        <div className="st-row"><h2>{menu==="上下文"?"上下文管理器":menu}</h2><span className="st-spacer"/>{busy&&<RotateCw className="st-spin" size={16}/>}<button aria-label="关闭" disabled={busy} onClick={close}><X size={20}/></button></div>
+        <div className="st-row"><h2>{menu==="上下文"?"上下文管理器":personal&&menu==="文件"?"我的文件夹":menu}</h2><span className="st-spacer"/>{busy&&<RotateCw className="st-spin" size={16}/>}<button aria-label="关闭" disabled={busy} onClick={close}><X size={20}/></button></div>
         {alerts}
         <fieldset disabled={busy}>
         {menu==="设置"&&<>
           <div className="st-label">{p.username} · {p.owner?"主管理员":"管理员"}</div>
-          <button onClick={()=>panel("权限")}><ShieldCheck size={17}/>权限上限 · {levels[p.level][0]}</button>
+          {personal?<button onClick={()=>panel("文件")}><FolderLock size={17}/>我的文件夹</button>:<button onClick={()=>panel("权限")}><ShieldCheck size={17}/>权限上限 · {levels[p.level][0]}</button>}
           <button onClick={()=>panel("上下文")}><Layers size={17}/>上下文管理器</button>
           {can("billing")&&<button onClick={()=>panel("费用")}><CircleDollarSign size={17}/>DeepSeek 余额与费用</button>}
-          {p.owner&&<>
+          {p.owner&&!personal&&<>
             <button onClick={()=>panel("管理员")}><Users size={17}/>管理员账号与授权</button>
             <h3><KeyRound size={16}/> DeepSeek API Key</h3>
             <p>{keyInfo?.override?"运维专用":"平台默认"}　{keyInfo?.mask}。仅影响管理员 AI 对话，验证通过后生效。</p>
@@ -228,7 +271,7 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
           {!!status?.grant.until&&<p>授权至 {date(status.grant.until/1000)}，到期恢复只读。</p>}
         </>}
         {menu==="管理员"&&<>
-          <p>子管理员可使用 AI 和只读诊断。其余功能按需授权。只有主管理员可分配权限或更换 Key。</p>
+          <p>私人办公区默认关闭。勾选后，子账号拥有自己的私人对话和文件夹，与该账号的工作文件共用 2 GB。撤销权限会保留数据，重新授权后可继续使用。</p>
           {accounts.map(a=><button key={a.username} className="st-choice" onClick={()=>{setAccount(a);setCreating(false);setPwd("");setNote("");}}>
             <span>{a.username} · {levels[a.level][0]}{!a.active&&" · 已停用"}</span><Pencil size={15}/></button>)}
           <button onClick={()=>{setAccount(blank);setCreating(true);setPwd("");}}><Plus size={16}/>创建管理员</button>
@@ -256,20 +299,31 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
           <p>余额覆盖当前 Key 对应账户。用量仅统计本功能上线后的管理员 AI 请求，包含工具调用与历史 Key，按空闲及高峰单价给出范围。</p>
           <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noreferrer">查看官方计费规则 ↗</a>
         </>}
+        {menu==="笔记"&&personal&&<>
+          <input aria-label="笔记标题" placeholder="笔记标题" maxLength={120} value={noteTitle} onChange={e=>setNoteTitle(e.target.value)}/>
+          <textarea className="st-notebook" placeholder="写下想法、计划或学习要点…" rows={11} value={noteBody} onChange={e=>setNoteBody(e.target.value)}/>
+          <small>{copyNote?"编辑后另存为新文件，保留原件。":"笔记保存为 Markdown 文件。"}只有勾选引用后才会随消息发给模型。</small>
+          <button className="st-primary" disabled={!noteBody.trim()} onClick={()=>{
+            const name=(noteTitle.trim()||"未命名笔记").replace(/[\\/:*?"<>|]/g,"_").replace(/\.md$/i,"");
+            upload([new File([noteBody],name+"-"+Date.now().toString().slice(-7)+".md",{type:"text/markdown"})]);
+          }}>{copyNote?"另存副本":"保存到我的文件夹"}</button>
+        </>}
         {menu==="文件"&&<>
-          <p>单文件最大 500 MB。选择原文件可在 24 小时内续传。部署包只保存在私有目录，不自动解压或执行。勾选 UTF-8 文本可供下一轮只读分析，最多 5 个。</p>
-          {thread&&<div className="st-transfer"><small>个人空间（含待续传文件）　{sizeText(thread.usage)} / {sizeText(thread.quota)}</small><progress value={thread.usage} max={thread.quota}/></div>}
-          <button onClick={()=>pickFiles()}><Paperclip size={16}/>继续添加文件</button>
-          {thread?.uploads.map(u=><div className="st-row st-transfer" key={u.id}>
+          <p>{personal?"文件可在不同私人对话中引用。删除对话不会删除文件。勾选最多 5 个文本文件供下一条消息引用。单文件上限 500 MB。":"单文件最大 500 MB。选择原文件可在 24 小时内续传。部署包只保存在私有目录，不自动解压或执行。勾选 UTF-8 文本可供下一轮只读分析，最多 5 个。"}</p>
+          {quota}
+          <div className="st-row"><button onClick={()=>pickFiles()}><Paperclip size={16}/>继续添加文件</button>
+          {personal&&<button onClick={()=>openNote()}><NotebookPen size={16}/>新建笔记</button>}</div>
+          {personal&&<input placeholder="搜索文件和笔记" value={fileQuery} onChange={e=>setFileQuery(e.target.value)}/>}
+          {folder?.uploads.map(u=><div className="st-row st-transfer" key={u.id}>
             <div className="st-spacer"><b>{u.name}</b><small>{sizeText(u.received)} / {sizeText(u.size)}</small></div>
             <button onClick={()=>pickFiles(u.id)}>续传</button>
-            <button title="取消上传" onClick={()=>void run(async()=>{if(confirm("删除已上传的分片？")){await studio("transfers/"+u.id,undefined,"DELETE");await load(thread.id);}})}><Trash2 size={16}/></button>
+            <button title="取消上传" onClick={()=>void run(async()=>{if(confirm("删除已上传的分片？")){await studio("transfers/"+u.id,undefined,"DELETE");await refreshFiles();}})}><Trash2 size={16}/></button>
           </div>)}
-          {up.map(f=><div className="st-stored" key={f.id}><div className="st-row" key={f.id}><label className="st-spacer"><input type="checkbox" disabled={!f.readable||(!refs.includes(f.id)&&refs.length>=5)} checked={refs.includes(f.id)}
+          {up.filter(f=>!personal||f.name.toLowerCase().includes(fileQuery.toLowerCase())).map(f=><div className="st-stored" key={f.id}><div className="st-row" key={f.id}><label className="st-spacer"><input type="checkbox" disabled={!f.readable||(!refs.includes(f.id)&&refs.length>=5)} checked={refs.includes(f.id)}
             onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{sizeText(f.size)} · {f.readable?"可引用":"仅存储"}</small></span></label>
             <button title="下载" onClick={()=>void run(async()=>{const res=await studioFile("files/"+f.id);const a=document.createElement("a");a.href=URL.createObjectURL(await res.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);})}><Download size={16}/></button>
-            <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await load(thread!.id);}})}><Trash2 size={16}/></button></div>
-            <div className="st-row">{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
+            <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await refreshFiles();}})}><Trash2 size={16}/></button></div>
+            <div className="st-row">{personal&&f.readable&&<button onClick={()=>void run(async()=>{const r=await studioFile("files/"+f.id);openNote(f.name,await r.text(),true);})}><BookOpen size={14}/>打开文本</button>}{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
             {f.sha256&&<button title={f.sha256} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.sha256!);setNote("已复制 SHA-256");})}><Clipboard size={14}/>SHA-256</button>}</div>
           </div>)}
           <button className="st-primary" onClick={close}>完成</button>
@@ -277,7 +331,7 @@ export default function Studio({profile:p,go,logout}:{profile:Profile;go:(v:"use
         {menu==="对话选项"&&edit&&<>
           <input value={edit.title} maxLength={100} onChange={e=>setEdit({...edit,title:e.target.value})}/>
           <div className="st-row"><button className="st-primary" disabled={!edit.title.trim()} onClick={()=>void run(async()=>{await studio("threads/"+edit.id,{title:edit.title},"PATCH");await list();close();})}>保存标题</button>
-          <button onClick={()=>void run(async()=>{if(confirm("删除此对话及其服务器附件？此操作不可恢复。")){await studio("threads/"+edit.id,undefined,"DELETE");if(edit.id===thread?.id)fresh();await list();close();}})}><Trash2 size={15}/>删除对话</button></div>
+          <button onClick={()=>void run(async()=>{if(confirm(personal?"删除此次私人对话？私人文件夹内的资料会保留。":"删除此对话及其服务器附件？此操作不可恢复。")){await studio("threads/"+edit.id,undefined,"DELETE");if(edit.id===thread?.id)fresh();await list();close();}})}><Trash2 size={15}/>删除对话</button></div>
         </>}
         </fieldset>
       </section>
