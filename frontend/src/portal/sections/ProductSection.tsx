@@ -31,9 +31,9 @@ export function ProductSection() {
   return (
     <section className="portal-section portal-product" id="product">
       <header className="portal-section-head">
-        <p className="portal-kicker">产品实况</p>
-        <h2 className="portal-display">同一份档案，<em>四个视角</em></h2>
-        <p className="portal-section-sub">以下截图使用模拟企业数据。切换页面，查看各项测算的输入和结果。</p>
+        <p className="portal-kicker">平台演示</p>
+        <h2 className="portal-display">从信用记录到退税测算</h2>
+        <p className="portal-section-sub">以一家制造企业的模拟档案为例。选择页面查看明细，点击截图可放大。</p>
       </header>
       <div className="product-view">
         <div className="product-selector" role="group" aria-label="选择产品页面">

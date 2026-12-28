@@ -54,27 +54,18 @@ const FEATURES = [
 export function FeaturesSection() {
   return (
     <section className="portal-section portal-features" id="features">
-      <header className="portal-section-head portal-reveal">
-        <p className="portal-kicker">平台能力</p>
-        <h2 className="portal-display">
-          从政策条款到<em>退税测算</em>
-        </h2>
-        <p className="portal-section-sub">
-          选择一项任务，登录后进入对应功能。
-        </p>
-      </header>
+      <h2 className="portal-kicker">工具入口</h2>
 
       <div className="portal-feature-grid">
         {FEATURES.map((f) => {
           const Icon = f.icon;
           return (
-            <a href={`/?page=${f.route}`} className="portal-feature portal-reveal" key={f.name}>
+            <a href={`/?page=${f.route}`} className="portal-feature" title={f.desc} key={f.name}>
               <span className="portal-feature__icon">
                 <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
               </span>
               <h3>{f.name}</h3>
-              <p>{f.desc}</p>
-              <span className="portal-feature__page">进入{f.page}<ArrowUpRight size={15}/></span>
+              <ArrowUpRight size={15}/>
             </a>
           );
         })}

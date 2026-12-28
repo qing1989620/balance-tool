@@ -21,7 +21,7 @@ export function PortalNav({
   useEffect(() => {
     if (!menuOpen) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = window.requestAnimationFrame(() => menuRef.current?.focus());
+    const frame = window.requestAnimationFrame(() => document.querySelector<HTMLElement>("#portal-navbar-menu button")?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
@@ -67,7 +67,6 @@ export function PortalNav({
           className={`portal-navbar__nav${menuOpen ? " is-open" : ""}`}
           aria-label="官网章节"
         >
-          <a className="desk-mobile-link" href="/?page=forum">同业社区</a>
           {PORTAL_CHAPTERS.map((chapter, index) => (
             <button
               key={chapter.id}
@@ -83,10 +82,11 @@ export function PortalNav({
               {chapter.label}
             </button>
           ))}
+          <a className="desk-nav-link" href="/?page=daily">财税日报</a>
+          <a href="/?page=forum">同业社区</a>
         </nav>
 
         <div className="portal-navbar__actions">
-          <a className="desk-nav-link" href="/?page=daily">财税日报</a>
           <a
             href={portalAppHref(authenticated)}
             className="portal-button portal-button--nav"
