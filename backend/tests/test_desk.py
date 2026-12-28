@@ -55,7 +55,10 @@ def test_reader_rejects_foreign_links_and_hidden_scripts():
 
 def sample(ch, day, known):
     return [dict(title="增值税留抵退税说明", url="https://szs.mof.gov.cn/example.htm",
-                 category=ch[1],publisher=ch[0],published=day,excerpt="案例中的资料。"*30)], True
+                 category=ch[1],publisher=ch[0],published=day,excerpt="案例中的资料。"*30)] + [
+        dict(title=f"税务新闻{i}",url=f"https://szs.mof.gov.cn/{i}.htm",category=ch[1],
+             publisher=ch[0], published=day-timedelta(days=8+i//2),excerpt="公开材料"*16)
+        for i in range(190)], True
 
 
 def test_daily_dedupe_dates_and_archive(setup):
@@ -65,15 +68,32 @@ def test_daily_dedupe_dates_and_archive(setup):
         publish(db,d,sample,False)
         assert publish(db,d,sample,False) == "当期已发布"
         publish(db,d+timedelta(days=1),sample,False)
-        assert db.query(Source).count() == 1
-        assert db.query(Issue).count() == 2
+        assert db.query(Source).count() == 191
+        assert db.query(Issue).count() == 9
         assert len(reader.related(db, "留抵退税怎么办")) == 1
         with pytest.raises(RuntimeError):
             publish(db,d+timedelta(days=2),lambda *args:([],False),False)
     assert c.get("/reader/daily").json()["issue"]["added"] == 0
-    assert c.get("/reader/daily?day=2026-12-25").json()["issue"]["added"] == 1
+    assert c.get("/reader/daily?day=2026-12-25").json()["issue"]["added"] == 191
     assert c.get("/reader/archive?q=增值税").json()["items"][0]["title"] == "增值税留抵退税说明"
+    dates = c.get("/reader/daily").json()["dates"]
+    assert len(dates) == 9
+    unique = set()
+    for day in dates[1:]:
+        items = c.get("/reader/daily?day="+day).json()["issue"]["articles"]
+        assert len(items) == len({r["title"] for r in items}) == 22
+        assert all(r["published"] <= day for r in items)
+        unique.update(r["url"] for r in items)
+    assert len(unique) == 176
     assert not c.get("/reader/archive?q=%25").json()["items"]
+
+
+def test_short_edition_never_published(setup):
+    _, _, session = setup
+    with session() as db:
+        with pytest.raises(RuntimeError, match="候选仅"):
+            publish(db,date(2026,12,25),lambda *args:(sample(*args)[0][:19],True),False)
+        assert db.query(Issue).count() == 0
 
 
 def test_forum_access_lifecycle_and_moderation(setup):
