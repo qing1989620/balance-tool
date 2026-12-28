@@ -69,16 +69,16 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
         <span>
           联系邮箱：<a className="portal-mail" href="mailto:19896209412@163.com">19896209412@163.com</a>
         </span>
-        <span>
-          <a
-            className="portal-mail"
-            href="https://beian.miit.gov.cn/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            湘ICP备2026061320号-1
-          </a>
-        </span>
+      </div>
+      <div className="portal-filings" aria-label="网站备案">
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
+          湘ICP备2026061320号-1
+        </a>
+        <a href="https://beian.mps.gov.cn/#/query/webSearch?code=43018102000777"
+          target="_blank" rel="noopener noreferrer">
+          <img src="/beian-icon.png" width="18" height="20" alt="公安备案图标"/>
+          湘公网安备43018102000777号
+        </a>
       </div>
     </footer>
   );

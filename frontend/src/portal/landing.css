@@ -136,7 +136,10 @@
 .portal-footer__cta p {font-size:14px;color:#c6ddd5}
 .portal-page .portal-footer__cta a {background:#fff;color:var(--pine);margin-left:auto}
 .portal-footer__meta {display:flex;gap:15px 30px;justify-content:space-between;flex-wrap:wrap;padding:28px 0;border-top:1px solid #ffffff38;color:#d4e5df;font-size:13px}
-.portal-footer__meta a:hover {text-decoration:underline}
+.portal-footer__meta a:hover,.portal-filings a:hover {text-decoration:underline;text-underline-offset:4px}
+.portal-filings {width:var(--measure);margin:auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 28px;border-top:1px solid #ffffff25;padding:10px 0 16px;color:#d4e5df;font-size:13px}
+.portal-filings a {display:inline-flex;align-items:center;gap:6px;min-height:38px;white-space:nowrap}
+.portal-filings img {flex:none}
 @media(min-width:1200px){
  .fp-photo img {left:4%;mask-image:linear-gradient(90deg,transparent,#000 16%)}
 }
