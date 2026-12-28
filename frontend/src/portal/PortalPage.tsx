@@ -213,7 +213,7 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
         <div className="portal-band" data-band="hero" ref={setSectionRef("hero")}>
           <HeroSection
             authenticated={authenticated}
-            onExplore={() => scrollToChapter(1)}
+            onExplore={() => scrollToChapter(3)}
           />
         </div>
         <NewsIndex mode="home"/>

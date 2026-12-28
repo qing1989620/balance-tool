@@ -113,7 +113,7 @@ export default function Forum(){
         <nav className="forum-tabs">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i}
           onClick={()=>{if(tab!==i){setList(undefined);setTab(i);setOffset(0)}}}>{t}</button>)}</nav>
         <form className="desk-search" onSubmit={e=>{e.preventDefault();setOffset(0);setQuery(input.trim());setVersion(v=>v+1)}}>
-          <Search/><input type="search" aria-label="搜索讨论" maxLength={80} value={input} onChange={e=>setInput(e.target.value)} placeholder="搜索标题或正文"/><button>搜索</button>
+          <Search/><input type="search" aria-label="搜索讨论" maxLength={80} value={input} onChange={e=>setInput(e.target.value)} placeholder="搜索标题或正文"/>{query&&<button type="button" aria-label="清除搜索" onClick={()=>{setQuery("");setInput("");setOffset(0)}}><X/></button>}<button>搜索</button>
         </form>
       </>}
       {error && <p role="alert">{error} <button onClick={()=>setVersion(v=>v+1)}>重试</button></p>}
@@ -137,10 +137,15 @@ export default function Forum(){
       </>}
     </div>
     <aside className="forum-side">
+      <h3>在这里，你是</h3>
+      <div className="pen-name"><span aria-hidden="true">{list?.author.slice(-2)||"同"}</span>{list?.author||"社区读者"}</div>
       <h3>发言前请留意</h3>
-      <p>{list?.author?"你的社区化名为 "+list.author+"。":"社区使用固定化名。"}登录用户都能看到公开发言。</p>
+      <p>帖子和回复均显示社区化名，登录用户可见。</p>
       <p>隐去姓名、税号、电话和账户信息。提问时交代地区、期间与办理进度。</p>
       <p>经验不能代替政策依据。发现广告、冒充官方或隐私泄露，请举报。</p>
+      <h3>按话题查讨论</h3>
+      <div className="forum-keywords">{["留抵退税","信用修复","申报更正","个税汇算","发票"].map(t=>
+        <button key={t} onClick={()=>{if(pid)open("");setInput(t);setQuery(t);setOffset(0);setTab(0);document.querySelector(".forum-top")?.scrollIntoView()}}>{t}</button>)}</div>
       <h3>从原文开始</h3><a href="/?page=daily">选读日报并引用原文 →</a>
       <a href="/?page=qa">请政策助手查找依据 →</a>
     </aside></div>

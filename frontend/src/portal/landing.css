@@ -8,7 +8,7 @@
   background:radial-gradient(ellipse at 82% 48%, #185d52 0%, transparent 54%),linear-gradient(122deg,#092927,#073734 60%,#072825);
 }
 .portal-page .portal-navbar__bar {
-  max-width:1170px; background:#092e2de8; border:1px solid #b5dacc2e; border-radius:18px;
+  max-width:1170px; background:#092e2de8; border:1px solid #b5dacc2e; border-radius:7px;
   padding:9px 10px 9px 20px; box-shadow:0 8px 30px #051f2014;
 }
 .portal-page .portal-brand__name {font-size:18px;letter-spacing:.05em}
@@ -40,16 +40,16 @@
 .hero-editorial small {color:#b7d1ca;font-size:13px}
 .score-preview {
   justify-self:end;width:min(100%,455px);position:relative;isolation:isolate;background:#fafaf4;color:#173f36;
-  box-shadow:0 28px 62px -18px #021818a8,0 0 0 8px #c7efdf12,0 0 0 9px #cef3ed2e;
-  padding:20px 30px 23px;border-radius:26px;font-variant-numeric:tabular-nums;
+  box-shadow:0 26px 60px -24px #031c1ba8,6px 6px 0 #b4c8b8,12px 12px 0 #62877d;
+  padding:20px 30px 23px;border-radius:5px;font-variant-numeric:tabular-nums;
 }
 .score-preview header,.dial-control label {justify-content:space-between}
 .score-preview header {border-bottom:1px solid #14362d1a;padding-bottom:10px}
 .score-preview header strong {font-size:17px}
 .score-preview header button {font-size:13px;color:#32675d}
 .score-preview header button:hover {color:#06231c;text-decoration:underline}
-.score-dial {width:100%;display:block;max-width:370px;margin:12px auto}
-.dial-control {background:#ebf1ea;padding:14px 20px;border-radius:15px;font-size:14px}
+.score-dial {width:100%;display:block;max-width:322px;margin:10px auto}
+.dial-control {background:#ebf1ea;padding:14px 20px;border-radius:3px;font-size:14px}
 .dial-control b {font-size:17px;color:#006352}
 .dial-control input {display:block;width:100%;height:31px;cursor:ew-resize;accent-color:#057160;margin:4px 0}
 .dial-control output {color:#4c635b;font-size:13px}
@@ -160,3 +160,16 @@ body:has(.product-dialog[open]) {overflow:hidden}
 @media(max-width:900px){.portal-page .desk-mobile-link{display:block;padding:12px}.portal-page .desk-nav-link{padding:7px;font-size:13px}}
 @media(max-width:390px){.portal-page .portal-navbar__bar{gap:2px;padding-inline:8px}.portal-page .portal-navbar__actions{gap:1px}.portal-page .portal-brand{gap:4px}.portal-page .portal-button--nav svg{display:none}.portal-page .portal-button--nav{font-size:12px;padding-inline:10px}}
 @media(max-width:340px){.portal-page .portal-brand__img{display:none}}
+
+
+.score-preview #score-gain {accent-color:#b17017}
+.score-preview label[for=score-gain] b {color:#98590c}
+.score-preview .dial-control output {display:block;border-top:1px solid #ccd9cd;margin-top:6px;padding-top:9px;font-variant-numeric:tabular-nums}
+.portal-page .finance-hero .portal-button--primary {border-radius:6px}
+.portal-page .hero-editorial h1 {letter-spacing:.025em}
+@media(max-width:740px){
+  .portal-page .finance-hero {padding-bottom:54px}
+  .score-preview {margin-right:6px;max-width:calc(100% - 6px)}
+  .dial-control {padding:10px}
+  .score-preview .dial-control output {font-size:12px}
+}
