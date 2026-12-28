@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from agents import tax_qa
+from app.api.v1.reader import brief, related
 from app.api.auth_deps import CurrentUser
 from app.api.deps import Deps
 from app.core import points
@@ -129,7 +130,9 @@ def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]
         )
 
     try:
-        answer, usage = tax_qa.answer_with_usage(deps, req.question)
+        matches = related(db, req.question)
+        context = [dict(brief(item), summary=item.excerpt[:620]) for item in matches]
+        answer, usage = tax_qa.answer_with_usage(deps, req.question, references=context)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"问答失败：{exc}") from exc
 
@@ -137,6 +140,7 @@ def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]
     if usage.get("cost_cny", 0) > 0:
         points.charge_qa(db, user.id, float(usage["cost_cny"]), ref=usage.get("status"))
     body = answer.model_dump(mode="json")
+    body["references"] = [brief(item) for item in matches]
     body["points"] = points.get_points_info(db, user.id).balance
     return body
 

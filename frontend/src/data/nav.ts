@@ -8,6 +8,7 @@
  * 「政」「政」「政」这种首字完全无法区分是哪一页。
  */
 import {
+  Newspaper, MessagesSquare,
   BarChart3,
   BookOpen,
   CalendarClock,
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 
 export type PageKey =
-  | "dashboard" | "gallery" | "timeline" | "graph" | "models" | "credit" | "refund"
+  | "daily" | "forum" | "dashboard" | "gallery" | "timeline" | "graph" | "models" | "credit" | "refund"
   | "decision" | "qa" | "cportal" | "household" | "audit" | "login" | "econ"
   | "policy" | "report" | "reports";
 
@@ -47,6 +48,8 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "个人",
     items: [
       { key: "cportal", label: "我的工作台", icon: UserCheck },
+      { key: "daily", label: "财税日报", icon: Newspaper },
+      { key: "forum", label: "同业社区", icon: MessagesSquare },
       { key: "household", label: "家庭联合优化", icon: Users },
     ],
   },

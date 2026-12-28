@@ -73,7 +73,7 @@ def get_current_admin(user: CurrentUser, request: Request, db: Annotated[Session
     permissions = authority(user, db)
     endpoint = request.scope["route"].path.split("/admin/")[-1].split("/")[0]
     if endpoint not in ("ops", "studio"):
-        required = "users" if endpoint in ("overview", "users") else "usage" if endpoint == "usage" else None
+        required = "users" if endpoint in ("overview", "users", "forum") else "usage" if endpoint == "usage" else None
         if not required or required not in permissions["rights"]:
             raise HTTPException(403, "当前账号无此管理权限")
     return user

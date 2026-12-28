@@ -237,6 +237,13 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
 const post = <T>(path: string, body: unknown, options?: RequestOptions) =>
   request<T>(path, { ...options, method: "POST", body: JSON.stringify(body) });
 
+export function desk<T>(path: string, body?: unknown) {
+  return request<T>(path, {
+    ...(path.startsWith("/admin/") ? { authToken:getAdminToken() } : {}),
+    ...(body !== undefined ? { method:"POST",body:JSON.stringify(body) } : {}),
+  });
+}
+
 export function studio<T>(path:string,body?:unknown,method=body===undefined?"GET":"POST"){
   return request<T>("/admin/studio/"+path,{method,authToken:getAdminToken(),timeoutMs:110000,
     body:body===undefined?undefined:JSON.stringify(body)});

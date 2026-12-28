@@ -1,0 +1,113 @@
+from datetime import date, timedelta
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event, select
+from sqlalchemy.orm import sessionmaker
+
+from app.api.auth_deps import get_current_admin, get_current_user
+from app.api.v1 import forum, reader
+from app.core.db import Base, get_db
+from app.daily import ArticleText, CHANNELS, listings, publish
+from app.models.desk import Issue, Post, Source
+from app.models.user import User
+
+
+@pytest.fixture()
+def setup(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'desk.db'}", connect_args={"check_same_thread": False})
+    event.listen(engine, "connect", lambda c, _: c.execute("PRAGMA foreign_keys=ON"))
+    Base.metadata.create_all(engine)
+    session = sessionmaker(engine, expire_on_commit=False)
+    with session.begin() as db:
+        for name in ("alpha", "bravo", "reviewer"):
+            db.add(User(id=name, username=name, display_name="private", password_hash="disabled"))
+    api = FastAPI()
+    api.include_router(reader.router)
+    api.include_router(forum.router)
+
+    def database():
+        with session() as db:
+            yield db
+
+    api.dependency_overrides[get_db] = database
+    client = TestClient(api)
+
+    def login(name):
+        with session() as db:
+            user = db.get(User, name)
+        api.dependency_overrides[get_current_user] = lambda: user
+
+    yield client, login, session
+    engine.dispose()
+
+
+def test_reader_rejects_foreign_links_and_hidden_scripts():
+    page = '<a title="退税流程说明" href="./202612/t1.htm">新闻</a><span>2026-12-20</span>'
+    for target in ("https://example.org/test.htm", "javascript:alert(1)", "//127.0.0.1/a.html"):
+        assert not list(listings(page.replace("./202612/t1.htm", target), CHANNELS[0], date(2026,12,21)))
+    assert not list(listings(page, CHANNELS[0], date(2026,12,19)))
+    assert len(list(listings(page, CHANNELS[0], date(2026,12,21)))) == 1
+    body = ArticleText().extract('<div class="my_doccontent"><script>hidden</script>'+ "正文"*25 +'</div>导航')
+    assert body == "正文"*25
+
+
+def sample(ch, day, known):
+    return [dict(title="增值税留抵退税说明", url="https://szs.mof.gov.cn/example.htm",
+                 category=ch[1],publisher=ch[0],published=day,excerpt="案例中的资料。"*30)], True
+
+
+def test_daily_dedupe_dates_and_archive(setup):
+    c, _, session = setup
+    d = date(2026,12,25)
+    with session() as db:
+        publish(db,d,sample,False)
+        assert publish(db,d,sample,False) == "当期已发布"
+        publish(db,d+timedelta(days=1),sample,False)
+        assert db.query(Source).count() == 1
+        assert db.query(Issue).count() == 2
+        assert len(reader.related(db, "留抵退税怎么办")) == 1
+        with pytest.raises(RuntimeError):
+            publish(db,d+timedelta(days=2),lambda *args:([],False),False)
+    assert c.get("/reader/daily").json()["issue"]["added"] == 0
+    assert c.get("/reader/daily?day=2026-12-25").json()["issue"]["added"] == 1
+    assert c.get("/reader/archive?q=增值税").json()["items"][0]["title"] == "增值税留抵退税说明"
+    assert not c.get("/reader/archive?q=%25").json()["items"]
+
+
+def test_forum_access_lifecycle_and_moderation(setup):
+    c, login, session = setup
+    assert c.get("/forum").status_code == 401
+    login("alpha")
+    assert c.get("/admin/forum").status_code == 403
+    assert c.post("/forum", json={"title":"怎么核实信息","body":"请联系我 13800000000"}).status_code == 400
+    payload = {"title":"留抵退税操作问题","body":"补齐资料后下一步怎么走？"}
+    pid = c.post("/forum",json=payload).json()["id"]
+    assert c.post("/forum",json=payload).status_code == 409
+    login("bravo")
+    view = c.get("/forum/"+pid)
+    assert "private" not in view.text and "alpha" not in view.text
+    for action in ["resolve","delete"]:
+        assert c.post("/forum/"+pid+"/"+action).status_code == 403
+    reply = c.post("/forum",json={"body":"核对提交记录","parent":pid}).json()["id"]
+    for kind in ["helpful","bookmark","report"]:
+        for _ in range(2):
+            assert c.post("/forum/"+pid+"/react",json={"kind":kind,"reason":"待核实"}).status_code == 200
+    assert c.get("/forum?scope=saved").json()["items"][0]["helpful"] == 1
+    login("alpha")
+    assert c.post("/forum/"+pid+"/resolve").is_success
+    assert not c.get("/forum?scope=open").json()["items"]
+    with session() as db:
+        assert not reader.related(db, "留抵退税")
+        admin = db.get(User,"reviewer")
+    c.app.dependency_overrides[get_current_admin] = lambda:admin
+    assert len(c.get("/admin/forum").json()["items"]) == 1
+    assert c.post("/admin/forum/"+pid+"/hide").is_success
+    assert c.get("/forum/"+pid).status_code == 404
+    assert c.post("/forum/"+reply+"/react",json={"kind":"helpful"}).status_code == 404
+    assert c.post("/admin/forum/"+pid+"/restore").is_success
+    assert c.get("/forum/"+pid).json()["post"]["replies"] == 1
+    assert c.post("/forum/"+pid+"/delete").is_success
+    with session() as db:
+        assert not db.scalar(select(Post))

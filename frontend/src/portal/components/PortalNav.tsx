@@ -67,6 +67,7 @@ export function PortalNav({
           className={`portal-navbar__nav${menuOpen ? " is-open" : ""}`}
           aria-label="官网章节"
         >
+          <a className="desk-mobile-link" href="/?page=forum">同业社区</a>
           {PORTAL_CHAPTERS.map((chapter, index) => (
             <button
               key={chapter.id}
@@ -85,6 +86,7 @@ export function PortalNav({
         </nav>
 
         <div className="portal-navbar__actions">
+          <a className="desk-nav-link" href="/?page=daily">财税日报</a>
           <a
             href={portalAppHref(authenticated)}
             className="portal-button portal-button--nav"

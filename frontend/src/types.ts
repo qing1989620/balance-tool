@@ -407,6 +407,7 @@ export interface Citation {
 }
 
 export interface TaxAnswer {
+  references?: {title:string; url:string; category:string; publisher:string; published:string}[];
   conclusion: string;
   basis: Citation[];
   caveats: string[];

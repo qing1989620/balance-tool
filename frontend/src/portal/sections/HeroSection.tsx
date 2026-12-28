@@ -53,6 +53,7 @@ export function HeroSection({authenticated, onExplore}: { authenticated: boolean
           <button type="button" onClick={onExplore}>了解平台<ArrowDown size={16}/></button>
         </div>
         <small><ShieldCheck size={16}/>示例不保存，测算结果仅供复核</small>
+        <a className="discuss-link" href="/?page=forum">同业社区　·　向同行提问 <ArrowRight size={15}/></a>
       </div>
       <ScorePreview/>
     </section>

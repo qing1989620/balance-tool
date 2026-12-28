@@ -1,0 +1,33 @@
+.newsindex {color:#173d34;min-width:0}
+.ni-home {padding:46px max(6%,calc((100% - 1100px)/2));background:#faf7ee;border-bottom:1px solid #d5ddcd}
+.newsindex header,.newsindex header a,.newsline {display:flex;align-items:center;gap:12px}
+.newsindex header {justify-content:space-between;padding-bottom:12px;border-bottom:3px double #264e40}
+.newsindex h2 {font:800 30px/1.35 "Songti SC","SimSun",serif;letter-spacing:.12em;color:#12382e;margin:0}
+.newsindex a,.newsline {font-size:14px;color:inherit;text-decoration:none}
+.newsindex>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:22px}
+.newsindex>div a {display:flex;flex-direction:column;gap:8px;padding-inline:24px;border-left:1px solid #b7c8bd}
+.newsindex>div a:first-child {padding-left:0;border:none}
+.newsindex small,.newsline b {font-weight:650;color:#a84b29;font-size:13px}
+.newsindex strong {font:700 20px/1.5 "Songti SC","SimSun",serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.newsindex a:hover strong,.newsline:hover span {text-decoration:underline;text-underline-offset:3px}
+.newsindex span {color:#435e54;font-size:14px;line-height:1.8;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.newsline {margin:16px 0 0;background:#fcf8ed;color:#203d35;padding:12px 18px;border-block:1px solid #e3decd}
+.newsline span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.newsline b,.newsline time,.newsline svg {flex:none}
+.newsline time {font-size:12px}
+.newsline svg {margin-left:auto}
+.ni-discussion {margin-top:22px}
+.ni-discussion h2 {font-size:19px;letter-spacing:0}
+.ni-discussion header a {font-size:13px}
+.ni-discussion>div {display:block;margin-top:0}
+.ni-discussion>div a {border:none;border-bottom:1px solid #dce6e1;padding:16px 0;gap:6px}
+.ni-discussion span {font-size:13px;color:#1a6654}
+.ni-discussion strong {font-size:17px}
+@media(max-width:720px){
+  .ni-home>div {display:block;margin-top:0}
+  .ni-home>div a {padding:16px 0;border:none;border-bottom:1px solid #dcdace}
+  .ni-home h2 {font-size:24px}
+  .ni-home strong {font-size:18px}
+  .newsline {padding:10px;gap:6px;font-size:13px}
+  .newsline time {display:none}
+}

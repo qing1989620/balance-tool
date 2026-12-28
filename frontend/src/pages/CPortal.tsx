@@ -1,3 +1,4 @@
+import NewsIndex from "../components/NewsIndex";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { api, errText, type QaPointsDto } from "../api";
 import type {
@@ -150,6 +151,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
           {dirty ? "修改待保存" : savedAt ? "已保存 " + savedAt : ready ? "档案已载入" : error ? "读取失败" : "正在读取档案"}
         </div>
       </header>
+      <NewsIndex mode="personal"/>
       <nav className="account-switch" aria-label="个人工作台功能">
         {SECTIONS.map(({label, icon: Icon}, index) => (
           <button key={label} type="button" aria-pressed={index === section} onClick={() => { setSection(index); if (index === 2) setEmailMounted(true); }}>

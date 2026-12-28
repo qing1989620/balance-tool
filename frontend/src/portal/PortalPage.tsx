@@ -1,3 +1,4 @@
+import NewsIndex from "../components/NewsIndex";
 import { useCallback, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { PortalNav } from "./components/PortalNav";
@@ -215,6 +216,7 @@ export default function PortalPage({ authenticated }: { authenticated: boolean }
             onExplore={() => scrollToChapter(1)}
           />
         </div>
+        <NewsIndex mode="home"/>
         <div className="portal-band" data-band="features" ref={setSectionRef("features")}>
           <DecorStage className="decor-stage--features" blend="multiply">
             <ChartRise />

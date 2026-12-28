@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter
+from app.api.v1 import reader, forum
 
 from app.api.v1 import (admin, analysis, audit, auth, credit, decision, econ, employer,
                         materials, me, ocr, ops, qa, refund, reports, studio, system)
 
 api_router = APIRouter()
+api_router.include_router(reader.router)
+api_router.include_router(forum.router)
 api_router.include_router(system.router)
 api_router.include_router(admin.router)
 api_router.include_router(ops.router)

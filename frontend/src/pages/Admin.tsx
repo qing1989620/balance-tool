@@ -1,3 +1,4 @@
+import ForumReview from "./ForumReview";
 import Studio, {type Profile} from "./Studio";
 import {studio} from "../api";
 import AdminOps from "./AdminOps";
@@ -321,6 +322,7 @@ export default function Admin() {
       {notice ? <div className="callout good admin-alert">{notice}</div> : null}
 
       {view==="ops" ? <AdminOps/> : <>
+      {view==="users" && profile.rights.includes("users") && <ForumReview/>}
       <section className="admin-metrics">
         {metrics.map((item) => (
           <div className="card admin-metric" key={item.label}>
@@ -346,7 +348,8 @@ export default function Admin() {
           {[
             { label: "LLM 问答调用", value: usage?.by_kind?.llm_qa?.calls ?? 0, sub: "真实提问次数" },
             { label: "LLM 测算调用", value: usage?.by_kind?.llm_calc?.calls ?? 0, sub: "企业测算解释" },
-            { label: "LLM 成本", value: `¥${((usage?.by_kind?.llm_qa?.cost_cny ?? 0) + (usage?.by_kind?.llm_calc?.cost_cny ?? 0)).toFixed(2)}`, sub: "按 tokens 估算" },
+            { label: "日报分析", value: usage?.by_kind?.llm_daily?.calls ?? 0, sub: "费用估算 ¥" + (usage?.by_kind?.llm_daily?.cost_cny ?? 0).toFixed(4) },
+            { label: "LLM 成本", value: `¥${((usage?.by_kind?.llm_qa?.cost_cny ?? 0) + (usage?.by_kind?.llm_calc?.cost_cny ?? 0) + (usage?.by_kind?.llm_daily?.cost_cny ?? 0)).toFixed(2)}`, sub: "按 tokens 估算" },
             { label: "邮件发送", value: usage?.by_kind?.email?.calls ?? 0, sub: "验证码与通知" },
             { label: "短信发送", value: usage?.by_kind?.sms?.calls ?? 0, sub: "验证码登录" },
           ].map((item) => (

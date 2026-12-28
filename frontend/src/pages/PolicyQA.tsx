@@ -47,7 +47,7 @@ export default function PolicyQA() {
   const [notes, setNotes] = useState<QaNoteDto[]>([]);
   const [points, setPoints] = useState<QaPointsDto | null>(null);
   const [claimingPoints, setClaimingPoints] = useState(false);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => new URLSearchParams(location.search).get("ask")?.slice(0,400) ?? "");
   const [loading, setLoading] = useState(false);
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState("");
@@ -388,6 +388,12 @@ export default function PolicyQA() {
                   <div className="qa-bubble bot">
                     <p className="qa-answer">{m.answer?.conclusion ?? m.text}</p>
 
+                    {m.answer?.references?.length ? (
+                      <details className="qa-fold" open>
+                        <summary>日报资料库 · 延伸阅读（非判定依据）</summary>
+                        {m.answer.references.map(r => <p key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a><br/><small>{r.publisher}　{r.published}　{r.category}</small></p>)}
+                      </details>
+                    ) : null}
                     {m.answer?.basis.length ? (
                       <details className="qa-fold">
                         <summary>

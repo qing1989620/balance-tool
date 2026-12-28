@@ -18,6 +18,8 @@ const PolicyGraph = lazy(() => import("./pages/PolicyGraph"));
 const Reports = lazy(() => import("./pages/Reports"));
 const ModelLab = lazy(() => import("./pages/ModelLab"));
 const EconLab = lazy(() => import("./pages/EconLab"));
+const Daily = lazy(() => import("./pages/Daily"));
+const Forum = lazy(() => import("./pages/Forum"));
 const Login = lazy(() => import("./pages/Login"));
 const CPortal = lazy(() => import("./pages/CPortal"));
 const PolicyDetail = lazy(() => import("./pages/PolicyDetail"));
@@ -199,7 +201,7 @@ function Workspace() {
   const navigate = (next: PageKey, params?: Record<string, string>, replace = false) => {
     const url = new URL(location.href);
     url.hash = "";
-    for (const key of ["view","id","demo"]) url.searchParams.delete(key);
+    for (const key of ["view","id","demo","source","day","thread","ask"]) url.searchParams.delete(key);
     url.searchParams.set("page", next);
     if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
     if (url.href !== location.href) {
@@ -255,6 +257,7 @@ function Workspace() {
     );
   }
 
+  if (!user && page === "daily") return <Suspense fallback={pending()}><Daily guest /></Suspense>;
   if (!user) {
     return (
       <div className="gate">
@@ -338,13 +341,15 @@ function Workspace() {
               ) : (
                 <Reports profile={profile} />
               ))}
+            {page === "daily" && <Daily />}
+            {page === "forum" && <Forum />}
             {page === "qa" && <PolicyQA />}
             {page === "cportal" && <CPortal displayName={user.display_name} />}
 
             {page === "dashboard" && <StackCarousel onOpen={(id) => navigate("policy", { id })} />}
           </Suspense>
           {/* 免责声明与数字同屏：判断资格、算金额的页面最容易被截屏转发 */}
-          <Disclaimer />
+          {page !== "forum" && page !== "daily" && <Disclaimer />}
         </div>
       </main>
     </div>
