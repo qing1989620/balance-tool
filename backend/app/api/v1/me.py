@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth_deps import CurrentUser
@@ -60,7 +61,15 @@ def _get_or_create_profile(db: Session, user_id: str) -> UserProfile:
     if profile is None:
         profile = UserProfile(user_id=user_id)
         db.add(profile)
-        db.commit()
+        # 首次打开工作台时，档案、扣除和养老金接口可能同时建档。
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            existing = db.get(UserProfile, user_id)
+            if existing is None:
+                raise
+            return existing
         db.refresh(profile)
     return profile
 

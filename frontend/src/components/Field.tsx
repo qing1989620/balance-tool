@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, cloneElement, type ReactElement, type ReactNode } from "react";
 
 export function Field({
   label,
@@ -7,13 +7,14 @@ export function Field({
 }: {
   label: string;
   hint?: string;
-  children: ReactNode;
+  children: ReactElement<{ id?: string; "aria-describedby"?: string }>;
 }) {
+  const id = useId();
   return (
     <div className="field">
-      <label>{label}</label>
-      {children}
-      {hint ? <span className="hint">{hint}</span> : null}
+      <label htmlFor={id}>{label}</label>
+      {cloneElement(children, { id, "aria-describedby": hint ? id + "-hint" : undefined })}
+      {hint ? <span id={id + "-hint"} className="hint">{hint}</span> : null}
     </div>
   );
 }

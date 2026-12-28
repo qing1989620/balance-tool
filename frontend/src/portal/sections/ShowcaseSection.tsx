@@ -1,10 +1,10 @@
 /**
- * 政策底座：横向滚动 + 滚动吸附（清单 06）。
+ * 政策依据：横向滚动 + 滚动吸附（清单 06）。
  *
  * 展示的是政策长廊里真实的七条政策（配图就是官方页面截图），
  * 跑马灯滚的是全量 29 份语料的真实标题——不做假数据装饰。
  */
-import { HorizontalScroll, Marquee } from "../../motion";
+import { Marquee } from "../../motion";
 import { POLICIES } from "../../data/policies";
 import { FEATURED_POLICY_IDS, POLICY_MEDIA } from "../../data/policyMedia";
 
@@ -17,18 +17,18 @@ export function ShowcaseSection() {
   return (
     <section className="portal-section portal-showcase" id="showcase">
       <header className="portal-section-head portal-reveal">
-        <p className="portal-kicker">政策底座</p>
+        <p className="portal-kicker">政策依据</p>
         <h2 className="portal-display">
-          推演的每一句话，都<em>能翻回原文</em>
+          沿着测算依据，<em>查阅政策原文</em>
         </h2>
         <p className="portal-section-sub">
-          横向拖动查看重点政策；配图为官方页面真实截图，点击进入政策解读。
+          横向浏览重点政策，选择文件后登录查看解读与原文出处。
         </p>
       </header>
 
-      <HorizontalScroll className="portal-hscroll">
+      <div className="policy-shelf" tabIndex={0} role="region" aria-label="重点政策">
         {featured.map((p, i) => (
-          <article className="portal-policy-card portal-reveal" key={p.id}>
+          <a href={`/?page=policy&id=${encodeURIComponent(p.id)}`} className="portal-policy-card portal-reveal" key={p.id}>
             <div className="portal-policy-card__shot">
               <img
                 src={POLICY_MEDIA[p.id]?.image ?? `/policies/${p.id}.jpg`}
@@ -43,13 +43,13 @@ export function ShowcaseSection() {
               <h3>{p.title}</h3>
               <p className="portal-policy-card__doc">{p.docNo}</p>
             </div>
-          </article>
+          </a>
         ))}
         <div className="portal-policy-more portal-reveal">
           <strong>{POLICIES.length}</strong>
-          <span>条重点政策从 29 份语料原文中挑出，每天自动比对变化，只报警不改规则库。</span>
+          <span>条政策解读，覆盖个人与企业常用场景。</span>
         </div>
-      </HorizontalScroll>
+      </div>
 
       <div className="portal-showcase-marquee portal-reveal">
         <Marquee items={titles} speed={80} />

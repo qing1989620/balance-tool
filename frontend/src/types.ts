@@ -445,7 +445,10 @@ export const emptyProfile = (): Profile => ({
 /** 用户是否已经填过任何能影响结果的信息。 */
 export function isProfileFilled(p: Profile): boolean {
   return Boolean(
-    p.name.trim() ||
+    p.industry !== "其他" ||
+      p.start_score_tier !== "S1" ||
+      !p.can_account_accurately ||
+      p.input_ratio !== 1 ||
       p.established_years > 0 ||
       p.deductions.length > 0 ||
       p.new_excess_credit > 0 ||

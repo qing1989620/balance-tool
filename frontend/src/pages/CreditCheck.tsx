@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { CaseSummary } from "../components/CaseSummary";
+import { useEffect, useRef, useState } from "react";
 import { api, errText, runFull } from "../api";
 import type { CreditIndicators, CreditResult, ImpactResult, Profile, RepairTier } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
@@ -49,18 +50,30 @@ export default function CreditCheck({
   const [repairing, setRepairing] = useState(false);
   const [error, setError] = useState("");
 
+  const revision = useRef(0);
+  const update = (next: Profile) => {
+    revision.current++;
+    setResult(null); setImpact(null); setRepair(null);
+    setLoading(false);
+    setRepairing(false);
+    setError("");
+    onChange(next);
+  };
   const run = async () => {
+    const id = ++revision.current;
+    setResult(null); setImpact(null); setRepair(null);
     setLoading(true);
     setError("");
     try {
       const full = await runFull(profile);
+      if (id !== revision.current) return;
       setResult(full.credit);
       setPicked(full.credit.deduction_details.map((d) => d.item_id));
-      api.impact(profile).then(setImpact).catch(() => setImpact(null));
+      api.impact(profile).then(value => { if (id === revision.current) setImpact(value); }).catch(() => {});
     } catch (e) {
-      setError(errText(e));
+      if (id === revision.current) setError(errText(e));
     } finally {
-      setLoading(false);
+      if (id === revision.current) setLoading(false);
     }
   };
 
@@ -77,15 +90,16 @@ export default function CreditCheck({
       setError("先勾选至少一项要修复的扣分项");
       return;
     }
+    const version = revision.current;
     setRepairing(true);
     setError("");
     try {
       const r = await api.repairPreview(profile, picked, repairDays);
-      setRepair(r);
+      if (version === revision.current) setRepair(r);
     } catch (e) {
-      setError(errText(e));
+      if (version === revision.current) setError(errText(e));
     } finally {
-      setRepairing(false);
+      if (version === revision.current) setRepairing(false);
     }
   };
 
@@ -104,9 +118,9 @@ export default function CreditCheck({
       <div className="grid grid-2">
         <div className="card">
           <div className="card-title">企业数据</div>
-          <ProfileForm profile={profile} onChange={onChange} />
+          <ProfileForm profile={profile} onChange={update} />
           <div className="btn-row">
-            <button className="btn" onClick={run} disabled={loading}>
+            <button className="btn" onClick={run} disabled={loading || repairing}>
               {loading ? "推演中…" : "开始推演"}
             </button>
           </div>
@@ -231,13 +245,15 @@ export default function CreditCheck({
                           <input
                             type="checkbox"
                             checked={picked.includes(d.item_id)}
-                            onChange={() =>
+                            disabled={repairing}
+                            onChange={() => {
+                              setRepair(null);
                               setPicked((prev) =>
                                 prev.includes(d.item_id)
                                   ? prev.filter((x) => x !== d.item_id)
                                   : [...prev, d.item_id]
-                              )
-                            }
+                              );
+                            }}
                           />
                           {d.name}
                           <em>−{d.points} 分</em>
@@ -246,7 +262,7 @@ export default function CreditCheck({
                     </div>
 
                     <div className="repair-bar">
-                      <select value={repairDays} onChange={(e) => setRepairDays(Number(e.target.value))}>
+                      <select disabled={repairing} value={repairDays} onChange={(e) => { setRepair(null); setRepairDays(Number(e.target.value)); }}>
                         {DAY_OPTIONS.map((o) => (
                           <option key={o.value} value={o.value}>{o.label}</option>
                         ))}
@@ -457,9 +473,7 @@ export default function CreditCheck({
               </ScrollZoom>
             </>
           ) : (
-            <div className="card">
-              <div className="empty">填写左侧数据后点击「开始推演」</div>
-            </div>
+            <CaseSummary profile={profile} action="开始推演" loading={loading} />
           )}
         </div>
       </div>

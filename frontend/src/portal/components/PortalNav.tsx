@@ -16,17 +16,22 @@ export function PortalNav({
   authenticated: boolean;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
+    const frame = window.requestAnimationFrame(() => menuRef.current?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
+    const dismiss = (e: Event) => {
+      if (e.target instanceof Element && !e.target.closest(".portal-navbar")) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
     const onResize = () => {
-      if (window.innerWidth > 860) setMenuOpen(false);
+      if (window.innerWidth > 900) setMenuOpen(false);
     };
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", onResize);
@@ -34,7 +39,9 @@ export function PortalNav({
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onResize);
-      previousFocus?.focus();
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      if (document.activeElement?.closest(".portal-navbar")) previousFocus?.focus();
     };
   }, [menuOpen]);
 
@@ -81,13 +88,14 @@ export function PortalNav({
           <a
             href={portalAppHref(authenticated)}
             className="portal-button portal-button--nav"
-            aria-label="进入平台"
+            aria-label={authenticated ? "回到工作台" : "进入平台"}
           >
             <span>{authenticated ? "回到工作台" : "进入平台"}</span>
             <ArrowUpRight size={15} strokeWidth={1.8} aria-hidden="true" />
           </a>
           <button
             type="button"
+            ref={menuRef}
             className="portal-menu-toggle"
             aria-label={menuOpen ? "关闭章节导航" : "展开章节导航"}
             aria-expanded={menuOpen}

@@ -92,7 +92,7 @@ export function ProfileForm({
             onChange={(e) => set("excess_input_credit", Number(e.target.value))}
           />
         </Field>
-        <Field label="新增留抵税额（元）" hint="不低于 50 万元才满足门槛">
+        <Field label="新增留抵税额（元）" hint="按所属行业和适用规则核对">
           <input
             type="number"
             min={0}
@@ -149,7 +149,7 @@ export function ProfileForm({
         </button>
       </div>
       <div className="muted" style={{ marginBottom: 8 }}>
-        扣分按月计算；社保欠缴会同时影响信用、发票额度与退税资格。
+        按扣分类型填写月数或次数。同一事项请勿重复录入。
       </div>
 
       {profile.deductions.length === 0 ? (
@@ -157,7 +157,7 @@ export function ProfileForm({
       ) : (
         profile.deductions.map((d, i) => (
           <div className="deduction-row" key={i}>
-            <select value={d.item_id} onChange={(e) => setDeduction(i, { item_id: e.target.value })}>
+            <select aria-label={`第 ${i+1} 项扣分类型`} value={d.item_id} onChange={(e) => setDeduction(i, { item_id: e.target.value })}>
               {Object.entries(DEDUCTION_LABELS).map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
@@ -167,14 +167,14 @@ export function ProfileForm({
             <input
               type="number"
               min={0}
-              placeholder="月数"
+              placeholder="月数" aria-label={`第 ${i+1} 项月数`}
               value={d.months}
               onChange={(e) => setDeduction(i, { months: Number(e.target.value) })}
             />
             <input
               type="number"
               min={0}
-              placeholder="次数"
+              placeholder="次数" aria-label={`第 ${i+1} 项次数`}
               value={d.times}
               onChange={(e) => setDeduction(i, { times: Number(e.target.value) })}
             />

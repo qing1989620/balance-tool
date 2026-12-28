@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { CaseSummary } from "../components/CaseSummary";
+import { useEffect, useRef, useState } from "react";
 import { errText, runFull } from "../api";
 import type { CreditResult, Profile, RefundResult } from "../types";
 import { ProfileForm } from "../components/ProfileForm";
@@ -34,17 +35,29 @@ export default function RefundCalc({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const revision = useRef(0);
+  const update = (next: Profile) => {
+    revision.current++;
+    setRefund(null); setCredit(null);
+    setLoading(false);
+
+    setError("");
+    onChange(next);
+  };
   const run = async () => {
+    const id = ++revision.current;
+    setRefund(null); setCredit(null);
     setLoading(true);
     setError("");
     try {
       const full = await runFull(profile);
+      if (id !== revision.current) return;
       setCredit(full.credit);
       setRefund(full.refund);
     } catch (e) {
-      setError(errText(e));
+      if (id === revision.current) setError(errText(e));
     } finally {
-      setLoading(false);
+      if (id === revision.current) setLoading(false);
     }
   };
 
@@ -68,7 +81,7 @@ export default function RefundCalc({
       <div className="grid grid-2">
         <div className="card">
           <div className="card-title">企业数据</div>
-          <ProfileForm profile={profile} onChange={onChange} />
+          <ProfileForm profile={profile} onChange={update} />
           <div className="btn-row">
             <button className="btn" onClick={run} disabled={loading}>
               {loading ? "测算中…" : "开始测算"}
@@ -175,9 +188,7 @@ export default function RefundCalc({
               </div>
             </>
           ) : (
-            <div className="card">
-              <div className="empty">填写左侧数据后点击“开始测算”</div>
-            </div>
+            <CaseSummary profile={profile} action="开始测算" loading={loading} />
           )}
         </div>
       </div>

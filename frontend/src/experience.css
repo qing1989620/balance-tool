@@ -1,0 +1,151 @@
+.gate,.shell {
+  --color-primary:168 73% 23%; --color-primary-hover:169 74% 18%; --color-primary-soft:158 35% 94%;
+  --color-primary-ink:169 69% 22%; --color-border-soft:155 13% 88%;
+  --ink:#152f2b; --ink-2:#445953; --ink-3:#5d706a; --bg:#f4f7f5;
+  --radius-2xl:18px; --shadow-sm:0 3px 12px #1d483d06;
+  font-variant-numeric:tabular-nums;
+}
+.route-loading {display:flex;align-items:center;justify-content:center;gap:12px;min-height:45vh;color:#37625a}
+.route-loading img {width:32px}
+.expired-note {background:#fff0cd;color:#6c4414;text-align:center;padding:10px;font-size:14px}
+.gate .login-visual,.personal-hero,.case-cover,.case-intro {
+  position:relative;overflow:hidden;isolation:isolate;color:#f4f7ed;
+  background:radial-gradient(ellipse at 97% 80%,#23685a 0,transparent 58%),linear-gradient(113deg,#082e2d,#0a443c);
+}
+.gate .login-visual::before,.gate .login-visual::after {display:none}
+:is(.gate,.shell) .engraving {position:absolute;inset:0;width:100%;height:100%;color:#bcf3de;opacity:.18;pointer-events:none;z-index:-1}
+.gate .login-visual {flex:1 1 51%;padding:6vw;align-content:center}
+.gate .login-visual .engraving {width:160%;height:89%;inset:auto 0 0 auto}
+.gate .login-panel {flex:1 1 49%}
+.welcome-panel {max-width:550px;margin:auto}
+.welcome-panel :is(a,li,button),.login-home,.case-intro button,.case-intro span,.case-cover span,.profile-status,.case-summary footer {display:flex;align-items:center;gap:10px}
+.welcome-panel a {color:white;text-decoration:none;font-size:21px;font-weight:650}
+.welcome-panel img {width:38px}
+.welcome-panel h2 {font-size:clamp(40px,4vw,65px);letter-spacing:.01em;margin:10vh 0 20px;line-height:1.33;color:#ffe0a1}
+.welcome-panel p {color:#dfede6;font-size:16px;line-height:1.85}
+.welcome-panel ul {padding:22px 0;margin:36px 0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:20px;border-block:1px solid #ffffff30}
+.welcome-panel li svg {color:#fbdea7;width:20px}
+.welcome-panel button {background:#103631cc;color:#ffdfa3;border:1px solid #ffdfa382;border-radius:60px;padding:12px 22px;font-size:15px}
+.welcome-panel button:hover {background:#195445}
+.login-home {width:fit-content;color:#266356;font-size:14px;text-decoration:none;margin-bottom:30px}
+.login-home:hover {text-decoration:underline}
+.gate .login-tabs,.gate .login-ways {background:#edf3f0;border-radius:12px}
+.gate .login-tabs button,.gate .login-ways button {border-radius:9px;min-height:39px}
+.gate :is(.login-tabs,.login-ways) button.on {color:#07584c;font-weight:650;background:white}
+.gate .login-head h1 {font-size:30px;letter-spacing:.03em}
+.gate .login-card .field input {min-height:46px}
+.gate .login-card .btn:not(.btn-ghost) {height:47px;border-radius:12px}
+:is(.gate,.shell) :is(button,a,input,select,textarea):focus-visible {outline:3px solid #41af9380;outline-offset:2px}
+.shell .sidebar {background:#fff;border-radius:0;border-right:1px solid #dae5e0;gap:15px;height:100dvh}
+.shell .brand-home {display:flex;flex:none}
+.shell .sidebar .nav {min-height:0;overflow-y:auto;overflow-x:hidden;flex:1;scrollbar-width:thin;scrollbar-color:#d4e1db transparent;padding-inline:3px;overscroll-behavior:contain}
+.shell .nav-group-title {font-size:11px;letter-spacing:.15em;margin:10px 0 4px;color:#637970}
+.shell .nav>div:first-child .nav-group-title {margin-top:0}
+.shell .nav-item {min-height:39px;font-weight:500;gap:12px;border-radius:9px}
+.shell .nav-item:hover {background:#edf4f0;color:#0a493f}
+.shell .nav-item.active {background:#0c554a;color:white;box-shadow:none}
+.shell .nav-item.active .nav-icon {color:#f7d99e}
+.shell .nav-filter {display:flex;align-items:center;gap:8px;padding:0 11px;border:1px solid #e0e9e4;background:#f6f9f7;border-radius:10px;color:#597569;min-height:38px;margin:0 3px}
+.shell .nav-filter input {width:100%;min-width:0;outline:0;border:none;padding:0;font:inherit;font-size:13px;color:#123c32;background:none}
+.shell .nav-filter:focus-within {border-color:#147462;box-shadow:0 0 0 3px #13786218}
+.shell .side-user {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 4px 0}
+.shell .user-line {min-width:0;margin:0}
+.shell .user-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shell .user-avatar {width:32px;height:32px;flex:none;background:#ddf1e8;color:#0b5446}
+.shell .user-action {width:auto;flex:none;padding:6px 8px;color:#39574e}
+.shell .sidebar.collapsed .side-user {flex-direction:column}
+.shell .side-foot {font-size:11px;line-height:1.7;padding:0 5px}
+.shell .card {border-radius:17px;box-shadow:0 3px 12px #1d483d05}
+.shell .card-title {flex-wrap:wrap;gap:6px;line-height:1.5}
+.shell .grid>.card+.card {margin-top:0}
+.shell .field :is(input,select,textarea) {border-color:#d7e1dc;border-radius:9px;color:var(--ink)}
+.shell .field :is(input,select,textarea):focus {border-color:#117c66}
+.shell .page-head {margin-bottom:22px}
+.shell .page-head h1 {font-size:27px;line-height:1.4;color:#13382f}
+.shell .btn {border-radius:10px;box-shadow:none}
+.shell .metric-value {overflow-wrap:anywhere}
+.personal-hero,.case-intro {border-radius:20px;padding:28px 32px}
+.personal-hero {display:flex;justify-content:space-between;align-items:center;gap:16px}
+.personal-hero span,.case-intro>span,.case-cover>span {font-size:13px;color:#f6d899;letter-spacing:.09em}
+.personal-hero h1,.case-intro h1,.case-cover h2 {margin:6px 0 8px;color:white;overflow-wrap:anywhere;font-size:29px;line-height:1.4}
+.personal-hero p,.case-intro p,.case-cover p {font-size:14px;line-height:1.7;margin:0;color:#dceae4}
+.profile-status {font-size:13px;background:#0b3737ab;border:1px solid #ffffff36;border-radius:40px;padding:9px 15px;flex:none}
+.profile-status svg {width:16px;height:16px;color:#ffdfa3}
+.account-switch {display:flex;gap:24px;border-bottom:1px solid #d4e1db;margin:10px 0 22px}
+.account-switch button {display:flex;align-items:center;gap:7px;color:var(--ink-2);padding:14px 5px;background:none;border:0;border-bottom:3px solid transparent;font-size:14px}
+.account-switch button:hover,.account-switch button[aria-pressed=true] {color:#086655}
+.account-switch button[aria-pressed=true] {font-weight:650;border-color:#087260}
+.account-switch small {font-size:12px;padding:1px 7px;border-radius:20px;background:#e1ede6}
+.shell .personal-form {margin:0;min-width:0}
+.shell .personal-form:disabled {opacity:.7}
+.shell .callout[role] {margin-bottom:14px}
+.shell .personal-form .field>span {font-size:13px;font-weight:500}
+.shell .personal-form .field:nth-child(9) {grid-column:1/-1}
+.shell .personal-form .check {line-height:1.6}
+.shell .case-intro {padding:38px;margin-bottom:24px}
+.case-intro p {max-width:34em}
+.shell .case-intro button {background:#f9dca1;color:#132e27;margin:24px 0 16px;border-radius:24px}
+.shell .case-intro button:hover {background:#ffeac2}
+.case-intro small {font-size:12px;color:#c7dcd5}
+.case-summary {background:white;border:1px solid #dbe5e1;border-radius:17px;overflow:hidden}
+.case-cover {padding:24px}
+.case-cover h2 {font-size:23px}
+.case-summary dl {margin:6px 24px}
+.case-summary dl div {display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #edf0ed;padding:16px 0;font-size:14px}
+.case-summary dt {flex:none;color:#51675e}
+.case-summary dd {margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}
+.case-summary footer {padding:15px 24px 21px;color:#24685a;font-size:13px;line-height:1.7}
+@media(min-width:901px) and (max-height:850px) {
+  .shell .side-foot {display:none}
+  .shell .sidebar {gap:10px;padding-block:14px}
+  .shell .nav-item {min-height:35px}
+}
+@media(min-width:901px) and (min-height:560px) {
+  .shell .case-summary {position:sticky;top:25px}
+}
+@media(max-width:900px){
+  .shell .sidebar {height:100dvh}
+  .shell .sidebar:not(.is-open){visibility:hidden}
+  .shell .sidebar .nav-item {min-height:44px}
+  .shell .mobile-bar {background:#fffffff5;backdrop-filter:blur(12px)}
+  .shell .mobile-title {font-size:16px}
+  .shell .side-foot {display:none}
+  .gate .login-visual {display:none}
+  .gate .login-panel {width:100%;padding:34px 6vw;min-height:100svh}
+  .gate .login-card {min-width:0}
+  .gate .login-home {margin-bottom:22px}
+  .shell .card {padding:17px}
+}
+@media(max-width:620px){
+  .shell .personal-hero,.shell .case-intro {padding:22px;border-radius:16px}
+  .personal-hero {flex-direction:column;align-items:flex-start;gap:13px}
+  .profile-status {padding:0;background:transparent;border:0;font-size:12px}
+  .personal-hero h1,.case-intro h1 {font-size:23px}
+  .account-switch {gap:0;justify-content:space-between;margin:5px 0 15px}
+  .account-switch button {font-size:13px;gap:4px;padding:14px 1px}
+  .account-switch small {display:none}
+  .shell .card-title {font-size:16px}
+  .shell .personal-form .form-grid {grid-template-columns:1fr}
+  .shell .case-summary dl {margin-inline:17px}
+  .case-summary footer {padding-inline:17px}
+  .shell .page-head h1 {font-size:23px}
+  .shell .nav-filter input,.shell .field input,.gate input {font-size:16px}
+}
+@media(max-width:365px){.account-switch svg {display:none}}
+@media(prefers-reduced-motion: reduce){
+  :is(.shell,.gate,.portal-page) *, :is(.shell,.gate,.portal-page) *::before,:is(.shell,.gate,.portal-page) *::after {animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+
+@media(min-width:901px) and (min-height:770px) and (max-height:850px) {
+ .shell .nav-item {min-height:33px}
+ .shell .nav-group-title {margin-block:6px 2px}
+}
+.gate .login-card input:focus-visible,.shell .field input:focus-visible {outline:none;box-shadow:0 0 0 3px #17715c24;border-color:#116852}
+.shell .case-summary {scroll-margin-top:76px}
+.shell .personal-form:disabled {pointer-events:none}
+@media(max-width:900px) {
+ .gate .login-card .login-home {margin-bottom:24px}
+ .gate .login-panel {background:linear-gradient(#eef6f1,#fff 36%)}
+ .gate .login-card::before {content:"税无遗策";display:block;padding-left:44px;line-height:34px;font-size:18px;font-weight:700;background:url("/logo.svg") left center/34px no-repeat;color:#164138;margin-bottom:20px}
+}

@@ -56,7 +56,7 @@ function url(path: string): string {
   return `${BASE.replace(/\/$/, "")}${PREFIX}${path}`;
 }
 
-const TOKEN_KEY = "tax_agent_token";
+export const TOKEN_KEY = "tax_agent_token";
 const ADMIN_TOKEN_KEY = "tca_admin_token";
 
 export function getToken(): string {
@@ -157,11 +157,9 @@ const AUTH_TIMEOUT_MS = 7_000;
 async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   const { timeoutMs = 20_000, onRetry, authToken, ...rest } = init ?? {};
   const method = (rest.method ?? "GET").toUpperCase();
-  // 注册不可重试：失败原因可能是「已创建但响应丢失」，重试会变成重复注册。
-  // 只有认证类放宽到 3 次（超时已压到 7s，总等待可控）；
-  // 其余 POST 保持 1 次——decision/full 之类是 20s 长超时，重 3 次会让失败等 60s。
-  const retryLimit =
-    method === "GET" ? 2 : path.startsWith("/admin/") || path.includes("/auth/register") ? 0 : path.startsWith("/auth/") ? 2 : 1;
+  // 只重试读取。写请求即使没有收到响应也可能已执行（例如扣积分、保存快照）。
+  const retryLimit = method === "GET" ? 2 : 0;
+  const token = authToken ?? getToken();
   const total = retryLimit + 1;
 
   let lastError: unknown = null;
@@ -171,7 +169,7 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const token = authToken ?? getToken();
+      if (authToken === undefined && getToken() !== token) throw new ApiError("账号已切换", 401, path);
       const res = await fetch(url(path), {
         ...rest,
         signal: controller.signal,
@@ -184,6 +182,10 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
       window.clearTimeout(timer);
 
       if (!res.ok) {
+        if (res.status === 401 && token && authToken === undefined && token === getToken()
+          && !path.startsWith("/admin/") && (!path.startsWith("/auth/") || path === "/auth/me")) {
+          window.dispatchEvent(new Event("tca:expired"));
+        }
         const text = await res.text();
         if (RETRYABLE.has(res.status) && attempt < retryLimit) {
           lastError = new ApiError(friendlyMessage(res.status, text), res.status, path);

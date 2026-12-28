@@ -12,10 +12,10 @@
  * 这里共用一份、用 CSS 在窄屏改成抽屉。导航项少（15 个）时差异看不出来，
  * 但状态不会在两处走偏。
  */
-import { useEffect, useRef } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Search, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { NAV_GROUPS, pageLabel, requiresLogin, type PageKey } from "../data/nav";
-import { ShimmerText } from "../motion";
+
 import type { Meta } from "../types";
 
 interface SidebarProps {
@@ -43,6 +43,25 @@ export default function Sidebar({
   onLogout,
   meta,
 }: SidebarProps) {
+  const [filter, setFilter] = useState("");
+  const [mobile, setMobile] = useState(() => matchMedia("(max-width: 900px)").matches);
+  const compact = collapsed && !mobile;
+  const groups = NAV_GROUPS.map(group => ({
+    ...group, items: group.items.filter(item => (group.title + item.label).includes(filter.trim())),
+  })).filter(group => group.items.length);
+  useEffect(() => {
+    const query = matchMedia("(max-width: 900px)");
+    const change = () => {
+      setMobile(query.matches);
+      if (!query.matches) onCloseMobile();
+    };
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, [onCloseMobile]);
+  useEffect(() => {
+    if (compact || !mobileOpen) setFilter("");
+  }, [compact, mobileOpen]);
+
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -57,6 +76,12 @@ export default function Sidebar({
     const frame = window.requestAnimationFrame(() => closeRef.current?.focus());
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCloseMobile();
+      if (event.key === "Tab") {
+        const focusable = Array.from(document.querySelectorAll<HTMLElement>("#app-sidebar :is(a,button,input)")).filter(el => el.offsetWidth);
+        const first = focusable[0], last = focusable[focusable.length-1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
     };
     document.addEventListener("keydown", onKeyDown);
 
@@ -69,6 +94,7 @@ export default function Sidebar({
   }, [mobileOpen, onCloseMobile]);
 
   const go = (key: PageKey) => {
+    setFilter("");
     onNavigate(key);
     onCloseMobile();
   };
@@ -99,18 +125,19 @@ export default function Sidebar({
 
       <aside
         id="app-sidebar"
-        className={`sidebar${collapsed ? " collapsed" : ""}${mobileOpen ? " is-open" : ""}`}
+        inert={mobile && !mobileOpen}
+        className={`sidebar${compact ? " collapsed" : ""}${mobileOpen ? " is-open" : ""}`}
         role={mobileOpen ? "dialog" : undefined}
         aria-modal={mobileOpen ? true : undefined}
         aria-label={mobileOpen ? "主导航" : undefined}
       >
         <div className="brand">
-          <img src="/logo.svg" alt="税无遗策" className="brand-logo" />
+          <a className="brand-home" href="/?view=portal" aria-label="返回官网" title="返回官网"><img src="/logo.svg" alt="税无遗策" className="brand-logo" /></a>
           <div className="brand-text">
             <strong>
-              <ShimmerText>税无遗策</ShimmerText>
+              税无遗策
             </strong>
-            <span>政策适配与利益推演</span>
+            <span>财税政策推演平台</span>
           </div>
           <button
             className="collapse-btn"
@@ -135,8 +162,17 @@ export default function Sidebar({
           </button>
         </div>
 
+        {!compact && <label className="nav-filter"><Search size={16}/>
+          <input type="search" aria-label="查找功能" placeholder="查找功能" value={filter}
+            onChange={e => setFilter(e.currentTarget.value)}
+            onKeyDown={e => {
+              if (e.key === "Enter" && groups.length && !e.nativeEvent.isComposing) go(groups[0].items[0].key);
+              if (e.key === "Escape" && filter) { e.stopPropagation(); setFilter(""); }
+            }}/>
+        </label>}
         <nav className="nav" aria-label="主导航">
-          {NAV_GROUPS.map((group) => (
+          {!groups.length && <p className="muted" role="status">未找到相关功能</p>}
+          {groups.map((group) => (
             <div key={group.title}>
               <div className="nav-group-title">{group.title}</div>
               {/* 导航项刻意不套 Stagger：侧边栏是常驻外壳，不是内容。
@@ -144,7 +180,7 @@ export default function Sidebar({
                   而手机抽屉关着时整块在屏外 —— 观察器不触发，打开会看到一片空白。 */}
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = page === item.key;
+                const active = page === item.key || (page === "policy" && item.key === "gallery");
                 return (
                   <button
                     key={item.key}
@@ -203,8 +239,8 @@ export default function Sidebar({
                   ? `${meta.llm.model} 已连通`
                   : `${meta.llm.model} 已配置`}
           </div>
-          <div className="rule-ver">规则库 v{meta?.rule_set_version ?? "2026.11.1"}</div>
-          全部数值由确定性引擎计算，输出仅供专业复核
+          <div className="rule-ver">规则库 v{meta?.rule_set_version ?? "—"}</div>
+          测算结果仅供复核
         </div>
       </aside>
     </>

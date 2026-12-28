@@ -14,29 +14,8 @@ type AuthUser = {
   email_verified?: boolean;
 };
 
-/** 平台能力画报：让新访客在登录前就知道这里有四个东西，而不是一堆政策条文。 */
-const CAPABILITIES = [
-  {
-    tag: "信用",
-    title: "信用体检",
-    desc: "起评分、扣分项、不可评 A 的情形逐条对照，输出可以自己复算的分数与等级。",
-  },
-  {
-    tag: "退税",
-    title: "留抵退税测算",
-    desc: "五项资格校验 + 行业分档 + 计算轨迹，告诉你「有没有资格、大概能退多少」。",
-  },
-  {
-    tag: "决策",
-    title: "三条路对比",
-    desc: "先补缴还是先申请？把每条路的成本、可退税额、净现金流摆在一起比。",
-  },
-  {
-    tag: "个人",
-    title: "个人扣除体检",
-    desc: "七项专项附加扣除逐项核对，找出漏填的那几项，算清少省了多少税。",
-  },
-];
+import Engraving from "../components/Engraving";
+import { ArrowLeft, CirclePlay, Scale, Receipt, GitBranch, UserRound } from "lucide-react";
 
 export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) {
   const [way, setWay] = useState<Way>("password");
@@ -343,67 +322,21 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
 
       {/* 顶部画报：定位 + 四个能力 + 数据边界 */}
       <aside className="login-visual">
-        <div className="login-visual-inner">
-          <div className="login-brand">
-            <img src="/logo.svg" alt="税无遗策" className="login-brand-logo" />
-            <div>
-              <div className="login-brand-name">税无遗策</div>
-              <div className="login-brand-sub">政策适配与利益推演平台</div>
-            </div>
-          </div>
-
-          <h2 className="login-claim">
-            把政策
-            <br />
-            算清楚
-          </h2>
-          <p className="login-claim-sub">
-            不是告诉你有哪些政策，
-            <br />
-            而是算清楚你能拿多少、什么时候办、漏了会损失什么。
-          </p>
-
-          <div className="login-poster">
-            <div className="login-poster-head">
-              <span>平台能做的四件事</span>
-              <button className="login-demo-btn" onClick={() => setDemoOpen(true)}>
-                看 3 分钟演示 →
-              </button>
-            </div>
-            <div className="cap-grid">
-              {CAPABILITIES.map((c) => (
-                <div className="cap-card" key={c.title}>
-                  <span className="cap-tag">{c.tag}</span>
-                  <strong>{c.title}</strong>
-                  <p>{c.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="login-facts">
-            <div>
-              <strong>29</strong>
-              <span>份政策原文入库</span>
-            </div>
-            <div>
-              <strong>882</strong>
-              <span>条可计算要素</span>
-            </div>
-            <div>
-              <strong>3</strong>
-              <span>个确定性模型</span>
-            </div>
-          </div>
-
-          <div className="login-visual-foot">
-            数据仅存本机 · 数值全部由确定性引擎计算 · 模型只负责解释
-          </div>
+        <Engraving />
+        <div className="welcome-panel">
+          <a href="/?view=portal"><img src="/logo.svg" alt=""/>税无遗策</a>
+          <h2>从一笔扣分，<br/>看到一笔退税。</h2>
+          <p>从信用记录到申请时点，每一步的计算过程都能核对。</p>
+          <ul>
+            <li><Scale/>信用体检</li><li><Receipt/>退税测算</li>
+            <li><GitBranch/>路径比较</li><li><UserRound/>个人扣除</li>
+          </ul>
+          <button type="button" onClick={() => setDemoOpen(true)}><CirclePlay/>查看推演案例</button>
         </div>
       </aside>
-
       <main className="login-panel">
         <div className="login-card">
+          <a className="login-home" href="/?view=portal"><ArrowLeft size={16}/>返回官网</a>
           <div className="login-head">
             <SplitText
               as="h1"
@@ -520,8 +453,7 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
                     </button>
 
                     <div className="login-note">
-                      密码使用 scrypt 加盐哈希存储，服务端不保存明文；会话令牌可随时撤销。
-                      忘记密码可通过已验证邮箱重置，重置后旧会话全部退出。
+                      忘记密码时，可通过已验证的邮箱重置。
                     </div>
                   </>
                 ) : way === "phone" ? (

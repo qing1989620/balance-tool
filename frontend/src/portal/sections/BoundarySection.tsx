@@ -12,12 +12,12 @@ const BOUNDARIES = [
   {
     icon: Ban,
     title: "不接电子税务局",
-    body: "不做税企直连，不申请乐企接口。平台只读公开政策原文，不碰你的申报数据。",
+    body: "平台依据你提供的资料进行测算，不会自动调取税务申报记录或代为提交申请。",
   },
   {
     icon: Cpu,
-    title: "算术不经过大模型",
-    body: "等级、退税额、净现金流全部由确定性引擎计算并配回归测试；模型只负责把结果解释成人话。",
+    title: "规则引擎计算",
+    body: "信用分、退税额和净现金流由规则引擎计算，语言模型用于辅助解释。",
   },
   {
     icon: FileLock2,
@@ -63,7 +63,7 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
     <footer className="portal-footer">
       <div className="portal-footer__cta portal-reveal">
         <h2>用你自己的数字，试一次完整推演</h2>
-        <p>不需要企业名称与税号，四个数字就能出第一份结果。</p>
+        <p>企业名称可留空。请按实际情况核对行业、信用记录和留抵税额。</p>
         <a className="portal-button portal-button--primary" href={portalAppHref(authenticated)}>
           {authenticated ? "回到工作台" : "免费开始测算"}
           <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
@@ -72,7 +72,7 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
 
       <div className="portal-footer__meta">
         <span>税无遗策 · 政策适配与利益推演</span>
-        <span>规则库 v2026.11.1 · 国家税务总局公告 2025 年第 12 号</span>
+        <span><a className="portal-mail" href="https://shanghai.chinatax.gov.cn/bsfw/nszx/hdfk/202511/t478362.html" target="_blank" rel="noopener noreferrer">税务机关答复 · 信用级别要求</a></span>
         <span>
           等级与金额均为预计结果，以主管税务机关认定为准；平台不替代专业判断
         </span>

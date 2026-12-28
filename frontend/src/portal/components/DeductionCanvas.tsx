@@ -14,9 +14,9 @@ const END_SCORE = 65;
 const LOSS_WAN = 740; // 万元
 const STEPS = [
   { label: "社保费欠缴", detail: "每月扣 5 分 × 7 个月" },
-  { label: "扣 35 分", detail: "65 分，跌出 90 分退税门槛" },
-  { label: "C 级", detail: "留抵退税资格直接归零" },
-  { label: "预计少获得退税", detail: "740.0 万（期末留抵口径）" },
+  { label: "扣 35 分", detail: "起评 100 分，扣分后为 65 分" },
+  { label: "C 级", detail: "不满足本例的信用级别条件" },
+  { label: "预计少获得退税", detail: "740.0 万（演示数据）" },
 ];
 
 export function DeductionCanvas() {
@@ -42,7 +42,7 @@ export function DeductionCanvas() {
               分数跌下去，<em>资格一起归零</em>
             </h3>
             <p className="deduct-sub">
-              不是示意图，是演示档案在真实引擎里的输出：扣分 → 等级 → 可退税额。
+              演示企业的其他条件保持不变，观察扣分对等级和测算结果的影响。
             </p>
           </div>
         </div>
@@ -51,21 +51,21 @@ export function DeductionCanvas() {
           <div className="deduct-score">
             <div className="deduct-score-top">
               <span className="deduct-score-label">纳税信用得分</span>
-              <span className="deduct-score-badge">实时演算</span>
+              <span className="deduct-score-badge">示例推演</span>
             </div>
             <span className="deduct-score-value">{score}</span>
 
             <div className="deduct-scale" aria-hidden="true">
-              <span className="deduct-scale-threshold" style={{ left: "90%" }} />
+              <span className="deduct-scale-threshold" style={{ left: "70%" }} />
               <span className="deduct-scale-marker" style={{ left: `${score}%` }} />
             </div>
             <div className="deduct-scale-labels" aria-hidden="true">
               <span>0</span>
-              <span>90 · 退税门槛</span>
+              <span>70 · 本例 B 级起点</span>
               <span>100</span>
             </div>
 
-            <span className={`deduct-grade${score < 90 ? " is-low" : ""}`}>{grade} 级</span>
+            <span className={`deduct-grade${score < 70 ? " is-low" : ""}`}>{grade} 级</span>
           </div>
 
           <ol className="deduct-steps">
@@ -85,11 +85,11 @@ export function DeductionCanvas() {
                 {loss > 0 ? `−${loss.toLocaleString("zh-CN")}.0` : "0"}
                 <em>万</em>
               </span>
-              <span className="deduct-loss-note">C 级不满足 90 分门槛，退税资格归零</span>
+              <span className="deduct-loss-note">本例为 C 级，未达到 A 级或 B 级的要求</span>
             </div>
             <div className="deduct-loss-impact" aria-hidden="true">
               <span>期末留抵口径</span>
-              <span>C 级 → 资格 0</span>
+              <span>本例未满足信用条件</span>
               <span>可退税额 0</span>
             </div>
           </div>
@@ -119,8 +119,8 @@ export function DeductionCanvas() {
               <ShieldAlert size={15} strokeWidth={1.8} />
             </span>
             <div>
-              <span className="deduct-kpi-label">退税门槛</span>
-              <strong>90 分</strong>
+              <span className="deduct-kpi-label">信用级别要求</span>
+              <strong>A 或 B 级</strong>
             </div>
           </div>
           <div className="deduct-kpi">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { api, errText, type QaPointsDto } from "../api";
 import type {
   CProfile,
@@ -9,7 +9,16 @@ import type {
 import { Metric, yuan } from "../components/Field";
 import EmailBindCard from "../components/EmailBindCard";
 import PointsCard from "../components/PointsCard";
-import { Reveal, SplitText, Stagger } from "../motion";
+import { Reveal, Stagger } from "../motion";
+
+import { UserRound, Coins, Mail, CircleCheck, FilePenLine } from "lucide-react";
+import Engraving from "../components/Engraving";
+
+const SECTIONS = [
+  { label: "扣除与测算", icon: UserRound },
+  { label: "问答积分", icon: Coins },
+  { label: "邮箱设置", icon: Mail },
+];
 
 const EMPTY: CProfile = {
   annual_income: 0,
@@ -48,39 +57,62 @@ export default function CPortal({ displayName }: { displayName: string }) {
   const [savedAt, setSavedAt] = useState("");
   const [error, setError] = useState("");
 
+  const [section, setSection] = useState(0);
+  const [emailMounted, setEmailMounted] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [pointsError, setPointsError] = useState("");
+  const version = useRef(0);
+
+  const refreshPoints = useCallback(async () => {
+    setPointsError("");
+    try { setPoints(await api.qaPoints()); }
+    catch (e) { setPointsError(errText(e)); }
+  }, []);
+
   const loadAll = useCallback(async () => {
+    const id = ++version.current;
+    setError("");
     try {
-      const [p, d, c, pen, t, pts] = await Promise.all([
-        api.cProfile(),
-        api.declarations(),
-        api.deductionCheck(),
-        api.pension(),
-        api.timeline(),
-        api.qaPoints(),
+      const [p, d, c, pen, t] = await Promise.all([
+        api.cProfile(), api.declarations(), api.deductionCheck(), api.pension(), api.timeline(),
       ]);
+      if (version.current !== id) return;
       setProfile(p);
       setDeclared(d.codes);
       setCheck(c);
       setPension(pen);
       setTimeline(t);
-      setPoints(pts);
+      setReady(true);
+      setDirty(false);
+      return true;
     } catch (e) {
-      setError(errText(e));
+      if (id === version.current) setError(errText(e));
+      return false;
     }
   }, []);
 
   useEffect(() => {
     void loadAll();
-  }, [loadAll]);
+    void refreshPoints();
+    return () => { version.current++; };
+  }, [loadAll, refreshPoints]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const claimPoints = async () => {
     setClaimingPoints(true);
-    setError("");
+    setPointsError("");
     try {
       const res = await api.qaClaimPoints();
       setPoints(res);
     } catch (e) {
-      setError(errText(e));
+      setPointsError(errText(e));
     } finally {
       setClaimingPoints(false);
     }
@@ -92,8 +124,8 @@ export default function CPortal({ displayName }: { displayName: string }) {
     try {
       await api.saveCProfile(profile);
       await api.saveDeclarations(declared);
-      await loadAll();
-      setSavedAt(new Date().toLocaleTimeString("zh-CN"));
+      if (await loadAll()) setSavedAt(new Date().toLocaleTimeString("zh-CN"));
+      else setError("资料已提交，暂时无法读取最新结果。请稍后重试。");
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -107,36 +139,43 @@ export default function CPortal({ displayName }: { displayName: string }) {
 
   return (
     <>
-      <div className="page-head">
-        <SplitText as="h1" text={`你好，${displayName}`} step={46} />
-        <Reveal variant="blur" delay={160} as="p">
-          填一次家庭与收入情况，系统按现行规则算出你应享受的扣除、漏填的损失，
-          以及今年该在什么时候办什么。数据仅存于你的账号下。
-        </Reveal>
+      <header className="personal-hero">
+        <Engraving/>
+        <div>
+          <span>个人工作台</span>
+          <h1>你好，{displayName}</h1>
+          <p>核对专项附加扣除，查看养老金测算与办税日历。</p>
+        </div>
+        <div className="profile-status">{dirty ? <FilePenLine/> : <CircleCheck/>}
+          {dirty ? "修改待保存" : savedAt ? "已保存 " + savedAt : ready ? "档案已载入" : error ? "读取失败" : "正在读取档案"}
+        </div>
+      </header>
+      <nav className="account-switch" aria-label="个人工作台功能">
+        {SECTIONS.map(({label, icon: Icon}, index) => (
+          <button key={label} type="button" aria-pressed={index === section} onClick={() => { setSection(index); if (index === 2) setEmailMounted(true); }}>
+            <Icon size={17}/>{label}{index === 1 && points && <small>{points.balance}</small>}
+          </button>
+        ))}
+      </nav>
+      <div hidden={section !== 2}>{emailMounted && <EmailBindCard />}</div>
+      <div hidden={section !== 1}>
+        {pointsError && <div className="callout bad" role="alert">{pointsError}</div>}
+        <PointsCard points={points} onRefresh={claimingPoints ? undefined : () => void refreshPoints()}
+          onClaim={() => void claimPoints()} claiming={claimingPoints}/>
       </div>
-
-      {error ? <div className="callout bad">接口异常：{error}</div> : null}
-
-      <EmailBindCard />
-      <PointsCard
-        points={points}
-        onRefresh={() => void loadAll()}
-        onClaim={() => void claimPoints()}
-        claiming={claimingPoints}
-      />
-
+      <div hidden={section !== 0}>
+      {error && <div className="callout bad" role="alert">{error}
+        {!ready && <button className="btn btn-ghost" onClick={() => void loadAll()}>重新加载</button>}
+      </div>}
       <div className="grid grid-2">
-        <div className="card">
-          <div className="card-title">
-            我的情况
-            <small>改完点保存，右侧会重新计算</small>
-          </div>
-
+        <form onSubmit={(e) => { e.preventDefault(); if (ready && !saving) void save(); }}>
+        <fieldset className="card personal-form" disabled={!ready || saving} onChange={() => {setDirty(true);setSavedAt("");}}>
+          <div className="card-title">收入与家庭情况<small>按年度填写，单位为元</small></div>
           <div className="form-grid">
             <label className="field">
               <span>年综合所得（元）</span>
               <input
-                type="number"
+                type="number" min={0} step="0.01" max={100000000}
                 value={profile.annual_income}
                 onChange={(e) => setProfile({ ...profile, annual_income: Number(e.target.value) })}
               />
@@ -144,7 +183,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
             <label className="field">
               <span>三险一金个人缴纳（年）</span>
               <input
-                type="number"
+                type="number" min={0} step="0.01" max={10000000}
                 value={profile.social_insurance}
                 onChange={(e) => setProfile({ ...profile, social_insurance: Number(e.target.value) })}
               />
@@ -206,7 +245,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
             <label className="field">
               <span>大病医疗自付（年）</span>
               <input
-                type="number"
+                type="number" min={0} step="0.01" max={10000000}
                 value={profile.medical_self_paid}
                 onChange={(e) => setProfile({ ...profile, medical_self_paid: Number(e.target.value) })}
               />
@@ -216,10 +255,10 @@ export default function CPortal({ displayName }: { displayName: string }) {
               <input
                 type="number"
                 min={0}
-                max={12000}
+                max={12000} step="0.01"
                 value={profile.pension_deposit}
                 onChange={(e) =>
-                  setProfile({ ...profile, pension_deposit: Math.min(12000, Number(e.target.value)) })
+                  setProfile({ ...profile, pension_deposit: Number(e.target.value) })
                 }
               />
             </label>
@@ -269,14 +308,15 @@ export default function CPortal({ displayName }: { displayName: string }) {
           </div>
 
           <div className="btn-row">
-            <button className="btn" onClick={save} disabled={saving}>
+            <button className="btn" type="submit" disabled={saving}>
               {saving ? "保存中…" : "保存并重新计算"}
             </button>
             {savedAt ? <span className="muted">已保存 {savedAt}</span> : null}
           </div>
-        </div>
-
+        </fieldset>
+        </form>
         <div>
+          {dirty && <div className="callout warn" role="status">结果对应上次保存的资料。保存修改后将重新测算。</div>}
           {check ? (
             <>
               <Reveal variant="fade-up" className="card">
@@ -293,19 +333,18 @@ export default function CPortal({ displayName }: { displayName: string }) {
                     label="漏扣金额"
                     value={yuan(check.missed_annual)}
                     tone={check.missed_annual > 0 ? "bad" : "good"}
-                    sub={check.missed_items.length ? check.missed_items.join("、") : "无漏填"}
+                    sub={check.missed_items.length ? check.missed_items.join("、") : "暂无差额"}
                   />
-                  <Metric label="少省的税" value={yuan(check.lost_tax)} tone="bad" sub="漏填的直接代价" />
+                  <Metric label="预计税额差异" value={yuan(check.lost_tax)} tone="bad" sub="按当前资料估算" />
                 </div>
                 {check.missed_annual > 0 ? (
                   <div className="callout warn" style={{ marginTop: 14 }}>
-                    你有 {check.missed_items.length} 项没申报，一年多扣 {yuan(check.missed_annual)} 元扣除额，
-                    按 {Math.round(check.marginal_rate * 100)}% 税率算，相当于多缴 {yuan(check.lost_tax)} 元税。
-                    在个税 App 补充填报后可在汇算时退回。
+                    有 {check.missed_items.length} 项待核对，涉及年扣除额 {yuan(check.missed_annual)} 元。
+                    请在个税 App 核实申报记录，最终金额以汇算结果为准。
                   </div>
                 ) : (
                   <div className="callout good" style={{ marginTop: 14 }}>
-                    七项都已申报，没有漏填。
+                    {check.items.length ? "按已保存的资料，暂未发现漏报项目。" : "请先填写收入与家庭情况，保存后核对适用的扣除项目。"}
                   </div>
                 )}
               </Reveal>
@@ -322,6 +361,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
                     </tr>
                   </thead>
                   <tbody>
+                    {!check.items.length && <tr><td className="muted" colSpan={4}>当前资料下暂无适用项目</td></tr>}
                     {check.items.map((item) => (
                       <tr key={item.code}>
                         <td>{item.name}</td>
@@ -339,7 +379,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
               </Reveal>
             </>
           ) : (
-            <div className="card"><div className="empty">加载中…</div></div>
+            <div className="card"><div className="empty">{error ? "暂时无法显示结果" : "正在读取档案…"}</div></div>
           )}
 
           {pension ? (
@@ -391,13 +431,13 @@ export default function CPortal({ displayName }: { displayName: string }) {
         <div className="card">
           <div className="metric-label">你的数据存在哪</div>
           <div className="metric-sub" style={{ marginTop: 6, lineHeight: 1.7 }}>
-            只存本机 SQLite，按用户 ID 隔离，不与其他账号共享，也不上传第三方。
+            个人资料和申报记录保存在平台服务器，按登录账号分别读取。
           </div>
         </div>
         <div className="card">
           <div className="metric-label">计算依据</div>
           <div className="metric-sub" style={{ marginTop: 6, lineHeight: 1.7 }}>
-            个税法与专项附加扣除暂行办法；规则库版本 2026.12.1，每条带文号与核验日期。
+            查看七项明细，核对各项扣除的计算依据及申报状态。
           </div>
         </div>
         <div className="card">
@@ -407,6 +447,7 @@ export default function CPortal({ displayName }: { displayName: string }) {
           </div>
         </div>
       </Stagger>
+      </div>
     </>
   );
 }

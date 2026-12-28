@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { CaseSummary } from "../components/CaseSummary";
+import { useEffect, useRef, useState } from "react";
 import { isProfileFilled } from "../types";
 import { errText, runFull } from "../api";
 import type { FullResult, Profile } from "../types";
@@ -10,11 +11,11 @@ import { AnimatedNumber, Reveal, SplitText, Stagger, StickyStory, type StoryStep
 
 const STEPS: StoryStep[] = [
   {
-    title: "先算信用，不算税",
-    body: "按起评分与逐项扣分推演等级。社保欠缴按月扣 5 分，一步就能把 A 级压到 C 级。",
+    title: "核对信用记录",
+    body: "按起评分与逐项扣分推演等级。逐项查看扣分记录对应的依据。",
   },
   {
-    title: "再看资格，不看金额",
+    title: "检查申请条件",
     body: "留抵退税的第一道闸门是 A/B 级。等级不够，退税额算得再准也是零。",
   },
   {
@@ -34,20 +35,32 @@ export default function Decision({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const revision = useRef(0);
+  const update = (next: Profile) => {
+    revision.current++;
+    setData(null);
+    setLoading(false);
+
+    setError("");
+    onChange(next);
+  };
   const run = async () => {
+    const id = ++revision.current;
+    setData(null);
     if (!isProfileFilled(profile)) {
-      setError("请至少填写行业、经营年限和新增留抵税额，空档案推演出来没有意义。");
+      setError("请先填写经营年限、留抵税额或信用记录等业务信息。");
       setData(null);
       return;
     }
     setLoading(true);
     setError("");
     try {
-      setData(await runFull(profile));
+      const full = await runFull(profile);
+      if (id === revision.current) setData(full);
     } catch (e) {
-      setError(errText(e));
+      if (id === revision.current) setError(errText(e));
     } finally {
-      setLoading(false);
+      if (id === revision.current) setLoading(false);
     }
   };
 
@@ -66,15 +79,14 @@ export default function Decision({
       <div className="page-head">
         <SplitText as="h1" text="联合决策" step={62} />
         <Reveal variant="blur" delay={200} as="p">
-          这个页面回答的不是“我能退多少”，而是“先做哪一步最划算”。
-          把补缴成本、信用修复、退税资格、申请时点放在同一条时间线上比较。
+          比较不同申请时点的补缴成本、预计退税额和净现金流。
         </Reveal>
       </div>
 
       <div className="grid grid-2">
         <div className="card">
           <div className="card-title">企业数据</div>
-          <ProfileForm profile={profile} onChange={onChange} />
+          <ProfileForm profile={profile} onChange={update} />
           <div className="btn-row">
             <button className="btn" onClick={run} disabled={loading}>
               {loading ? "推演中…" : "生成决策路径"}
@@ -181,16 +193,14 @@ export default function Decision({
               </div>
             </>
           ) : (
-            <div className="card">
-              <div className="empty">填写左侧数据后点击“生成决策路径”</div>
-            </div>
+            <CaseSummary profile={profile} action="生成决策路径" loading={loading} />
           )}
         </div>
       </div>
 
       <Reveal variant="fade" className="story-intro">
         <div className="story-kicker">推演逻辑</div>
-        <div className="story-heading">为什么不是先算退税额</div>
+        <div className="story-heading">信用与退税如何影响现金流</div>
       </Reveal>
       <StickyStory steps={STEPS} />
     </>

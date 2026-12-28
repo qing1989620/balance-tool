@@ -440,9 +440,9 @@ export default function ModelLab({ profile }: { profile: Profile }) {
               <Metric label="未建模政策" value={audit.coverage.rule_like - audit.coverage.modelled} sub="规则型文件中" />
               <Metric label="叙述型文件" value={audit.coverage.narrative} sub="报告/意见，不应建模" />
             </div>
-            <div className="callout bad" style={{ marginTop: 14 }}>
-              当前只覆盖 3 份政策，专项附加扣除、残保金、注册资本、重点群体等 7 份规则型文件尚未建模。
-              「政策库」离「可计算」还有明显距离。
+            <div className="callout" style={{ marginTop: 14 }}>
+              已建模 {audit.coverage.modelled} 份规则型政策，另有 {audit.coverage.rule_like - audit.coverage.modelled} 份未建模。
+              未建模的条款请查阅政策原文并单独复核。
             </div>
             <div className="divider" />
             <div className="muted" style={{ marginBottom: 6 }}>规则集版本</div>

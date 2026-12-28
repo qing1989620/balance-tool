@@ -1,29 +1,29 @@
-import { useEffect, useState, lazy, Suspense } from "react";
-import { ApiError, api, getToken, setToken } from "./api";
+import { useCallback, useEffect, useState, lazy, Suspense } from "react";
+import { TOKEN_KEY, api, getToken, setToken } from "./api";
 import { emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
 import { ScrollProgressBar } from "./motion";
-import { VALID_PAGES, type PageKey } from "./data/nav";
-import Dashboard from "./pages/Dashboard";
-import CreditCheck from "./pages/CreditCheck";
-import RefundCalc from "./pages/RefundCalc";
-import Decision from "./pages/Decision";
-import PolicyQA from "./pages/PolicyQA";
-import PolicyGallery from "./pages/PolicyGallery";
-import PolicyTimeline from "./pages/PolicyTimeline";
-import PolicyGraph from "./pages/PolicyGraph";
-import Reports from "./pages/Reports";
-import ModelLab from "./pages/ModelLab";
-import EconLab from "./pages/EconLab";
-import Login from "./pages/Login";
-import CPortal from "./pages/CPortal";
+import { pageLabel, VALID_PAGES, type PageKey } from "./data/nav";
 import ProfileGate from "./components/ProfileGate";
 import Disclaimer from "./components/Disclaimer";
 import StackCarousel from "./components/StackCarousel";
 import Sidebar from "./components/Sidebar";
-import PolicyDetail from "./pages/PolicyDetail";
-import Report from "./pages/Report";
-import Household from "./pages/Household";
-import AuditChain from "./pages/AuditChain";
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const CreditCheck = lazy(() => import("./pages/CreditCheck"));
+const RefundCalc = lazy(() => import("./pages/RefundCalc"));
+const Decision = lazy(() => import("./pages/Decision"));
+const PolicyQA = lazy(() => import("./pages/PolicyQA"));
+const PolicyGallery = lazy(() => import("./pages/PolicyGallery"));
+const PolicyTimeline = lazy(() => import("./pages/PolicyTimeline"));
+const PolicyGraph = lazy(() => import("./pages/PolicyGraph"));
+const Reports = lazy(() => import("./pages/Reports"));
+const ModelLab = lazy(() => import("./pages/ModelLab"));
+const EconLab = lazy(() => import("./pages/EconLab"));
+const Login = lazy(() => import("./pages/Login"));
+const CPortal = lazy(() => import("./pages/CPortal"));
+const PolicyDetail = lazy(() => import("./pages/PolicyDetail"));
+const Report = lazy(() => import("./pages/Report"));
+const Household = lazy(() => import("./pages/Household"));
+const AuditChain = lazy(() => import("./pages/AuditChain"));
 
 /** 官网单独分包：访问工作台的用户不必下载官网的 gsap/lenis。 */
 const LazyPortalPage = lazy(() => import("./portal/PortalPage"));
@@ -32,7 +32,7 @@ const LazyAdminPage = lazy(() => import("./pages/Admin"));
 
 export type AuthUser = { id: string; username: string; display_name: string };
 
-/** 登录态缓存：链路抖动时先用它把界面撑起来，不必对着 boot 屏干等。 */
+/** 仅在服务端确认身份后同步账号信息。 */
 const USER_CACHE_KEY = "tca_user";
 
 function initialPage(): PageKey {
@@ -96,120 +96,138 @@ function OverflowProbe() {
   );
 }
 
+function pending() {
+  return <div className="route-loading" role="status"><img src="/logo.svg" alt="" />正在加载…</div>;
+}
+
 export default function App() {
-  const [page, setPage] = useState<PageKey>(initialPage);
+  if (window.location.pathname.replace(/\/+$/, "") === "/admin") {
+    return <Suspense fallback={pending()}><LazyAdminPage /></Suspense>;
+  }
+  return <Workspace />;
+}
+
+function readProfile(id: string): Profile {
+  try {
+    const item = JSON.parse(localStorage.getItem("tca_profile_" + id) || "null");
+    if (item && typeof item.name === "string" && Array.isArray(item.deductions))
+      return { ...emptyProfile(), ...item };
+  } catch { /* 无法读取时使用空档案 */ }
+  return emptyProfile();
+}
+
+function Workspace() {
+  const [search, setSearch] = useState(window.location.search);
+  const requested = initialPage();
+  const [expired, setExpired] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [profile, setProfile] = useState<Profile>(emptyProfile());
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [navOpen, setNavOpen] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [booting, setBooting] = useState(true);
+  const page = user && requested === "login" ? "cportal" : requested;
+  const closeMenu = useCallback(() => setNavOpen(false), []);
 
-  // 档案按用户隔离存在本地：刷新不丢，换账号不串
-  useEffect(() => {
+  const session = (u: AuthUser | null) => {
+    setUser(u);
+    setProfile(u ? readProfile(u.id) : emptyProfile());
+    setStorageError(false);
+    setNavOpen(false);
+    setBooting(false);
+    if (u) localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+    else localStorage.removeItem(USER_CACHE_KEY);
+  };
+
+  const changeProfile = (value: Profile) => {
     if (!user) return;
-    const raw = localStorage.getItem(`tca_profile_${user.id}`);
-    if (!raw) {
-      setProfile(emptyProfile());
-      return;
-    }
+    setProfile(value);
     try {
-      setProfile({ ...emptyProfile(), ...(JSON.parse(raw) as Profile) });
-    } catch {
-      setProfile(emptyProfile());
-    }
-  }, [user?.id]);
+      localStorage.setItem("tca_profile_" + user.id, JSON.stringify(value));
+      setStorageError(false);
+    } catch { setStorageError(true); }
+  };
 
   useEffect(() => {
-    if (!user) return;
-    localStorage.setItem(`tca_profile_${user.id}`, JSON.stringify(profile));
-  }, [profile, user?.id]);
+    if (user) api.meta().then(setMeta).catch(() => setMeta(null));
+  }, [user]);
 
   useEffect(() => {
-    api.meta().then(setMeta).catch(() => setMeta(null));
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("tca_sidebar_collapsed", collapsed ? "1" : "0");
-    } catch {
-      /* 隐私模式下 localStorage 可能不可写 */
-    }
+    try { localStorage.setItem("tca_sidebar_collapsed", collapsed ? "1" : "0"); }
+    catch { /* 隐私模式 */ }
   }, [collapsed]);
 
   useEffect(() => {
-    if (!getToken()) {
-      setBooting(false);
-      return;
-    }
-    // 先用缓存的用户信息渲染：链路抖动时不该让用户对着 boot 屏干等二十秒
-    const cached = localStorage.getItem(USER_CACHE_KEY);
-    if (cached) {
-      try {
-        setUser(JSON.parse(cached) as AuthUser);
-        setBooting(false);
-      } catch {
-        /* 缓存坏了当没有，等真实校验结果 */
+    const pop = () => {
+      setSearch(location.search);
+      setNavOpen(false);
+    };
+    const expire = () => {
+      setToken("");
+      session(null);
+      setExpired(true);
+    };
+    const sync = (e: StorageEvent) => {
+      if (e.key === TOKEN_KEY || e.key === null) {
+        session(null);
+        setBooting(true);
+        window.setTimeout(() => location.reload(), 0);
       }
-    }
-    api
-      .me()
-      .then((u) => {
-        setUser(u);
-        localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
-      })
-      .catch((e) => {
-        // 只有"凭证确实无效"才登出。
-        // 原实现是任何失败都 setToken("") —— 于是 /me 超时也会把已登录的用户踢回登录页，
-        // 再登录又超时，形成"永远登不进去"的循环。
-        const status = e instanceof ApiError ? e.status : 0;
-        if (status === 401) {
-          setToken("");
-          localStorage.removeItem(USER_CACHE_KEY);
-          setUser(null);
-        }
-      })
-      .finally(() => setBooting(false));
+    };
+    window.addEventListener("popstate", pop);
+    window.addEventListener("storage", sync);
+    window.addEventListener("tca:expired", expire);
+    let active = true;
+    const token = getToken();
+    if (!token) setBooting(false);
+    else api.me().then(u => {
+      if (active && token === getToken()) session(u);
+    }).catch(() => {
+      if (!active || token !== getToken()) return;
+      // 临时断网时保留会话，不能用未经核实的缓存账号展示档案。
+      setBooting(false);
+    });
+    return () => {
+      active = false;
+      window.removeEventListener("popstate", pop);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("tca:expired", expire);
+    };
   }, []);
 
-  const needProfile = !isProfileFilled(profile);
-
-  const doLogout = async () => {
-    try {
-      await api.logout();
-    } catch {
-      /* 忽略：令牌可能已过期 */
-    }
-    setToken("");
-    localStorage.removeItem(USER_CACHE_KEY);
-    setUser(null);
-    navigate("dashboard");
-  };
-
-  const navigate = (next: PageKey, params?: Record<string, string>) => {
-    setPage(next);
-    setNavOpen(false);
-    const url = new URL(window.location.href);
+  const navigate = (next: PageKey, params?: Record<string, string>, replace = false) => {
+    const url = new URL(location.href);
+    url.hash = "";
+    for (const key of ["view","id","demo"]) url.searchParams.delete(key);
     url.searchParams.set("page", next);
-    if (params) {
-      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    } else {
-      url.searchParams.delete("id");
+    if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    if (url.href !== location.href) {
+      if (replace) history.replaceState(null, "", url);
+      else history.pushState(null, "", url);
     }
-    window.history.replaceState(null, "", url);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setSearch(url.search);
+    setNavOpen(false);
+    document.body.scrollTop = document.documentElement.scrollTop = 0;
   };
 
-  const policyId = new URLSearchParams(window.location.search).get("id") ?? "";
+  const urlParams = new URLSearchParams(search);
+  const portalRequested = urlParams.get("view") === "portal";
+  const policyId = urlParams.get("id") ?? "";
+  useEffect(() => {
+    if (booting || portalRequested || (!user && !urlParams.get("page"))) return;
+    if (user && requested === "login") navigate("cportal", undefined, true);
+    document.title = (user ? pageLabel(page) : "登录") + " · 税无遗策";
+  }, [search, user, booting, page, requested, portalRequested]);
 
-  // /admin 是独立入口：不经过普通用户登录态、不渲染官网/工作台。
-  if (window.location.pathname.replace(/\/+$/, "") === "/admin") {
-    return (
-      <Suspense fallback={<div className="admin-boot" aria-hidden="true" />}>
-        <LazyAdminPage />
-      </Suspense>
-    );
-  }
+  const needProfile = !isProfileFilled(profile);
+  const doLogout = () => {
+    void api.logout().catch(() => {});
+    setToken("");
+    session(null);
+    setExpired(false);
+    navigate("login", undefined, true);
+  };
 
   if (booting) {
     return (
@@ -228,11 +246,10 @@ export default function App() {
   // 官网入口：
   // - 显式 ?view=portal 任何时候可看（登录用户也能回官网）
   // - 匿名访客落在根路径（没有 page 参数）→ 先看官网，而不是直接砸登录页
-  const urlParams = new URLSearchParams(window.location.search);
-  const portalRequested = urlParams.get("view") === "portal";
-  if (portalRequested || (!user && !urlParams.get("page"))) {
+
+  if (portalRequested || (!expired && !user && !urlParams.get("page"))) {
     return (
-      <Suspense fallback={<div className="portal-boot" aria-hidden="true" />}>
+      <Suspense fallback={pending()}>
         <LazyPortalPage authenticated={Boolean(user)} />
       </Suspense>
     );
@@ -241,13 +258,14 @@ export default function App() {
   if (!user) {
     return (
       <div className="gate">
-        <Login
+        {expired && <div className="expired-note" role="alert">登录已过期，请重新登录后继续。</div>}
+        <Suspense fallback={pending()}><Login
           onDone={(u) => {
             // 登录响应里已经带了 user，直接用；再发一次 /me 等于多赌一次跨境链路
-            setUser(u);
-            localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+            setExpired(false);
+            session(u);
           }}
-        />
+        /></Suspense>
       </div>
     );
   }
@@ -263,7 +281,7 @@ export default function App() {
         onToggleCollapsed={() => setCollapsed((v) => !v)}
         mobileOpen={navOpen}
         onOpenMobile={() => setNavOpen(true)}
-        onCloseMobile={() => setNavOpen(false)}
+        onCloseMobile={closeMenu}
         user={user}
         onLogout={doLogout}
         meta={meta}
@@ -271,60 +289,60 @@ export default function App() {
 
       {new URLSearchParams(window.location.search).get("probe") === "1" && <OverflowProbe />}
 
-      <main className="main" key={page}>
+      <main className="main" key={user.id + page + policyId}>
         <div className="page-enter">
-          {page === "dashboard" && (
-            <StackCarousel onOpen={(id) => navigate("policy", { id })} />
-          )}
-          {page === "policy" && (
-            <PolicyDetail
-              id={policyId}
-              onBack={() => navigate("gallery")}
-              onNavigate={(p) => navigate(p)}
-            />
-          )}
-          {page === "dashboard" &&
-            (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} />
-            ) : (
-              <Dashboard profile={profile} onNavigate={navigate} />
-            ))}
-          {page === "gallery" && <PolicyGallery />}
-          {page === "timeline" && <PolicyTimeline />}
-          {page === "graph" && <PolicyGraph />}
-          {page === "models" && <ModelLab profile={profile} />}
-          {page === "audit" && <AuditChain />}
-          {page === "econ" && <EconLab />}
-          {page === "household" && <Household />}
-          {page === "credit" &&
-            (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} />
-            ) : (
-              <CreditCheck profile={profile} onChange={setProfile} />
-            ))}
-          {page === "refund" &&
-            (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} />
-            ) : (
-              <RefundCalc profile={profile} onChange={setProfile} />
-            ))}
-          {page === "decision" && <Decision profile={profile} onChange={setProfile} />}
-          {page === "report" &&
-            (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} />
-            ) : (
-              <Report profile={profile} displayName={user.display_name} />
-            ))}
-          {page === "reports" &&
-            (needProfile ? (
-              <ProfileGate onFill={() => navigate("decision")} />
-            ) : (
-              <Reports profile={profile} />
-            ))}
-          {page === "qa" && <PolicyQA />}
-          {page === "login" && <CPortal displayName={user.display_name} />}
-          {page === "cportal" && <CPortal displayName={user.display_name} />}
+          {storageError && <div className="callout bad" role="alert">无法在此浏览器保存档案，刷新前请备份数据。</div>}
+          <Suspense fallback={pending()}>
+            {page === "policy" && (
+              <PolicyDetail
+                id={policyId}
+                onBack={() => navigate("gallery")}
+                onNavigate={(p) => navigate(p)}
+              />
+            )}
+            {page === "dashboard" &&
+              (needProfile ? (
+                <ProfileGate onFill={() => navigate("decision")} />
+              ) : (
+                <Dashboard profile={profile} onNavigate={navigate} />
+              ))}
+            {page === "gallery" && <PolicyGallery />}
+            {page === "timeline" && <PolicyTimeline />}
+            {page === "graph" && <PolicyGraph />}
+            {page === "models" && <ModelLab profile={profile} />}
+            {page === "audit" && <AuditChain />}
+            {page === "econ" && <EconLab />}
+            {page === "household" && <Household />}
+            {page === "credit" &&
+              (needProfile ? (
+                <ProfileGate onFill={() => navigate("decision")} />
+              ) : (
+                <CreditCheck profile={profile} onChange={changeProfile} />
+              ))}
+            {page === "refund" &&
+              (needProfile ? (
+                <ProfileGate onFill={() => navigate("decision")} />
+              ) : (
+                <RefundCalc profile={profile} onChange={changeProfile} />
+              ))}
+            {page === "decision" && <Decision profile={profile} onChange={changeProfile} />}
+            {page === "report" &&
+              (needProfile ? (
+                <ProfileGate onFill={() => navigate("decision")} />
+              ) : (
+                <Report profile={profile} displayName={user.display_name} />
+              ))}
+            {page === "reports" &&
+              (needProfile ? (
+                <ProfileGate onFill={() => navigate("decision")} />
+              ) : (
+                <Reports profile={profile} />
+              ))}
+            {page === "qa" && <PolicyQA />}
+            {page === "cportal" && <CPortal displayName={user.display_name} />}
 
+            {page === "dashboard" && <StackCarousel onOpen={(id) => navigate("policy", { id })} />}
+          </Suspense>
           {/* 免责声明与数字同屏：判断资格、算金额的页面最容易被截屏转发 */}
           <Disclaimer />
         </div>

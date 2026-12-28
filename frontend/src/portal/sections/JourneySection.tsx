@@ -10,19 +10,19 @@ import { JourneyPipeline } from "../components/JourneyPipeline";
 
 const STEPS = [
   {
-    tag: "第 01 步 · 只填四个数",
-    title: "不动真实涉税数据，也算得出来",
-    body: "选行业、经营年限、起评分档，勾上扣分项，填期末留抵与进项构成比例——不需要企业名称、税号、任何申报明细。",
+    tag: "第 01 步 · 建立档案",
+    title: "记录影响测算的企业信息",
+    body: "示例企业从事制造业，经营 6 年。期末和新增留抵税额均为 740 万元，进项构成比例为 100%。",
   },
   {
-    tag: "第 02 步 · 先看扣在哪",
-    title: "「65 分」没有意义，少的钱才有意义",
-    body: "信用体检逐项列出扣分依据、条款与修复比例；福利影响把每一项扣分折算成预计少获得的留抵退税。",
+    tag: "第 02 步 · 核对信用",
+    title: "为什么预计可退金额为零？",
+    body: "在演示档案中，7 个月的欠缴记录合计扣 35 分，模拟得分为 65 分。该企业的模拟级别为 C 级，未满足信用级别条件。",
   },
   {
-    tag: "第 03 步 · 三条路摆出来",
-    title: "选净现金流最大的那条",
-    body: "不修复直接申请、即时补缴按 100% 修复、补缴加分跨过 70 分门槛——每条路的成本、可退税额、净现金流与天数并排对比。",
+    tag: "第 03 步 · 比较方案",
+    title: "补缴成本如何影响现金流？",
+    body: "假设补缴后信用修复生效，且满足其他退税条件，预计退税额为 740 万元。扣除 5 万元补缴成本，本例的净现金流为 735 万元。",
   },
 ];
 
@@ -30,11 +30,11 @@ export function JourneySection() {
   return (
     <section className="portal-section portal-journey" id="journey">
       <header className="portal-section-head portal-reveal">
-        <p className="portal-kicker">推演旅程</p>
+        <p className="portal-kicker">推演流程</p>
         <h2 className="portal-display">
-          从「不知道扣在哪」到<em>选对路径</em>
+          一次扣分，<em>怎样影响退税？</em>
         </h2>
-        <p className="portal-section-sub">往下滚动，跟着一次真实推演走完三步，再看分数是怎么跌下去的。</p>
+        <p className="portal-section-sub">以下为模拟情形，信用修复与退税结果以主管税务机关认定为准。</p>
       </header>
 
       <JourneyPipeline steps={STEPS} />

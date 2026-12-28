@@ -137,7 +137,7 @@ export default function Dashboard({
             <div className="work-section-head">
               <h2>我的测算项目</h2>
               <div className="work-section-actions">
-                <button className="btn-ghost" onClick={() => onNavigate("report")}>
+                <button className="btn btn-ghost" onClick={() => onNavigate("report")}>
                   导出综合报告
                 </button>
               </div>

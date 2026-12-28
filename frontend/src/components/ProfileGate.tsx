@@ -1,47 +1,13 @@
-/**
- * 建档引导页。
- *
- * 新账号的档案是全空的，此时任何测算都没有意义——如果直接渲染，
- * 用户看到的是「别人的数字」。所以业务页面前加一道门：先填写，才出结果。
- * 平台不提供示例数据，避免把虚构数字当成推演结论。
- */
-import { Reveal } from "../motion";
+import { Layers3, ArrowRight } from "lucide-react";
+import Engraving from "./Engraving";
 
-export default function ProfileGate({ onFill }: { onFill: () => void }) {
-  return (
-    <div className="gate-page">
-      <Reveal>
-        <div className="card gate-card">
-          <div className="gate-badge">尚未建档</div>
-          <h2>先填几个数，才谈得上推演</h2>
-          <p className="muted">
-            你现在还没有填写任何企业信息。信用得分、退税资格、三条路径的净现金流都依赖
-            行业、经营年限、扣分项、留抵税额这几个字段——空档案算出来的数字没有意义，
-            所以我们不展示任何结果。
-          </p>
-
-          <div className="gate-facts">
-            <div>
-              <strong>4 项</strong>
-              <span>最少必填：行业、年限、起评分档、新增留抵</span>
-            </div>
-            <div>
-              <strong>约 2 分钟</strong>
-              <span>填完立即出结果，可随时改</span>
-            </div>
-            <div>
-              <strong>不采集</strong>
-              <span>不需要企业名称、税号、任何真实涉税数据</span>
-            </div>
-          </div>
-
-          <div className="gate-actions">
-            <button className="btn" onClick={onFill}>
-              去填写企业信息
-            </button>
-          </div>
-        </div>
-      </Reveal>
-    </div>
-  );
+export default function ProfileGate({onFill}: {onFill:()=>void}) {
+  return <div className="case-intro">
+    <Engraving/>
+    <span><Layers3 size={18}/>企业工作台</span>
+    <h1>建立第一份企业档案</h1>
+    <p>准备好行业、经营年限、信用记录和留抵税额，即可比较不同方案。企业名称可以留空。</p>
+    <button type="button" className="btn" onClick={onFill}>填写企业信息 <ArrowRight size={17}/></button>
+    <small>企业档案保存在当前浏览器，测算时会将输入提交给平台处理。</small>
+  </div>;
 }
