@@ -587,3 +587,80 @@ def test_current_folder_alias_and_pdf_errors(project_client, monkeypatch, tmp_pa
     with pytest.raises(projects.HTTPException) as exc:
         reader.extract(src, "example.pdf")
     assert exc.value.status_code == 415
+
+
+def test_folder_chat_binding(project_client, monkeypatch):
+    c = project_client
+    assert batch(c, dict(action="mkdir",path="期末"),dict(action="mkdir",path="比赛"),private=True).is_success
+    assert c.post(BASE+"threads",json={"workspace":"期末"}).status_code == 404
+    response = c.post(BASE+"threads",json={"personal":True,"workspace":"期末"})
+    tid=response.json()["id"]
+    url=BASE+"threads/"+tid
+    assert c.get(BASE+"threads?personal=true").json()[0]["workspace"]=="期末"
+    assert c.post(url+"/send",json={"text":"read","project":"比赛"}).status_code == 409
+    folder=next(n for n in c.get(PROJECT+"?personal=true").json()["nodes"] if n["path"]=="期末")
+    assert batch(c,dict(action="move",path="期末",target="复习",revision=folder["revision"]),private=True).is_success
+    assert c.get(url).json()["workspace"]=="复习"
+    assert c.patch(url,json={"workspace":"比赛"}).json()["workspace"]=="比赛"
+    item=next(n for n in c.get(PROJECT+"?personal=true").json()["nodes"] if n["path"]=="比赛")
+    assert batch(c,dict(action="remove",path="比赛",revision=item["revision"]),private=True).is_success
+    assert c.get(url).json()["workspace"]==""
+    assert c.delete(url).is_success
+
+
+def test_project_upload_resume_and_scope(project_client,monkeypatch):
+    import hashlib
+    c=project_client
+    monkeypatch.setattr(studio,"CHUNK",8)
+    parts=[b"abcdefgh", b"i"]
+    manifest=dict(name="a.bin",size=9,hashes=[hashlib.sha256(p).hexdigest() for p in parts])
+    params=dict(personal=True,path="test/sub/a.bin")
+    def begin():
+        return c.post(PROJECT+"/transfers",params=params,json=manifest)
+    def tree():
+        return c.get(PROJECT+"?personal=true").json()
+    def put(part,offset,private=True):
+        return c.post(PROJECT+"/local",params={**params,"personal":private},files={"file":("blob",part)},
+                      data={"offset":offset,"transfer":fid})
+    fid=begin().json()["id"]
+    assert tree()["personalUsage"]==9 and not tree()["nodes"]
+    assert put(parts[0],0,False).status_code==404
+    assert put(b"0"*8,0).status_code==422
+    assert put(parts[1],8).status_code==409
+    assert put(parts[0],0).json()["received"]==8
+    assert put(parts[0],0).json()["received"]==8
+    assert begin().json()["received"]==8
+    for _ in range(2):
+        assert put(parts[1],8).json()["sha256"]==hashlib.sha256(b"abcdefghi").hexdigest()
+    assert tree()["personalUsage"]==tree()["usage"]==9 and not tree()["pending"]
+    assert c.get(PROJECT+"/file",params={**params,"download":True}).content==b"abcdefghi"
+    assert begin().status_code==409
+    params["path"]="test/sub/b.bin"
+    fid=begin().json()["id"]
+    assert put(parts[0],0).is_success
+    assert c.delete(PROJECT+"/transfers/"+fid+"?personal=true").is_success
+    assert tree()["usage"]==9
+    manifest["size"]=500*1024**2+1
+    assert begin().status_code==413
+
+
+def test_automatic_web_search(project_client,monkeypatch):
+    c=project_client
+    tid=c.post(BASE+"threads",json={"personal":True}).json()["id"]
+    url=BASE+"threads/"+tid+"/send"
+    seen=[]
+    def ask(messages,tools):
+        if "检索规划器" in messages[0]["content"]:
+            assert "private@example.com" not in messages[-1]["content"]
+            return {"content":"高校 教材"}
+        return {"content":"已核实 [1]"}
+    def search(query):
+        seen.append(query)
+        return [dict(url="https://example.org",title="教材",snippet="text")],True
+    monkeypatch.setattr(studio.ops_agent,"_ask",ask)
+    monkeypatch.setattr(studio.studio_reader,"lookup",search)
+    r=c.post(url,json={"web":"auto","text":"帮我上网查教材 private@example.com"})
+    assert r.json()["sources"][0]["title"]=="教材"
+    assert c.post(url,json={"web":"off","text":"搜索"}).is_success
+    assert c.post(url,json={"web":"auto","text":"不要联网"}).is_success
+    assert seen==["高校 教材"]

@@ -1,12 +1,12 @@
 import {useState,useEffect,useRef} from "react";
 import {ChevronRight,ChevronDown,Folder,FolderOpen,File,FilePlus2,FolderPlus,RotateCw,Download,Globe2,X,ArrowLeft,Save,Trash2,Pencil,FolderRoot,Check,Upload,Paperclip,ExternalLink} from "lucide-react";
 import {studio,studioFile,errText} from "../api";
-import {sizeText} from "./fileTransfer";
+import {sizeText,fileLimit,partSize,transferFile} from "./fileTransfer";
 
 export type Change={action:"save"|"mkdir"|"remove"|"move"|"import";path:string;revision?:string;text?:string;target?:string;attachment?:string};
 type Entry={path:string;revision:string;size:number;directory:boolean};
 type Site={slug:string;folder:string;touched:number;size:number};
-type Tree={nodes:Entry[];sites:Site[];usage:number;quota:number;personalUsage:number;personalQuota:number};
+type Tree={pending?:{id:string;path:string;size:number;received:number}[];nodes:Entry[];sites:Site[];usage:number;quota:number;personalUsage:number;personalQuota:number};
 type Doc={path:string;text:string;revision?:string;readonly?:boolean};
 type Mount={path:string;label:string;directory:boolean};
 type Props={onDirty:(dirty:boolean)=>void;open:boolean;close:()=>void;personal:boolean;owner:boolean;publish:boolean;root:string;choose:(root:string,enable?:boolean)=>void;
@@ -38,6 +38,7 @@ export function ProjectDrawer(p:Props){
   const [folder,setFolder]=useState(p.root);
   useEffect(()=>{setFolder(p.root);setOmit([])},[p.root]);
   const [expanded,setExpanded]=useState<string[]>([]);
+  useEffect(()=>{if(p.open)setExpanded(old=>Array.from(new Set([...old,...p.root.split("/").map((_,i,a)=>a.slice(0,i+1).join("/"))])))},[p.open,p.root]);
   const [doc,setDoc]=useState<Doc|null>(null);
   const [draft,setDraft]=useState("");
   const [busy,setBusy]=useState(false);
@@ -53,6 +54,7 @@ export function ProjectDrawer(p:Props){
   const picker=useRef<HTMLInputElement>(null);
   const folderPicker=useRef<HTMLInputElement>(null);
   const [uploading,setUploading]=useState("");
+  const uploadAbort=useRef<AbortController|null>(null);
   const lines=useRef<HTMLDivElement>(null);
   const dirty=!!doc&&doc.text!==draft;
   useEffect(()=>{p.onDirty(dirty);return ()=>p.onDirty(false)},[dirty]);
@@ -113,31 +115,43 @@ export function ProjectDrawer(p:Props){
       await mutate({action:move?"move":"remove",path:n.path,revision:n.revision,target});
       if(n.directory){
         select(parent(n.path));
-        if(p.root===n.path||p.root.startsWith(n.path+"/"))p.choose(target?target+p.root.slice(n.path.length):"",false);
       }
       setNotice(move?"已移动":"已删除");
     });
   }
-  function direct(input:HTMLInputElement){
-    const picked=Array.from(input.files||[]);
-    input.value="";
+  function direct(input:HTMLInputElement|FileList){
+    const picked=Array.from(input instanceof HTMLInputElement?input.files||[]:input);
+    if(input instanceof HTMLInputElement)input.value="";
     if(!picked.length||!closeDoc())return;
     void run(async()=>{
       const queue=picked.map(file=>({file,path:join(folder,file.webkitRelativePath||file.name)}));
-      if(queue.some(x=>x.file.size>8*1024**2))throw Error("含大于 8 MB 的文件。请通过对话附件分片上传大文件，再从附件导入。");
+      if(queue.some(x=>x.file.size>fileLimit))throw Error("单个文件最大 500 MB，请拆分超出限制的文件。");
       if(queue.some(x=>x.path.split("/").some(k=>k.startsWith(".")||k==="node_modules")))throw Error("请移除隐藏文件与依赖目录后重试，建议选择构建产物目录。");
-      if(queue.some(x=>files.some(n=>n.path===x.path)))throw Error("存在同名文件，请先改名或选择空目录。");
+      const existing=queue.filter(x=>files.some(n=>n.path===x.path));
+      if(existing.length===queue.length)throw Error("存在同名文件，请先改名或选择空目录。");
+      if(existing.length&&!confirm("有 "+existing.length+" 个同名文件，跳过它们并上传剩余文件？"))return;
       if(queue.length>300)throw Error("一次最多上传 300 个文件。");
-      if(!confirm("上传 "+queue.length+" 个文件到 /"+folder+"？不会自动发布。"))return;
+      if(!existing.length&&!confirm("上传 "+queue.length+" 个文件到 /"+folder+"？不会自动发布。"))return;
       let count=0;
+      const controller=new AbortController();
+      uploadAbort.current=controller;
       try{
         for(const x of queue){
+          if(existing.includes(x))continue;
           setUploading((count+1)+" / "+queue.length+"　"+x.file.name);
-          await studioFile("projects/local"+param+"&path="+encodeURIComponent(x.path),x.file);
+          controller.signal.throwIfAborted();
+          if(x.file.size>partSize){
+            await transferFile({personal:p.personal,path:x.path},x.file,controller.signal,progress=>
+              setUploading((count+1)+" / "+queue.length+"　"+progress.name+" · "+progress.stage+" "+
+                Math.floor(100*progress.done/progress.total)+"% · "+sizeText(progress.total)));
+          }else await studioFile("projects/local"+param+"&path="+encodeURIComponent(x.path),x.file);
           count++;
         }
+      }catch(e){
+        if(!controller.signal.aborted)throw e;
       }finally{
-        setUploading("");setNotice("已上传 "+count+" 个文件");select(folder);await load();p.refresh();
+        uploadAbort.current=null;
+        setUploading("");setNotice(controller.signal.aborted?"上传已暂停，重新选择原文件即可续传。":"已上传 "+count+" 个文件");select(folder);await load();p.refresh();
       }
     })
   }
@@ -193,10 +207,12 @@ export function ProjectDrawer(p:Props){
   }
   if(!p.open)return null;
   return <>
-    <section className={"pr-panel"+(doc?" editing":"")} aria-label="资源管理器">
+    <section className={"pr-panel"+(doc?" editing":"")} aria-label="资源管理器" onDrop={e=>{e.preventDefault();e.stopPropagation();if(!busy&&mode==="tree")direct(e.dataTransfer.files)}}>
       <div className="st-row pr-head"><strong>资源管理器</strong><span className="st-spacer"/>
         <button title="刷新目录" onClick={()=>void run(load)}><RotateCw/></button>
         <button title="收起资源管理器" onClick={()=>{if(closeDoc())p.close()}}><X/></button></div>
+      {uploading&&<div className="st-row pr-progress"><small role="status">{uploading}</small>
+        <button onClick={()=>uploadAbort.current?.abort()}>暂停</button></div>}
       <fieldset disabled={busy}>
       <div className="pr-tabs">
         <button aria-pressed={mode==="tree"} onClick={()=>{if(closeDoc())setMode("tree")}}>文件</button>
@@ -217,7 +233,11 @@ export function ProjectDrawer(p:Props){
           <button onClick={()=>picker.current?.click()}><Upload/>上传文件</button>
           <button onClick={()=>folderPicker.current?.click()}><FolderPlus/>导入文件夹</button>
         </div>
-        {uploading&&<small role="status">{uploading}</small>}
+        <small className="pr-limit">单文件最大 500 MB · 大文件自动分片，重选原文件续传</small>
+        {!uploading&&tree?.pending?.map(t=><div className="st-row pr-progress" key={t.id}>
+          <small>{t.path} · 待续传 {sizeText(t.received)} / {sizeText(t.size)}</small>
+          <button onClick={()=>void run(async()=>{await studio("projects/transfers/"+t.id+param,undefined,"DELETE");await load();p.refresh()})}>取消上传</button>
+        </div>)}
         <div className="pr-tree">{branch("")}
           {!files.length&&<p>还没有项目文件。新建一个文件夹，或把已上传的附件导入这里。</p>}
         </div>

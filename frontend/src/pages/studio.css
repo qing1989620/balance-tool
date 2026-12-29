@@ -135,3 +135,27 @@
 .st aside{overflow-y:auto}
 @media(max-height:730px){.st aside .st-quota{display:none}.st-caption{margin-top:4px}.st-history{min-height:90px}}
 @media(max-width:390px){.st-personal .st-main>header strong{font-size:13px}.st-personal .st-main>header .st-access{font-size:12px;gap:3px}}
+
+.st-spaces{margin-top:6px;border-block:1px solid var(--line);padding:4px 0 6px}
+.st-spaces>.st-row{font-size:12px;color:var(--sub);padding:0 4px 0 10px}
+.st .st-spaces button{font-size:13px;gap:8px;padding:7px 10px}
+.st .st-spaces>.st-row button{padding:6px;font-size:12px}
+.st .st-spaces>button{display:flex;width:100%}
+.st .st-spaces button>span,.st .project-context button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;flex:1}
+.st .st-spaces .st-space-current{color:#164b40;background:#e3eeea;font-weight:600}
+.st-personal .st-spaces .st-space-current{background:#ebe9f6;color:#47387a}
+.st .st-space-picker{max-height:43dvh;overflow:auto}
+.st-space-picker .st-choice span{flex:1;min-width:0;overflow-wrap:anywhere}
+.st-new-space input{min-width:0}
+.st .st-new-space button{white-space:nowrap}
+.st .st-empty h1{overflow-wrap:anywhere;max-width:86%;text-align:center}
+.st .st-web[aria-pressed=true]{background:#edf5f1;color:#245848}
+.st-personal .st-web[aria-pressed=true]{background:#f1effa;color:#483f7d}
+.st .pr-limit,.st .pr-progress{padding:4px 13px 8px;overflow-wrap:anywhere}
+.st .pr-limit{font-size:11px}
+.st .pr-progress small{min-width:0;flex:1}
+.st .pr-progress button{white-space:nowrap}
+.st aside .st-caption{margin-top:3px}
+.st aside .st-history{min-height:100px}
+@media(max-height:880px){.st aside .st-quota{display:none}.st .st-spaces>button:nth-child(n+5){display:none}}
+@media(max-width:500px){.st .st-box .st-row{flex-wrap:wrap;gap:4px}.st .st-box .st-chip{font-size:12px;padding:6px 8px}}

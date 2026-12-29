@@ -108,3 +108,24 @@ class StudioSite(Base):
     files: Mapped[dict] = mapped_column(JSON)
     size: Mapped[int]
     touched: Mapped[float] = mapped_column(default=time.time)
+
+
+class ThreadFolder(Base):
+    """A folder keeps its identity when renamed. Unlinked chats stay at the root."""
+    __tablename__ = "studio_thread_folders"
+    thread: Mapped[str] = mapped_column(ForeignKey("admin_threads.id", ondelete="CASCADE"), primary_key=True)
+    folder: Mapped[str] = mapped_column(ForeignKey("studio_nodes.id", ondelete="CASCADE"), index=True)
+
+
+class ProjectTransfer(Base):
+    """Reserved project space. Only verified objects appear in the tree."""
+    __tablename__ = "studio_project_transfers"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    personal: Mapped[bool]
+    path: Mapped[str] = mapped_column(String(512))
+    size: Mapped[int]
+    hashes: Mapped[list] = mapped_column(JSON)
+    received: Mapped[int] = mapped_column(default=0)
+    touched: Mapped[float] = mapped_column(default=time.time)
+    digest: Mapped[str] = mapped_column(String(64), default="")
