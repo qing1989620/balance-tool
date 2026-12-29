@@ -1,5 +1,5 @@
-import { useState, useRef } from "react";
-import { Expand, X } from "lucide-react";
+import { useState, useRef, useEffect, Fragment, type CSSProperties } from "react";
+import { Expand, X, ArrowLeft, ArrowRight } from "lucide-react";
 
 const SHOTS = [
   {
@@ -24,37 +24,100 @@ const SHOTS = [
   },
 ] as const;
 
+const compactQuery = "(max-width: 900px), (max-height: 620px), (prefers-reduced-motion: reduce)";
+
 export function ProductSection() {
   const [index, setIndex] = useState(0);
+  const [preview, setPreview] = useState(0);
+  const [compact, setCompact] = useState(() => matchMedia(compactQuery).matches);
   const detail = useRef<HTMLDialogElement>(null);
-  const selected = SHOTS[index];
-  return (
-    <section className="portal-section portal-product" id="product">
-      <header className="portal-section-head">
-        <p className="portal-kicker">平台演示</p>
-        <h2 className="portal-display">从信用记录到退税测算</h2>
-        <p className="portal-section-sub">以一家制造企业的模拟档案为例。选择页面查看明细，点击截图可放大。</p>
-      </header>
-      <div className="product-view">
-        <div className="product-selector" role="group" aria-label="选择产品页面">
-          {SHOTS.map((s,i) => (
-            <button type="button" key={s.title} onClick={() => setIndex(i)} aria-pressed={index === i}>
-              <small>0{i + 1}</small>{s.title}
-            </button>
-          ))}
-          <p aria-live="polite">{selected.desc}</p>
+  const marks = useRef<(HTMLDivElement | null)[]>([]);
+  const touch = useRef<[number,number] | null>(null);
+  const shot = SHOTS[preview];
+
+  useEffect(() => {
+    const query = matchMedia(compactQuery);
+    const change = () => setCompact(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+
+  // Sticky cards stop moving at the top. Track their original positions instead.
+  useEffect(() => {
+    if (compact) return;
+    let frame = 0;
+    function update() {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        let active = 0;
+        marks.current.forEach((mark, i) => {
+          if (mark && mark.getBoundingClientRect().top <= parseFloat(getComputedStyle(mark).scrollMarginTop) + innerHeight * .16) active = i;
+        });
+        setIndex(active);
+      });
+    }
+    update();
+    document.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [compact]);
+
+  function select(i:number) {
+    if (compact) setIndex(i);
+    else marks.current[i]?.scrollIntoView({behavior:"smooth"});
+  }
+  function flip(dir:number) {
+    detail.current?.querySelector("div")?.scrollTo(0,0);
+    setPreview(p => (p + dir + SHOTS.length) % SHOTS.length);
+  }
+
+  return <section className="portal-section portal-product" id="product">
+    <div className="demo-layout" data-compact={compact}>
+      <div className="demo-steps">
+        <p className="portal-kicker">平台演示 · 制造企业示例</p>
+        <h2 className="portal-display">从信用记录<br/>到退税测算</h2>
+        <div role="group" aria-label="选择产品页面">
+          {SHOTS.map((s,i) => <button key={s.title} onClick={() => select(i)} aria-pressed={index === i}>
+            <small>0{i + 1}</small>{s.title}
+          </button>)}
         </div>
-        <button className="product-enlarge" type="button" onClick={() => detail.current?.showModal()} aria-label={"放大" + selected.title}>
-          <img key={selected.image} src={selected.image} loading="lazy" width="1192" height="840" alt={selected.title+"演示截图"}/>
-          <span><Expand size={16}/>放大</span>
-        </button>
+        <p key={index} className="demo-note">{SHOTS[index].desc}</p>
       </div>
-      <dialog className="product-dialog" ref={detail} aria-label={selected.title} onClick={e => {
-        if(e.target === e.currentTarget) detail.current?.close();
+      <div className="demo-pages" onTouchStart={e=>{
+        touch.current = [e.touches[0].clientX,e.touches[0].clientY];
+      }} onTouchEnd={e=>{
+        if(!compact || !touch.current || e.touches.length) return;
+        const dx=e.changedTouches[0].clientX-touch.current[0];
+        if(Math.abs(dx)>46 && Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-touch.current[1]))
+          select((index+(dx<0?1:-1)+SHOTS.length)%SHOTS.length);
+        touch.current=null;
       }}>
-        <header><strong>{selected.title} · 模拟数据</strong><button type="button" aria-label="关闭预览" onClick={() => detail.current?.close()}><X/></button></header>
-        <div data-lenis-prevent=""><img src={selected.image} loading="lazy" alt={selected.title+"演示截图"}/></div>
-      </dialog>
-    </section>
-  );
+        {SHOTS.map((s,i) => (!compact || index===i) && <Fragment key={s.title}>
+          <div className="demo-mark" ref={el=>{marks.current[i]=el}} style={{"--lip":i*36+"px"} as CSSProperties}/>
+          <button className="demo-card" style={{"--lip":i*36+"px"} as CSSProperties}
+            onClick={() => {setPreview(i); detail.current?.showModal()}} aria-label={"放大" + s.title}>
+            <span>0{i + 1}　{s.title}<small>模拟数据</small><Expand size={15}/>放大</span>
+            <img src={s.image} loading="lazy" width="1192" height="840" alt={s.title+"演示截图"}/>
+          </button>
+        </Fragment>)}
+      </div>
+    </div>
+    <dialog className="product-dialog" ref={detail} aria-label={shot.title} onClick={e => {
+      if(e.target === e.currentTarget) detail.current?.close();
+    }} onKeyDown={e=>{
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();flip(e.key==="ArrowRight"?1:-1)}
+    }}>
+      <header><strong>{shot.title} · 模拟数据</strong>
+        <button aria-label="上一页" onClick={()=>flip(-1)}><ArrowLeft size={19}/></button>
+        <button aria-label="下一页" onClick={()=>flip(1)}><ArrowRight size={19}/></button>
+        <button aria-label="关闭预览" onClick={()=>detail.current?.close()}><X/></button>
+      </header>
+      <div><img key={shot.image} src={shot.image} alt={shot.title+"演示截图"}/></div>
+    </dialog>
+  </section>;
 }
