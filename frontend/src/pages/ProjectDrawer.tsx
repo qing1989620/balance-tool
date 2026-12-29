@@ -266,7 +266,7 @@ export function ProjectDrawer(p:Props){
           if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();save()}
           if(e.key==="Tab"&&!e.shiftKey&&!doc.readonly&&!busy){e.preventDefault();const t=e.currentTarget;t.setRangeText("  ",t.selectionStart,t.selectionEnd,"end");setDraft(t.value)}
         }}/>
-      </div><footer>UTF-8　{draft.split("\n").length} 行　{sizeText(new Blob([draft]).size)}　{doc.readonly?"服务器只读":"Ctrl / ⌘ + S 保存"}</footer>
+      </div><footer>UTF-8　{draft.split("\n").length} 行　{sizeText(new Blob([draft]).size)}　{doc.readonly?"只读预览":"Ctrl / ⌘ + S 保存"}</footer>
     </section>}
   </>
 }

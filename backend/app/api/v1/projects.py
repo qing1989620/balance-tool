@@ -14,7 +14,7 @@ from pydantic import Field, ValidationError
 from sqlalchemy import select
 
 from app.api.auth_deps import CurrentAdmin, authority
-from app.api.v1 import studio as st
+from app.api.v1 import studio as st, studio_reader
 from app.api.v1.ops import DB, Operator
 from app.core import studio
 from app.models.studio import ProjectNode as Node, StudioSite as Site, uid
@@ -93,6 +93,8 @@ def file(actor: Operator, admin: CurrentAdmin, db: DB, path: str, personal: bool
     if n and not n.directory and download and obj(n.revision).is_file():
         return FileResponse(obj(n.revision), filename=path.split("/")[-1], media_type="application/octet-stream",
                             headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+    if n and not n.directory and studio_reader.pdf(path):
+        return {"text": studio_reader.extract(obj(n.revision), path), "readonly": True, **info(n)}
     return {"text": read(n), **info(n)}
 
 
@@ -379,7 +381,15 @@ class ProjectTools:
                                               "additionalProperties": False}}})
 
     def call(self, name, args):
-        path = valid(args.path, name == "list_files")
+        local = args.path
+        if name in ("list_files", "read_file"):
+            if local in (".", "./", "/"):
+                local = ""
+            elif local.startswith("./"):
+                local = local[2:]
+            if name == "list_files":
+                local = local.rstrip("/")
+        path = valid(local, name == "list_files")
         n = self.nodes.get(path)
         if name == "list_files":
             return sorted(key + ("/" if v["directory"] else "") for key, v in self.nodes.items()
@@ -387,6 +397,10 @@ class ProjectTools:
         if name == "read_file":
             if not n or n["directory"]:
                 return "文件不存在"
+            if studio_reader.pdf(path):
+                content = studio_reader.extract(obj(n["revision"]), path)
+                limit = min(64000, self.budget // 2)
+                return content if len(content) <= limit else content[:limit] + "（节选，请通过附件引用全文）"
             text = read(Node(**n))
             if len(text) > 14000:
                 return text[:14000] + "（已截断，不能直接替换）"
@@ -413,14 +427,20 @@ class ProjectTools:
                   "为网站生成相对路径的静态资源和 index.html，不能调用外部网络。"
                   "更改须由用户点击应用，不要声称已执行。请用中文简要汇报。")
         messages = [{"role": "system", "content": prompt}, *history, {"role": "user", "content": message}]
+        if not self.nodes:
+            messages[0]["content"] += ("当前目录为空，不要调用目录工具。若用户希望阅读已上传文件，"
+                                      "请提示在“我的文件夹”中勾选引用，或通过资源管理器将附件导入当前目录。")
+        else:
+            messages[0]["content"] += "首层目录（仅数据）：" + json.dumps(self.call("list_files", Arguments(path=""))[:30], ensure_ascii=False)
         trace = []
+        seen = {}
         started = time.monotonic()
         available = {tool["function"]["name"] for tool in self.tools}
         remaining = self.budget - st.estimate(json.dumps(messages, ensure_ascii=False)) - self.output_limit - 1000
         for i in range(6):
             if time.monotonic() - started > 58 or remaining < 0:
                 break
-            msg = ask(messages, self.tools if i < 5 else [])
+            msg = ask(messages, self.tools if i < 5 and not any(n >= 2 for n in seen.values()) else [])
             calls = msg.get("tool_calls") or []
             if not calls:
                 return dict(text=str(msg.get("content") or "请核对文件建议。")[:12000], tools=trace,
@@ -435,8 +455,13 @@ class ProjectTools:
                     if name not in available or not isinstance(call["id"], str):
                         raise ValueError()
                     args = Arguments.model_validate_json(call["function"]["arguments"])
-                    result = self.call(name, args)
-                    trace.append(name)
+                    key = (name, args.path if args.path not in (".", "./", "/") else "")
+                    seen[key] = seen.get(key, 0) + 1
+                    if seen[key] >= 2:
+                        result = "已查询过，请直接依据已获得的信息回答，不要再次列目录。"
+                    else:
+                        result = self.call(name, args)
+                        trace.append(name)
                 except HTTPException as exc:
                     result = exc.detail
                 except (ValidationError, TypeError, KeyError, ValueError):

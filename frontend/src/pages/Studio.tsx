@@ -4,7 +4,7 @@ import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,H
 import {api,studio,studioFile,errText} from "../api";
 import {levels,formatAnswer,toolNames,type OpsLevel,type OpsState,type OpsReply} from "./AdminOps";
 import "./studio.css";
-import {FolderTree, FolderOpen, MessagesSquare, ChevronRight} from "lucide-react";
+import {FolderTree, FolderOpen, MessagesSquare, ChevronRight, Globe2, ExternalLink} from "lucide-react";
 import {ProjectDrawer, Review, type Change} from "./ProjectDrawer";
 import "./project.css";
 
@@ -12,17 +12,20 @@ export type Profile={id:string;username:string;display_name:string;owner:boolean
 type Account={username:string;active:boolean;level:OpsLevel;rights:string[]};
 type Cost={incoming:number;outgoing:number;cached:number;low:number;high:number};
 type Bill={all:Cost;month:Cost;balances:{currency:string;total:string;paid:string;grant:string}[];error?:string};
-type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean};
+type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean;pdf?:boolean};
 type Summary={id:string;title:string;touched:number;budget:number};
-type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number;changes?:Change[];project?:string};files:string[];at:number;included:boolean}[]};
+type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number;changes?:Change[];project?:string;retry?:boolean;search?:string;searchStatus?:string;sources?:{url:string;title:string}[]};files:string[];at:number;included:boolean}[]};
 const label=(n:number)=>n===1e6?"1M":n/1000+"K";
 const money=(c:Cost)=>"¥"+c.low.toFixed(5)+" – "+c.high.toFixed(5);
 const date=(s:number)=>new Date(s*1000).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const roles=Object.keys(levels) as OpsLevel[];
 const rights:Record<string,string>={users:"用户资料与账号管理",usage:"平台用量与问答明细",billing:"DeepSeek 账户余额与费用",upload:"上传和管理工作区文件",publish:"公开发布和下线静态网站",personal:"私人办公区（独立对话和私人文件夹）"};
 const blank:Account={username:"",level:"read",active:true,rights:[]};
-type Panel="模型"|"设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"笔记"|"";
+type Panel="文档预览"|"模型"|"设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"笔记"|"";
 const ideas=["安排本周的学习计划","陪我练习英语对话","帮我整理生活开支"];
+function searchSuggestion(q:string){
+  return q.match(/(?:上网搜[索查]?|网上搜[索查]?|联网(?:搜[索查]?|查[找询]?)|在网上查[找询]?)(?:一下|下|一搜)?\s*([^，。！？；\n()（）]{2,160})/)?.[1]?.trim()||"";
+}
 const questions=["检查平台健康状况","分析内存占用","对比线上与 GitHub 版本"];
 type View="users"|"usage"|"ops"|"chat";
 type Props={profile:Profile;view:View;children:React.ReactNode;go:(v:View)=>void;logout:()=>void};
@@ -52,6 +55,13 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
   const [note,setNote]=useState("");
   const [search,setSearch]=useState("");
   const [refs,setRefs]=useState<string[]>([]);
+  const [lookup,setLookup]=useState<string|null>(null);
+  const [preview,setPreview]=useState("");
+  const [pin,setPin]=useState(false);
+  const keyword=lookup??searchSuggestion(text);
+  const hasSearch=lookup!==""&&(lookup!==null||!!keyword);
+  const [skipSuggestion,setSkipSuggestion]=useState(false);
+  function clearTools(){setPin(false);setLookup(null);setSkipSuggestion(false)}
   const [bill,setBill]=useState<Bill|null>(null);
   const [keyInfo,setKeyInfo]=useState<{mask:string;override:boolean}|null>(null);
   const [secret,setSecret]=useState("");
@@ -117,7 +127,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
   };
   const navigate=(v:View)=>{go(v);mobile();showDrawer(false);close();};
   const files=()=>{go("chat");mobile();showDrawer(true);};
-  const fresh=()=>{navigate("chat");setThread(null);setText("");setRefs([]);setSearch("");sessionStorage.removeItem(last);close();mobile();area.current?.focus();};
+  const fresh=()=>{clearTools();navigate("chat");setThread(null);setText("");setRefs([]);setSearch("");sessionStorage.removeItem(last);close();mobile();area.current?.focus();};
   useEffect(()=>{
     void run(async()=>{const items=await list();const saved=sessionStorage.getItem(last);
       if(saved&&items.some(t=>t.id===saved))await load(saved,true);await refresh();});
@@ -133,11 +143,16 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
   };
   const send=(value:string)=>{
     const q=value.trim();if(!q)return;
+    const searchTerm=(lookup??searchSuggestion(q)).trim();
+    if(hasSearch&&!searchTerm){setError("输入检索关键词，或关闭联网后发送。");return;}
+    if(!refs.length&&!skipSuggestion&&canUpload&&/上传.{0,12}(文件|材料|资料|文档|附件|课件|pdf)|这[份个张].{0,4}(附件|文档|pdf)/i.test(q)&&up.length){
+      panel("文件");setNote("你提到了上传的文件，请勾选要读取的资料，点击完成后再次发送。不勾选则只使用当前对话或目录。");setSkipSuggestion(true);return;
+    }
     void run(async()=>{
       setSending(q);
       const id=await ensure();
-      const res=await studio<OpsReply>("threads/"+id+"/send",{text:q,files:refs,model:activeModel,project:agent&&canUpload?root:null});
-      setText("");setRefs([]);await load(id);await list();await refresh();
+      const res=await studio<OpsReply>("threads/"+id+"/send",{text:q,files:refs,search:searchTerm,model:activeModel,project:agent&&canUpload?root:null});
+      setText("");setLookup(null);setSkipSuggestion(false);if(!pin)setRefs([]);await load(id);await list();await refresh();
       if(res.required)setNote("需要"+levels[res.required][0]+"，可在右上角权限菜单中切换。");
     });
   };
@@ -152,7 +167,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
       for(const f of files){
         await transferFile(id,f,controller.signal,setProgress,expected);
       }
-      setNote("文件已校验并存入服务器私有目录。仅勾选的文本会发给模型。");
+      setNote("文件已存入附件区，勾选要发送的资料即可引用。");
     }catch(e){
       if(controller.signal.aborted)setNote("已暂停。点击续传并重新选择原文件。");
       else throw e;
@@ -187,6 +202,16 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
     setBudget(n);
   });
   const up=folder?.files||[];
+  const readable=up.filter(f=>f.readable);
+  function retry(q:string,ids:string[]){
+    if(text.trim()&&!confirm("用上一条提问替换输入框中的草稿？"))return;
+    const available=readable.filter(f=>ids.includes(f.id)).map(f=>f.id);
+    const chosen=available.length?available:(readable.length===1?[readable[0].id]:[]);
+    setText(q);clearTools();setRefs(chosen);setAgent(false);
+    setNote(chosen.length?"已准备原问题和可读附件，请核对文件及检索词后发送。":"已恢复原问题，请先选择附件再发送。");
+    if(!chosen.length&&up.length)panel("文件");
+    requestAnimationFrame(()=>area.current?.focus());
+  }
   const quota=folder&&<div className="st-transfer st-quota">
     {personal&&<><small>私人文件夹　{sizeText(folder.personalUsage)} / {sizeText(folder.personalQuota)}</small>
       <progress value={folder.personalUsage} max={folder.personalQuota}/></>}
@@ -212,19 +237,25 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
         })}>{ok?"批准执行":"取消"}</button>)}</div>)}
     </div>}
     <div className="st-box">
-      {canUpload&&((personal?refs.length:up.length)>0||!!folder?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {folder?.uploads.length?folder.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
+      {hasSearch&&<div className="st-query"><Globe2 size={15}/>
+        <input aria-label="联网检索词" maxLength={200} placeholder="仅用这里的关键词搜索公开网页" value={keyword.trimStart()} onChange={e=>setLookup(e.target.value||" ")}/>
+        <button disabled={busy} title="取消本次联网" onClick={()=>setLookup("")}><X size={15}/></button></div>}
+      {!!refs.length&&<div className="st-cited">{readable.filter(f=>refs.includes(f.id)).map(f=><button key={f.id} disabled={busy} title={"取消引用 "+f.name} onClick={()=>setRefs(refs.filter(id=>id!==f.id))}><FileText size={14}/><span>{f.name}</span><X size={14}/></button>)}
+        <label><input type="checkbox" checked={pin} onChange={e=>setPin(e.target.checked)}/>后续每轮引用</label></div>}
+      {canUpload&&(up.length>0||!!folder?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {folder?.uploads.length?folder.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
       <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder={agent?"描述要在当前目录完成的工作，例如创建一个静态网站…":personal?"聊聊学习、生活，或从我的文件夹引用资料…":"询问服务器状态，或描述你想完成的任务…"} aria-label="发送消息"
         onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();send(text);}}}/>
       <div className="st-row">
         {canUpload&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs,resume.current);resume.current=undefined;}}/>
           <button disabled={busy} aria-label="上传文件" title="上传到服务器 · 每个文件最大 500 MB" onClick={()=>pickFiles()}><Paperclip size={19}/></button></>}
+        <button disabled={busy} aria-label="联网检索" title="联网检索" aria-pressed={hasSearch} onClick={()=>setLookup(hasSearch?"":searchSuggestion(text)||" ")}><Globe2 size={18}/></button>
         <button className="st-chip" disabled={busy} onClick={()=>panel("上下文")}><Layers size={15}/>{label(budget)} 上下文</button>
         <span className="st-spacer"/>
         <button className="st-send" aria-label="发送" disabled={busy||!text.trim()} onClick={()=>send(text)}>{busy?<RotateCw size={17} className="st-spin"/>:<ArrowUp size={19}/>}</button>
       </div>
     </div>
     {empty&&!agent&&<div className="st-ideas">{(personal?ideas:questions).map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
-    <div className="st-warning">{agent?"所选目录的文件名和按需读取的文本会发给 DeepSeek。变更需审阅后应用，发布需手动确认。":personal?"私人对话不连接运维工具。消息和勾选的文本将发送给 DeepSeek。":"问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。"}</div>
+    <div className="st-warning">{hasSearch?"仅用上方检索词联网，每次成功搜索约 ¥0.005。消息和引用资料会发给 DeepSeek。":agent?"所选目录的文件名和按需读取的文本会发给 DeepSeek。变更需审阅后应用，发布需手动确认。":personal?"私人对话不连接运维工具。消息和勾选的文本将发送给 DeepSeek。":"问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。"}</div>
   </div>;
   return <main className={"st"+(personal?" st-personal":"")+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(canUpload&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
     {side&&<><div className="st-scrim" onClick={()=>setSide(false)}/><aside>
@@ -247,7 +278,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
       </>}
       <div className="st-caption"><History size={14}/>{personal?"私人对话":"对话记录"}</div>
       <div className="st-history">{threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=><div key={t.id} className={t.id===thread?.id?"selected":""}>
-        <button title={t.title} disabled={busy} onClick={()=>void run(async()=>{navigate('chat');setAgent(false);await load(t.id,true);setText("");setRefs([]);mobile();})}><span>{t.title}</span></button>
+        <button title={t.title} disabled={busy} onClick={()=>void run(async()=>{navigate('chat');clearTools();setAgent(false);await load(t.id,true);setText("");setRefs([]);mobile();})}><span>{t.title}</span></button>
         <button aria-label="对话选项" disabled={busy} onClick={()=>{setEdit(t);panel("对话选项");}}><Ellipsis size={16}/></button>
       </div>)}
       {!threads.length&&<small>发送第一条消息后，对话将保存在这里。</small>}</div>
@@ -273,8 +304,11 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
           {thread?.turns.map(r=><article key={r.id}>
             <div className="st-user">{r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
             <div className="st-assistant"><img src="/logo.svg?v=ce1" alt=""/><div>
-              {!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
+              {!r.answer.retry&&!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
               <div className="st-answer">{formatAnswer(r.answer.text)}</div>
+              {r.answer.retry&&<button disabled={busy} className="pr-primary" onClick={()=>retry(r.question,r.files)}><RotateCw size={15}/>重新准备这条提问</button>}
+              {r.answer.search&&<details className="st-sources"><summary>检索「{r.answer.search}」 · {r.answer.searchStatus==="failed"?"服务暂不可用":(r.answer.sources?.length||0)+" 条结果"}</summary>
+                {r.answer.sources?.map((s,i)=><a href={s.url} target="_blank" rel="noreferrer" key={i}>[{i+1}] {s.title} <ExternalLink size={12}/></a>)}</details>}
               {!!r.answer.changes?.length&&<Review changes={r.answer.changes} root={r.answer.project||""} personal={personal} onDone={()=>{bump(i=>i+1);void refreshFiles().catch(e=>setError(errText(e)))}}/>}
               <div className="st-row st-meta">{personal&&<button disabled={busy} title="保存为私人笔记" onClick={()=>openNote(r.question.slice(0,36),r.answer.text)}><NotebookPen size={15}/>保存笔记</button>}<button title="复制回答" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(r.answer.text);setNote("已复制");})}><Clipboard size={14}/></button>
                 <small>{models[r.answer.model||""]?.name}　{date(r.at)}　{r.answer.usage.incoming+r.answer.usage.outgoing} tokens　{money(r.answer.usage)}　{r.included?"":"已排除上下文"}</small></div>
@@ -340,7 +374,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
           <p>选择当前对话的输入窗口。优先保留最近的完整问答，预留系统提示和回复空间。窗口按文本估算，实际用量以模型返回为准。</p>
           <div className="st-budgets">{p.budgets.map(n=><button key={n} aria-pressed={budget===n} onClick={()=>changeBudget(n)}>{label(n)}</button>)}</div>
           <h3>参与后续对话的记录</h3>
-          <p>取消勾选会从上下文排除该轮，历史记录仍会保留。原始附件仅随当次引用发送。</p>
+          <p>取消勾选会从上下文排除该轮，历史记录仍会保留。原始附件仅在勾选引用的轮次发送。</p>
           {thread?.turns.slice().reverse().map(t=><label key={t.id}><input type="checkbox" checked={t.included} onChange={()=>void run(async()=>{await studio("threads/"+thread.id+"/toggle/"+t.id,{});await load(thread.id);})}/>{t.question.slice(0,58)}</label>)}
         </>}
         {menu==="费用"&&<>
@@ -361,8 +395,9 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
             upload([new File([noteBody],name+"-"+Date.now().toString().slice(-7)+".md",{type:"text/markdown"})]);
           }}>{copyNote?"另存副本":"保存到我的文件夹"}</button>
         </>}
+        {menu==="文档预览"&&<><button onClick={()=>panel("文件")}>返回附件</button><pre className="st-preview">{preview}</pre></>}
         {menu==="文件"&&<>
-          <p>{personal?"文件可在不同私人对话中引用。删除对话不会删除文件。勾选最多 5 个文本文件供下一条消息引用。单文件上限 500 MB。":"单文件最大 500 MB。选择原文件可在 24 小时内续传。部署包只保存在私有目录，不自动解压或执行。勾选 UTF-8 文本可供下一轮只读分析，最多 5 个。"}</p>
+          <p>{personal?"文件可在不同私人对话中引用。删除对话不会删除文件。勾选最多 5 个文本或带文字层的 PDF（每份不超过 32 MB）。引用后直接随消息发送，无需导入目录。单文件上限 500 MB。":"单文件最大 500 MB。选择原文件可在 24 小时内续传。部署包只保存在私有目录，不自动解压或执行。可引用 UTF-8 文本和带文字层的 PDF（每份不超过 32 MB），最多 5 个。"}</p>
           {quota}
           <div className="st-row"><button onClick={()=>pickFiles()}><Paperclip size={16}/>继续添加文件</button>
           {personal&&<button onClick={()=>openNote()}><NotebookPen size={16}/>新建笔记</button>}</div>
@@ -376,7 +411,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
             onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{sizeText(f.size)} · {f.readable?"可引用":"仅存储"}</small></span></label>
             <button title="下载" onClick={()=>void run(async()=>{const res=await studioFile("files/"+f.id);const a=document.createElement("a");a.href=URL.createObjectURL(await res.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);})}><Download size={16}/></button>
             <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await refreshFiles();}})}><Trash2 size={16}/></button></div>
-            <div className="st-row">{personal&&f.readable&&<button onClick={()=>void run(async()=>{const r=await studioFile("files/"+f.id);openNote(f.name,await r.text(),true);})}><BookOpen size={14}/>打开文本</button>}{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
+            <div className="st-row">{f.pdf&&f.readable&&<button onClick={()=>void run(async()=>{const data=await studio<{text:string}>("files/"+f.id+"/preview");setPreview(data.text);setMenu("文档预览");})}><BookOpen size={14}/>预览 PDF 文本</button>}{personal&&f.readable&&!f.pdf&&<button onClick={()=>void run(async()=>{const r=await studioFile("files/"+f.id);openNote(f.name,await r.text(),true);})}><BookOpen size={14}/>打开文本</button>}{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
             {f.sha256&&<button title={f.sha256} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.sha256!);setNote("已复制 SHA-256");})}><Clipboard size={14}/>SHA-256</button>}</div>
           </div>)}
           <button className="st-primary" onClick={close}>完成</button>

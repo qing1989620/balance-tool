@@ -527,3 +527,63 @@ def test_import_folder_and_attachments(project_client):
     assert batch(c, item).status_code == 403
     assert batch(c, item, private=True).is_success
     assert c.get(PROJECT+"?personal=true").json()["personalUsage"] == 33
+
+
+def test_private_pdf_search_and_recovery(project_client, monkeypatch):
+    c = project_client
+    folder = c.post(BASE+"personal").json()["id"]
+    item = c.post(BASE+f"threads/{folder}/files", files={"file": ("notes.pdf", b"%PDF-1.4\n\x00\xff")}).json()
+    assert item["pdf"] and item["readable"]
+    doc = "【第 1 页】\nSampleDoc321"
+    monkeypatch.setattr(studio.studio_reader, "extract", lambda *_: doc)
+    assert c.get(BASE+"files/"+item["id"]+"/preview").json()["text"] == doc
+    tid = c.post(BASE+"threads", json={"personal": True}).json()["id"]
+    endpoint = BASE+"threads/"+tid+"/send"
+    monkeypatch.setattr(studio.ops_agent, "configured", lambda: True)
+    monkeypatch.setattr(studio, "_bridge", lambda *_: pytest.fail("unexpected bridge"))
+    wire = "<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke name=\"list_files\">"
+    assert studio.ops_agent.safe_answer({"text":wire})["retry"]
+    assert studio.ops_agent.safe_answer({"text":"DSML 是什么"})["text"] == "DSML 是什么"
+    monkeypatch.setattr(studio.ops_agent, "_ask", lambda *a: {"content": wire})
+    failed = c.post(endpoint, json={"text": "old question"}).json()
+    assert failed["retry"] and "DSML" not in failed["text"]
+    seen = []
+
+    def search(query):
+        seen.append(query)
+        return [dict(url="https://example.org", title="public", snippet="public page")], True
+
+    def ask(messages, tools):
+        assert tools == []
+        assert all("old question" not in m["content"] and "DSML" not in m["content"] for m in messages)
+        assert "SampleDoc321" in messages[-1]["content"] and "public page" in messages[-1]["content"]
+        return {"content": "lesson"}
+
+    monkeypatch.setattr(studio.ops_agent, "_ask", ask)
+    monkeypatch.setattr(studio.studio_reader, "lookup", search)
+    r = c.post(endpoint, json={"text": "讲解", "files": [item["id"]], "project": "", "search": "public query"})
+    assert r.is_success, r.text
+    answer = r.json()
+    assert answer["text"] == "lesson" and answer["sources"][0]["title"] == "public"
+    assert answer["usage"]["low"] == 0.005 and seen == ["public query"]
+
+
+def test_current_folder_alias_and_pdf_errors(project_client, monkeypatch, tmp_path):
+    obj = projects.ProjectTools.__new__(projects.ProjectTools)
+    obj.nodes = {"a": {"directory": False}, "sub": {"directory": True}}
+    for alias in (".", "./", "/", ""):
+        assert obj.call("list_files", projects.Arguments(path=alias)) == ["a", "sub/"]
+    with pytest.raises(projects.HTTPException):
+        obj.call("list_files", projects.Arguments(path="../"))
+    src = tmp_path/"example"
+    src.write_bytes(b"%PDF-1.7")
+    reader = studio.studio_reader
+    monkeypatch.setattr(reader.shutil, "which", lambda x:"pdftotext")
+    monkeypatch.setattr(reader.subprocess, "run", lambda *args, **kw: SimpleNamespace(returncode=0))
+    with pytest.raises(projects.HTTPException) as exc:
+        reader.extract(src, "example.pdf")
+    assert exc.value.status_code == 422
+    src.write_bytes(b"not a pdf")
+    with pytest.raises(projects.HTTPException) as exc:
+        reader.extract(src, "example.pdf")
+    assert exc.value.status_code == 415

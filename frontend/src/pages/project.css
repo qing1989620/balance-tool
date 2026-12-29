@@ -62,3 +62,16 @@
 .pr-code{flex:1;min-height:0;display:flex;align-items:stretch}
 .pr-code>div{flex:none;white-space:pre;user-select:none;overflow:hidden;text-align:right;background:#f7f9f9;border-right:1px solid var(--line);color:#80958e;padding:20px 10px;min-width:48px;font:14px/1.7 Consolas,monospace}
 @media(max-width:800px){.pr-code>div{min-width:34px;padding:16px 6px}}
+.st-query,.st-cited,.st-cited label{display:flex;align-items:center;gap:8px}
+.st .st-query{padding:5px 8px;background:#eef6f2;border-radius:9px;color:#175d51;margin-bottom:6px}
+.st .st-query button{padding:4px}
+.st .st-box button[aria-pressed=true]{color:#12684f;background:#eef6f2}
+.st-cited{flex-wrap:wrap;margin-bottom:6px}
+.st .st-cited button{padding:6px 8px;max-width:100%;background:#e9f4ee;color:#0f5b49;font-size:13px}
+.st-cited button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st .st-cited label{font-size:12px;white-space:nowrap;cursor:pointer}
+.st .st-cited input{width:auto;accent-color:#125745}
+.st-sources{font-size:13px;margin-top:10px;cursor:pointer}
+.st-sources a{display:block;padding:4px;color:#175d51}
+.st-preview{font:14px/1.85 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;max-height:56vh;overflow:auto}
+@media(max-width:460px){.st .st-box .st-row{gap:0}.st .st-box .st-row button{padding-inline:8px}}
