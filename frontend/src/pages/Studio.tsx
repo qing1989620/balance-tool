@@ -2,7 +2,8 @@ import {fileLimit, sizeText, transferFile, type Progress} from "./fileTransfer";
 import {useEffect,useRef,useState} from "react";
 import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,History,KeyRound,Layers,LogOut,PanelLeft,Paperclip,Pencil,Plus,Search,Server,Settings2,ShieldCheck,SquarePen,Trash2,Users,X,Activity,RotateCw,Download,FolderLock,BookOpen,BriefcaseBusiness,NotebookPen} from "lucide-react";
 import {api,studio,studioFile,errText} from "../api";
-import {levels,formatAnswer,toolNames,type OpsLevel,type OpsState,type OpsReply} from "./AdminOps";
+import {ChatText} from "../ChatText";
+import {levels,toolNames,type OpsLevel,type OpsState,type OpsReply} from "./AdminOps";
 import "./studio.css";
 import {FolderTree, FolderOpen, MessagesSquare, ChevronRight, Globe2, ExternalLink} from "lucide-react";
 import {ProjectDrawer, Review, type Change} from "./ProjectDrawer";
@@ -302,10 +303,10 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
       {empty?<div className="st-empty">{personal?<div className="st-study-mark"><BookOpen size={26}/></div>:<img src="/logo.svg?v=ce1" alt=""/>}<h1>{personal?"今天想聊点什么？":"今天想处理什么？"}</h1>{composer}</div>:<>
         <div className="st-scroll"><div className="st-feed">
           {thread?.turns.map(r=><article key={r.id}>
-            <div className="st-user">{r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
+            <div className="st-user">{/[$]|\\[\[\(]/.test(r.question)?<ChatText text={r.question}/>:r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
             <div className="st-assistant"><img src="/logo.svg?v=ce1" alt=""/><div>
               {!r.answer.retry&&!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
-              <div className="st-answer">{formatAnswer(r.answer.text)}</div>
+              <div className="st-answer"><ChatText text={r.answer.text}/></div>
               {r.answer.retry&&<button disabled={busy} className="pr-primary" onClick={()=>retry(r.question,r.files)}><RotateCw size={15}/>重新准备这条提问</button>}
               {r.answer.search&&<details className="st-sources"><summary>检索「{r.answer.search}」 · {r.answer.searchStatus==="failed"?"服务暂不可用":(r.answer.sources?.length||0)+" 条结果"}</summary>
                 {r.answer.sources?.map((s,i)=><a href={s.url} target="_blank" rel="noreferrer" key={i}>[{i+1}] {s.title} <ExternalLink size={12}/></a>)}</details>}

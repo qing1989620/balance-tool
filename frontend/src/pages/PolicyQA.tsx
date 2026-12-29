@@ -6,6 +6,7 @@
  *
  * 回答仍然只来自本地规则库：每条结论必须带政策文号与条款，检索不到就说没有依据。
  */
+import {ChatText} from "../ChatText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
@@ -386,7 +387,7 @@ export default function PolicyQA() {
               ) : (
                 <div key={m.id} id={`qa-msg-${m.id}`} className="qa-row bot">
                   <div className="qa-bubble bot">
-                    <p className="qa-answer">{m.answer?.conclusion ?? m.text}</p>
+                    <div className="qa-answer"><ChatText text={m.answer?.conclusion ?? m.text}/></div>
 
                     {m.answer?.references?.length ? (
                       <details className="qa-fold" open>

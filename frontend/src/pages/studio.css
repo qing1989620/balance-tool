@@ -57,7 +57,6 @@
 .st-assistant{display:flex;align-items:flex-start;gap:14px}
 .st-assistant>div{flex:1;min-width:0}
 .st-answer{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.9}
-.st-answer code{color:#174a40;background:#eff5f2;padding:2px 4px;border-radius:5px}
 .st-meta{margin-top:10px;color:var(--sub)}
 .st-meta small{font-size:12px}
 .st-error,.st-note,.st-pending{padding:10px 14px;margin:8px 0;border-radius:12px;background:#eef7f4;color:#15634e;font-size:13px;overflow-wrap:anywhere}
