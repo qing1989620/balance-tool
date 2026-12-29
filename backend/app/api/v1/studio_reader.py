@@ -32,7 +32,8 @@ def extract(path, name):
     with path.open("rb") as source:
         if b"%PDF-" not in source.read(1024):
             raise HTTPException(415, "文件不是有效的 PDF")
-    executable = shutil.which("pdftotext")
+    # The production service deliberately exposes only the Python venv in PATH.
+    executable = "/usr/bin/pdftotext" if Path("/usr/bin/pdftotext").is_file() else shutil.which("pdftotext")
     if not executable:
         raise HTTPException(503, "当前主机缺少 PDF 读取组件，请联系管理员安装 Poppler")
     cmd = [executable, "-enc", "UTF-8", str(path.resolve()), "-"]
