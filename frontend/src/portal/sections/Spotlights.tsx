@@ -31,7 +31,7 @@ function Illustration({art}:{art:string}){
 }
 
 const n=stories.length;
-export function Spotlights(){
+export function Spotlights({authenticated}:{authenticated:boolean}){
   const [step,setStep]=useState(0);
   const [paused,setPaused]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [visible,setVisible]=useState(false);
@@ -94,7 +94,7 @@ export function Spotlights(){
             onMouseDown={e=>{if(slot<0||slot>(narrow?0:1))e.preventDefault()}}
             data-slot={slot} tabIndex={slot===0||(!narrow&&slot===1)?0:-1} aria-hidden={slot<0||slot>(narrow?0:1)}
             style={{transform:`translateX(calc(${slot*100}% + ${slot*18+drag}px))`,transition:drag?"none":undefined}}>
-            <small>{a.tag}</small><h2>{a.title}</h2><span>{a.link}<ArrowUpRight size={16}/></span>
+            <small>{a.tag}</small><h2>{a.title}</h2><span>{a.art==="talk"&&!authenticated?"登录后浏览讨论":a.link}<ArrowUpRight size={16}/></span>
             <div className="story-art" aria-hidden="true"><Illustration art={a.art}/></div>
           </a>
         })}

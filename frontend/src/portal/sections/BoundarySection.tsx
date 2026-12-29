@@ -93,7 +93,7 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
         </a>
         <a className="portal-qr" href="/?page=forum">
           <img src="/qr-forum.png" loading="lazy" width="94" height="94" alt="同业社区二维码"/>
-          <div><h3>同业社区 <ArrowUpRight size={15}/></h3><p>交流办税经验，讨论工作中的疑问。</p></div>
+          <div><h3>同业社区 <ArrowUpRight size={15}/></h3><p>{authenticated ? "交流办税经验，讨论工作中的疑问。" : "登录后交流办税经验，讨论申报疑问。"}</p></div>
         </a>
       </div>
       <div className="fp-width footer-credits">

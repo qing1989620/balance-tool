@@ -219,7 +219,7 @@ function Workspace() {
   useEffect(() => {
     if (booting || portalRequested || (!user && !urlParams.get("page"))) return;
     if (user && requested === "login") navigate("cportal", undefined, true);
-    document.title = (user ? pageLabel(page) : "登录") + " · 税无遗策";
+    document.title = (user || page === "daily" ? pageLabel(page) : "登录") + " · 税无遗策";
   }, [search, user, booting, page, requested, portalRequested]);
 
   const needProfile = !isProfileFilled(profile);

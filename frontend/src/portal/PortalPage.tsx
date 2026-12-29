@@ -34,7 +34,6 @@ export default function PortalPage({authenticated}:{authenticated:boolean}){
     const old=document.title;
     document.title="税无遗策 · 企业财税推演平台";
     const ids=PORTAL_CHAPTERS.map(c=>document.getElementById(c.id));
-    const daily=document.querySelector(".portal-page .front-spread");
     const hash=location.hash.slice(1);
     const target=document.getElementById(hash);
     if(target?.closest(".portal-page"))target.scrollIntoView({behavior:"instant"});
@@ -44,7 +43,8 @@ export default function PortalPage({authenticated}:{authenticated:boolean}){
       frame=requestAnimationFrame(()=>{
         frame=0;
         const next=ids.reduce((n,el,i)=>el&&el.getBoundingClientRect().top<innerHeight*.32?i:n,0);
-        setActive(daily && daily.getBoundingClientRect().top < innerHeight*.32 ? -1 : next);
+        const last=ids[ids.length-1];
+        setActive(last && last.getBoundingClientRect().bottom < innerHeight*.32 ? -1 : next);
         const top=ids[0]?.getBoundingClientRect().top??0;
         document.querySelector(".portal-navbar")?.classList.toggle("scrolled",top < -40);
       });
@@ -71,7 +71,7 @@ export default function PortalPage({authenticated}:{authenticated:boolean}){
   }}>
     <PortalNav activeChapter={active} onChapterClick={go} authenticated={authenticated}/>
     <HeroSection authenticated={authenticated} onExplore={()=>go(1)}/>
-    <Spotlights/>
+    <Spotlights authenticated={authenticated}/>
     <ProductSection/>
     <FeaturesSection/>
     <JourneySection/>
