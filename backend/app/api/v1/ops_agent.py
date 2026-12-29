@@ -26,6 +26,18 @@ _busy = set()
 _lock = Lock()
 
 
+MODELS = {
+    "deepseek-flash": {"name": "V4.1 Flash", "hit": 0.002, "input": 0.10, "output": 0.40},
+    "deepseek-v4-pro": {"name": "V4 Pro", "hit": 0.015, "input": 0.45, "output": 1.35},
+}
+selected = ContextVar("selected_model", default=None)
+project = ContextVar("project_tools", default=None)
+
+
+def model():
+    return selected.get() or (settings.llm_model if settings.llm_model in MODELS else "deepseek-flash")
+
+
 meter = ContextVar("meter", default=None)
 restricted = ContextVar("restricted", default=False)
 
@@ -73,7 +85,7 @@ def _read(name, state, bridge, actor):
 
 
 def _ask(messages, tools):
-    request = {"model": settings.llm_model, "messages": messages, "max_tokens": 2048,
+    request = {"model": model(), "messages": messages, "max_tokens": project.get().output_limit if project.get() else 2048,
                "temperature": 0.1, "thinking": {"type": "disabled"}}
     if tools:
         request["tools"] = tools
@@ -187,15 +199,18 @@ def respond(actor, message, bridge, *, context=None):
         _busy.add(actor)
         history = context if context is not None else _memory.get(actor, (0, []))[1]
     try:
-        reply = _personal(message, history) if bridge is None else _run(actor, message, bridge, history)
+        if project.get() is not None:
+            reply = project.get().run(message, history, _ask)
+        else:
+            reply = _personal(message, history) if bridge is None else _run(actor, message, bridge, history)
         if context is not None:
-            return {**reply, "model": settings.llm_model}
+            return {**reply, "model": model()}
         with _lock:
             _memory[actor] = (time.monotonic(), (history + [
                 {"role": "user", "content": message}, {"role": "assistant", "content": reply["text"]}])[-10:])
             if len(_memory) > 64:
                 _memory.popitem(last=False)
-        return {**reply, "model": settings.llm_model}
+        return {**reply, "model": model()}
     finally:
         with _lock:
             _busy.discard(actor)

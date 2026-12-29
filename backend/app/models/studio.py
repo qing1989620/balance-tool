@@ -2,7 +2,7 @@
 import time
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -83,3 +83,28 @@ class Transfer(Base):
     received: Mapped[int] = mapped_column(default=0)
     touched: Mapped[float] = mapped_column(default=time.time)
     digest: Mapped[str] = mapped_column(String(64), default="")
+
+
+class ProjectNode(Base):
+    """Paths are logical names only. Object IDs never come from a client."""
+    __tablename__ = "studio_nodes"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    personal: Mapped[bool]
+    path: Mapped[str] = mapped_column(String(512))
+    directory: Mapped[bool]
+    revision: Mapped[str] = mapped_column(String(32), default=uid)
+    size: Mapped[int] = mapped_column(default=0)
+    touched: Mapped[float] = mapped_column(default=time.time)
+    __table_args__ = (UniqueConstraint("owner", "personal", "path"),)
+
+
+class StudioSite(Base):
+    __tablename__ = "studio_sites"
+    slug: Mapped[str] = mapped_column(String(48), primary_key=True)
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    personal: Mapped[bool]
+    folder: Mapped[str] = mapped_column(String(512))
+    files: Mapped[dict] = mapped_column(JSON)
+    size: Mapped[int]
+    touched: Mapped[float] = mapped_column(default=time.time)

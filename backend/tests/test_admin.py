@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1 import admin as admin_api, ops, studio
+from app.api.v1 import admin as admin_api, ops, studio, projects
 from app.core.db import Base, get_db
 from app.core.security import hash_password, new_token, session_expiry
 from app.models.qa import QaMessage, QaSession
@@ -44,6 +44,8 @@ def ctx(tmp_path: Path) -> tuple[TestClient, sessionmaker]:
     probe = FastAPI()
     probe.include_router(admin_api.router, prefix="/api/v1")
     probe.include_router(studio.router, prefix="/api/v1")
+    probe.include_router(projects.router, prefix="/api/v1")
+    probe.include_router(projects.public, prefix="/api/v1")
     probe.include_router(ops.router, prefix="/api/v1")
     probe.dependency_overrides[get_db] = override_db
     return TestClient(probe), local
@@ -386,3 +388,142 @@ def test_personal_office(ctx, monkeypatch, tmp_path):
     sub = login()
     assert read("files/"+subfile,sub).status_code == 403
     assert read("threads/"+own["id"],sub).status_code == 403
+
+
+@pytest.fixture
+def project_client(ctx, tmp_path, monkeypatch):
+    client, local = ctx
+    monkeypatch.setattr(studio.studio, "ROOT", tmp_path / "studio")
+    monkeypatch.setattr(studio, "RESERVE", 0)
+    _make_user(local, "admin", "adminpass123", is_admin=True)
+    client.headers.update(_auth(_login(client, "admin", "adminpass123")))
+    return client
+
+
+BASE = "/api/v1/admin/studio/"
+PROJECT = BASE + "projects"
+
+
+def batch(c, *changes, private=False, root=""):
+    return c.post(PROJECT, json={"personal": private, "changes": list(changes), "root": root})
+
+
+def test_scoped_editor(project_client, monkeypatch):
+    c = project_client
+    folder = dict(action="mkdir", path="demo")
+    file = dict(action="save", path="demo/文稿.txt", text="test")
+    assert batch(c, folder, file, private=True).is_success
+    assert not c.get(PROJECT).json()["nodes"]
+    data = c.get(PROJECT + "?personal=true").json()
+    assert data["personalUsage"] == data["usage"] == 4
+    editor = PROJECT + "/file"
+    params = dict(path=file["path"], personal=True)
+    rev = c.get(editor, params=params).json()["revision"]
+    assert batch(c, file, private=True).status_code == 409
+    assert batch(c, dict(file, revision=rev, text="new"), private=True, root="demo").is_success
+    assert batch(c, dict(file, revision=rev), private=True).status_code == 409
+    assert batch(c, dict(file, path="elsewhere"), private=True, root="demo").status_code == 409
+    for path in ("../abc", "a/../test", "/root", "a\\b", "name//other"):
+        assert batch(c, dict(file, path=path)).status_code == 422
+    monkeypatch.setattr(studio, "PRIVATE_QUOTA", 5)
+    assert batch(c, dict(file, path="x"), private=True).status_code == 413
+    assert batch(c, folder, dict(file, path="demo/../abc")).status_code == 422
+    assert c.get(PROJECT).json()["nodes"] == []
+    move = dict(action="move", path="demo", target="new", revision=next(
+        n["revision"] for n in data["nodes"] if n["directory"]))
+    assert batch(c, move, private=True).is_success
+    info = c.get(editor, params=dict(params, path="new/文稿.txt")).json()
+    assert info["text"] == "new"
+    assert batch(c, dict(action="remove", path=info["path"], revision=info["revision"]), private=True).is_success
+
+
+def test_site_snapshot(project_client):
+    c = project_client
+    file = dict(action="save", path="demo/index.html", text="hello")
+    assert batch(c, dict(action="mkdir", path="demo"), file).is_success
+    rev = c.get(PROJECT+"/file?path=demo/index.html").json()["revision"]
+    data = dict(folder="demo", personal=False, slug="abc", files={"index.html": rev})
+    endpoint = PROJECT + "/publish"
+    assert c.post(endpoint, json=data).is_success
+    assert c.post(endpoint, json=data).status_code == 409
+    assert batch(c, dict(file, revision=rev, text="revised")).is_success
+    public = "/api/v1/sites/abc/"
+    r = c.get(public, headers={"Authorization": ""})
+    assert r.text == "hello" and "sandbox allow-scripts;" in r.headers["Content-Security-Policy"]
+    assert c.get(public+".env").status_code == 404
+    state = c.get(PROJECT).json()
+    data.update(previous=state["sites"][0]["touched"])
+    assert state["usage"] == 12
+    assert c.post(endpoint, json=data).status_code == 409
+    data["files"]["index.html"] = c.get(PROJECT+"/file?path=demo/index.html").json()["revision"]
+    assert c.post(endpoint, json=data).is_success
+    assert c.get(public).text == "revised"
+    data.update(previous=c.get(PROJECT).json()["sites"][0]["touched"], remove=True)
+    assert c.post(endpoint, json=data).is_success
+    assert c.get(public).status_code == 404
+    assert c.get(PROJECT).json()["usage"] == 7
+
+
+def test_project_permissions(project_client, monkeypatch, tmp_path):
+    c = project_client
+    monkeypatch.setattr(projects, "MOUNTS", {"demo": tmp_path})
+    (tmp_path/"test.txt").write_text("sample")
+    (tmp_path/".env").write_text("not readable")
+    assert c.get(PROJECT+"/reference?path=demo/test.txt").json()["text"] == "sample"
+    assert c.get(PROJECT+"/reference?path=demo/.env").status_code == 403
+    assert c.get(PROJECT+"/reference?path=demo/../other.txt").status_code == 422
+    assert batch(c, dict(action="save", path="note.txt", text="private")).is_success
+    assert c.post(BASE+"accounts", json=dict(username="limited", password="limited-pass-99", create=True,
+                                            active=True, rights=["upload"], level="read")).is_success
+    c.headers.update(_auth(_login(c, "limited", "limited-pass-99")))
+    assert c.get(PROJECT).json()["nodes"] == []
+    assert c.get(PROJECT+"/file?path=note.txt").status_code == 404
+    assert c.get(PROJECT+"?personal=true").status_code == 403
+    assert c.get(PROJECT+"/reference").status_code == 403
+    assert c.post(PROJECT+"/publish", json=dict(personal=False, folder="test", slug="abc", files={})).status_code == 403
+
+
+def test_file_tools_and_model_selection(project_client, monkeypatch):
+    c = project_client
+    assert batch(c, dict(action="mkdir", path="demo"), dict(action="save", path="demo/a.txt", text="A"),
+                 dict(action="save", path="another.txt", text="B"), private=True).is_success
+    tid = c.post(BASE+"threads", json={"personal": True}).json()["id"]
+    endpoint = BASE+"threads/"+tid+"/send"
+    assert c.post(endpoint, json=dict(text="test", model="bad")).status_code == 400
+    monkeypatch.setattr(studio.ops_agent, "configured", lambda: True)
+    calls = iter([("list_files", '{"path":""}'), ("read_file", '{"path":"a.txt"}'),
+                  ("propose_file", '{"path":"a.txt","text":"new"}')])
+
+    def ask(messages, tools):
+        assert studio.ops_agent.model() == "deepseek-v4-pro"
+        assert not any("another.txt" in str(m) for m in messages)
+        studio.ops_agent.meter.get().append((1000, 0, 100))
+        call = next(calls, None)
+        if not call:
+            return {"content": "ready for review"}
+        return {"tool_calls": [{"id": call[0], "function": {"name": call[0], "arguments": call[1]}}]}
+
+    monkeypatch.setattr(studio.ops_agent, "_ask", ask)
+    response = c.post(endpoint, json=dict(text="edit", model="deepseek-v4-pro", project="demo"))
+    assert response.is_success, response.text
+    reply = response.json()
+    assert reply["usage"]["low"] == pytest.approx(0.0234)
+    assert reply["model"] == "deepseek-v4-pro" and reply["changes"][0]["path"] == "demo/a.txt"
+    assert c.get(PROJECT+"/file?personal=true&path=demo/a.txt").json()["text"] == "A"
+    assert batch(c, *reply["changes"], private=True, root="demo").is_success
+    assert c.get(PROJECT+"/file?personal=true&path=demo/a.txt").json()["text"] == "new"
+
+
+def test_import_folder_and_attachments(project_client):
+    c = project_client
+    path = PROJECT + "/local?personal=true&path=web/static/icon.png"
+    uploaded = {"file": ("icon.png", b"binary\0data")}
+    assert c.post(path, files=uploaded).is_success
+    assert c.post(path, files=uploaded).status_code == 409
+    assert c.get(PROJECT+"/file?path=web/static/icon.png&personal=true&download=true").content == b"binary\0data"
+    tid = c.post(BASE+"personal").json()["id"]
+    fid = c.post(BASE+"threads/"+tid+"/files", files=uploaded).json()["id"]
+    item = dict(path="other.png", action="import", attachment=fid)
+    assert batch(c, item).status_code == 403
+    assert batch(c, item, private=True).is_success
+    assert c.get(PROJECT+"?personal=true").json()["personalUsage"] == 33

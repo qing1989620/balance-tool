@@ -41,7 +41,7 @@ export default function Admin() {
   const [profile,setProfile]=useState<Profile|null>(null);
   const [filter,setFilter]=useState("");
   const [token, setToken] = useState(getAdminToken());
-  const [admin, setAdmin] = useState<AdminInfo | null>(null);
+  const [, setAdmin] = useState<AdminInfo | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -294,29 +294,9 @@ export default function Admin() {
   }
 
   if(!profile)return <main className="admin-page">{error||"正在连接工作台…"} <button className="btn" onClick={logout}>退出</button></main>;
-  if(view==="chat")return <Studio profile={profile} go={setView} logout={logout}/>;
   return (
-    <main className="admin-page">
-      <header className="admin-top">
-        <div className="admin-top-brand">
-          <img src="/logo.svg" alt="" />
-          <div>
-            <strong>税无遗策</strong>
-            <span>管理后台</span>
-          </div>
-        </div>
-        <div className="admin-top-actions">
-          {admin ? <span className="muted">{admin.display_name}（{admin.username}）</span> : null}
-          <a className="btn btn-ghost" href="/">返回前台</a>
-          <button className="btn btn-ghost" onClick={logout}>退出</button>
-        </div>
-      </header>
-      <nav className="admin-tabs" aria-label="后台功能">
-        {(["chat","users","usage","ops"] as const).map((id,i)=>(id==="chat"||id==="ops"||profile.rights.includes(id))&&<button key={id} aria-pressed={view===id}
-          onClick={()=>{setView(id);setNotice("");setError("");}}>
-          {["AI 对话","用户管理","用量分析","运维中心"][i]}
-        </button>)}
-      </nav>
+    <Studio profile={profile} view={view} go={next=>{setView(next);setNotice("");setError("")}} logout={logout}>
+      {view!=="chat"&&<div className="admin-page">
 
       {error ? <div className="callout bad admin-alert">{error}</div> : null}
       {notice ? <div className="callout good admin-alert">{notice}</div> : null}
@@ -662,6 +642,7 @@ export default function Admin() {
       ) : null}
       </>}
       </>}
-    </main>
+      </div>}
+    </Studio>
   );
 }

@@ -18,7 +18,7 @@ from app.models.user import User, UserSession
 from app.core.config import settings
 from app.models.studio import Access
 
-RIGHTS = ("users", "usage", "upload", "billing", "personal")
+RIGHTS = ("users", "usage", "upload", "billing", "personal", "publish")
 LEVELS = ("read", "platform", "host")
 
 

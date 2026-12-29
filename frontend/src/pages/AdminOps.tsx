@@ -9,7 +9,7 @@ export const levels={
   host:["整机运维","含平台运维，可维护主机 Web、DNS、时钟和日志等服务。"]
 };
 export type OpsLevel=keyof typeof levels;
-export const toolNames:Record<string,string>={status:"资源状态",health:"连通性",timeline:"发布记录",remote:"GitHub",inspect:"主机服务"};
+export const toolNames:Record<string,string>={list_files:"目录列表",read_file:"读取文件",propose_file:"文件建议",propose_folder:"目录建议",status:"资源状态",health:"连通性",timeline:"发布记录",remote:"GitHub",inspect:"主机服务"};
 export const formatAnswer=(text:string)=>text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g).map((part,i)=>
   part.startsWith("**")?<strong key={i}>{part.slice(2,-2)}</strong>:part.startsWith("`")?<code key={i}>{part.slice(1,-1)}</code>:part);
 export type OpsState = {

@@ -4,32 +4,36 @@ import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,H
 import {api,studio,studioFile,errText} from "../api";
 import {levels,formatAnswer,toolNames,type OpsLevel,type OpsState,type OpsReply} from "./AdminOps";
 import "./studio.css";
+import {FolderTree, FolderOpen, MessagesSquare, ChevronRight} from "lucide-react";
+import {ProjectDrawer, Review, type Change} from "./ProjectDrawer";
+import "./project.css";
 
-export type Profile={id:string;username:string;display_name:string;owner:boolean;level:OpsLevel;rights:string[];budgets:number[];model:string};
+export type Profile={id:string;username:string;display_name:string;owner:boolean;level:OpsLevel;rights:string[];budgets:number[];models:Record<string,{name:string;input:number;output:number;hit:number}>;model:string};
 type Account={username:string;active:boolean;level:OpsLevel;rights:string[]};
 type Cost={incoming:number;outgoing:number;cached:number;low:number;high:number};
 type Bill={all:Cost;month:Cost;balances:{currency:string;total:string;paid:string;grant:string}[];error?:string};
 type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean};
 type Summary={id:string;title:string;touched:number;budget:number};
-type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number};files:string[];at:number;included:boolean}[]};
+type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number;changes?:Change[];project?:string};files:string[];at:number;included:boolean}[]};
 const label=(n:number)=>n===1e6?"1M":n/1000+"K";
 const money=(c:Cost)=>"¥"+c.low.toFixed(5)+" – "+c.high.toFixed(5);
 const date=(s:number)=>new Date(s*1000).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const roles=Object.keys(levels) as OpsLevel[];
-const rights:Record<string,string>={users:"用户资料与账号管理",usage:"平台用量与问答明细",billing:"DeepSeek 账户余额与费用",upload:"上传和管理工作区文件",personal:"私人办公区（独立对话和私人文件夹）"};
+const rights:Record<string,string>={users:"用户资料与账号管理",usage:"平台用量与问答明细",billing:"DeepSeek 账户余额与费用",upload:"上传和管理工作区文件",publish:"公开发布和下线静态网站",personal:"私人办公区（独立对话和私人文件夹）"};
 const blank:Account={username:"",level:"read",active:true,rights:[]};
-type Panel="设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"笔记"|"";
+type Panel="模型"|"设置"|"上下文"|"费用"|"管理员"|"文件"|"权限"|"对话选项"|"笔记"|"";
 const ideas=["安排本周的学习计划","陪我练习英语对话","帮我整理生活开支"];
 const questions=["检查平台健康状况","分析内存占用","对比线上与 GitHub 版本"];
-type Props={profile:Profile;go:(v:"users"|"usage"|"ops")=>void;logout:()=>void};
+type View="users"|"usage"|"ops"|"chat";
+type Props={profile:Profile;view:View;children:React.ReactNode;go:(v:View)=>void;logout:()=>void};
 export default function Studio(props:Props){
   const key="studio.mode."+props.profile.id;
   const [personal,setPersonal]=useState(()=>props.profile.rights.includes("personal")&&sessionStorage.getItem(key)==="personal");
-  const switchMode=()=>{sessionStorage.setItem(key,personal?"work":"personal");setPersonal(!personal);};
+  const switchMode=()=>{props.go("chat");sessionStorage.setItem(key,personal?"work":"personal");setPersonal(!personal);};
   return <Workspace {...props} key={personal?"personal":"work"} personal={personal} switchMode={switchMode}/>;
 }
 
-function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boolean;switchMode:()=>void}){
+function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props&{personal:boolean;switchMode:()=>void}){
   const [library,setLibrary]=useState<Thread|null>(null);
   const [fileQuery,setFileQuery]=useState("");
   const [noteTitle,setNoteTitle]=useState("");
@@ -66,6 +70,17 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
   const last=(personal?"personal.last.":"ops.last.")+p.id;
   const level=status?.grant.level||"read";
   const can=(right:string)=>p.rights.includes(right);
+  const [dirty,setDirty]=useState(false);
+  const [drawer,showDrawer]=useState(false);
+  const [version,bump]=useState(0);
+  const prefs="studio.project."+p.id+"."+(personal?"private":"work")+".";
+  const [model,setModel]=useState(()=>localStorage.getItem(prefs+"model")||p.model);
+  const [root,setRoot]=useState(()=>localStorage.getItem(prefs+"root")||"");
+  const [agent,setAgent]=useState(false);
+  const models=p.models||{};
+  const activeModel=models[model]?model:p.model;
+  const rate=models[activeModel];
+  const selectRoot=(path:string,enable=true)=>{setRoot(path);localStorage.setItem(prefs+"root",path);setAgent(enable);};
   const refresh=async()=>{
     if(personal)setLibrary(await studio<Thread>("personal",{}));
     else setStatus(await api.opsState());
@@ -73,15 +88,19 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
   const canUpload=personal||can("upload");
   const folder=personal?library:thread;
   const refreshFiles=async()=>{if(personal)await refresh();else if(thread)await load(thread.id);};
-  const switchSpace=()=>{if(!text.trim()||confirm("未发送的草稿将清空，确认切换？"))switchMode();};
+  const switchSpace=()=>{if(dirty&&!confirm("切换空间会放弃未保存的文件编辑，继续吗？"))return;if(!text.trim()||confirm("未发送的草稿将清空，确认切换？"))switchMode();};
   const openNote=(title="",body="",copy=false)=>{
     setNoteTitle(title);setNoteBody(body);setCopyNote(copy);panel("笔记");
   };
   const list=async()=>{const items=await studio<Summary[]>(personal?"threads?personal=true":"threads");setThreads(items);return items;};
-  const load=async(id:string)=>{
+  const load=async(id:string,restore=false)=>{
     const t=await studio<Thread>("threads/"+id);
     if(t.personal!==personal)throw Error("请在对应空间打开对话");
     setThread(t);setBudget(t.budget);sessionStorage.setItem(last,id);
+    if(!restore)return;
+    const prev=t.turns.at(-1)?.answer;
+    setRoot(prev?.project??(localStorage.getItem(prefs+"root")||""));
+    if(prev?.model&&p.models?.[prev.model])setModel(prev.model);
   };
   const run=async(fn:()=>Promise<void>)=>{
     if(busy)return;setBusy(true);setError("");setNote("");
@@ -96,15 +115,17 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
     if(v==="设置"&&p.owner&&!personal)void run(async()=>setKeyInfo(await studio("key")));
     if(v==="管理员")void run(async()=>{setAccounts(await studio("accounts"));setAccount(blank);setCreating(true);});
   };
-  const fresh=()=>{setThread(null);setText("");setRefs([]);setSearch("");sessionStorage.removeItem(last);close();mobile();area.current?.focus();};
+  const navigate=(v:View)=>{go(v);mobile();showDrawer(false);close();};
+  const files=()=>{go("chat");mobile();showDrawer(true);};
+  const fresh=()=>{navigate("chat");setThread(null);setText("");setRefs([]);setSearch("");sessionStorage.removeItem(last);close();mobile();area.current?.focus();};
   useEffect(()=>{
     void run(async()=>{const items=await list();const saved=sessionStorage.getItem(last);
-      if(saved&&items.some(t=>t.id===saved))await load(saved);await refresh();});
+      if(saved&&items.some(t=>t.id===saved))await load(saved,true);await refresh();});
     if(personal)return;
     const timer=setInterval(()=>{if(!document.hidden)void refresh().catch(e=>setError(errText(e)));},12000);
     return ()=>clearInterval(timer);
   },[]);
-  useEffect(()=>{end.current?.scrollIntoView({block:"end"});},[thread?.id,thread?.turns.length,sending]);
+  useEffect(()=>{end.current?.scrollIntoView({block:"end"});},[thread?.id,thread?.turns.length,sending,view]);
   useEffect(()=>{if(area.current){area.current.style.height="auto";area.current.style.height=area.current.scrollHeight+"px";}},[text]);
   const ensure=async()=>{
     if(thread)return thread.id;
@@ -115,7 +136,7 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
     void run(async()=>{
       setSending(q);
       const id=await ensure();
-      const res=await studio<OpsReply>("threads/"+id+"/send",{text:q,files:refs});
+      const res=await studio<OpsReply>("threads/"+id+"/send",{text:q,files:refs,model:activeModel,project:agent&&canUpload?root:null});
       setText("");setRefs([]);await load(id);await list();await refresh();
       if(res.required)setNote("需要"+levels[res.required][0]+"，可在右上角权限菜单中切换。");
     });
@@ -151,6 +172,11 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
     if(!confirm(value?"确认替换所有管理员共用的运维 Key？":"确认恢复平台默认 Key？"))return;
     await studio("key",{secret:value});setSecret("");setKeyInfo(await studio("key"));setNote("已更新运维 Key");setBill(null);
   });
+  const previousView=useRef(view);
+  useEffect(()=>{
+    if(previousView.current!==view&&view==="chat"&&!personal)void refresh().catch(e=>setError(errText(e)));
+    previousView.current=view;
+  },[view]);
   const accountSave=()=>void run(async()=>{
     if(!creating&&!confirm("保存后，此账号需要重新登录。继续吗？"))return;
     await studio("accounts",{...account,create:creating,password:pwd||undefined});
@@ -170,6 +196,10 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
   const empty=!thread?.turns.length&&!sending;
   const alerts=<>{error&&<div className="st-error" role="alert">{error}</div>}{note&&<div className="st-note" role="status">{note}</div>}</>;
   const composer=<div className="st-compose">
+    {canUpload&&<div className="project-context">
+      <button title="选择工作目录" onClick={files}><FolderOpen size={15}/>{root||"根目录"}<ChevronDown size={13}/></button>
+      <button disabled={busy} aria-pressed={agent} onClick={()=>setAgent(!agent)}>{agent?"文件 Agent 已开启":"启用文件 Agent"}</button>
+    </div>}
     {!menu&&alerts}
     {progress&&<div className="st-transfer" role="status"><div className="st-row">
       <div className="st-spacer"><b>{progress.name}</b><small>{progress.stage} · {sizeText(progress.done)} / {sizeText(progress.total)}</small></div>
@@ -183,7 +213,7 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
     </div>}
     <div className="st-box">
       {canUpload&&((personal?refs.length:up.length)>0||!!folder?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {folder?.uploads.length?folder.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
-      <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder={personal?"聊聊学习、生活，或从我的文件夹引用资料…":"询问服务器状态，或描述你想完成的任务…"} aria-label="发送消息"
+      <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder={agent?"描述要在当前目录完成的工作，例如创建一个静态网站…":personal?"聊聊学习、生活，或从我的文件夹引用资料…":"询问服务器状态，或描述你想完成的任务…"} aria-label="发送消息"
         onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();send(text);}}}/>
       <div className="st-row">
         {canUpload&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs,resume.current);resume.current=undefined;}}/>
@@ -193,8 +223,8 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
         <button className="st-send" aria-label="发送" disabled={busy||!text.trim()} onClick={()=>send(text)}>{busy?<RotateCw size={17} className="st-spin"/>:<ArrowUp size={19}/>}</button>
       </div>
     </div>
-    {empty&&<div className="st-ideas">{(personal?ideas:questions).map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
-    <div className="st-warning">{personal?"私人对话不连接运维工具。消息和勾选的文本将发送给 DeepSeek。":"问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。"}</div>
+    {empty&&!agent&&<div className="st-ideas">{(personal?ideas:questions).map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
+    <div className="st-warning">{agent?"所选目录的文件名和按需读取的文本会发给 DeepSeek。变更需审阅后应用，发布需手动确认。":personal?"私人对话不连接运维工具。消息和勾选的文本将发送给 DeepSeek。":"问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。"}</div>
   </div>;
   return <main className={"st"+(personal?" st-personal":"")+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(canUpload&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
     {side&&<><div className="st-scrim" onClick={()=>setSide(false)}/><aside>
@@ -204,32 +234,40 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
         <button disabled={busy} aria-pressed={personal} onClick={()=>!personal&&switchSpace()}><BookOpen size={15}/>私人办公区</button>
       </div>}
       <button className="st-new" disabled={busy} onClick={fresh}><SquarePen size={17}/>新对话</button>
+      <button aria-pressed={view==="chat"&&!drawer} onClick={()=>navigate("chat")}><MessagesSquare size={17}/>AI 对话</button>
+      {canUpload&&<button aria-pressed={drawer} onClick={files}><FolderTree size={17}/>资源管理器<span className="st-spacer"/><ChevronRight size={15}/></button>}
       <label className="st-search"><Search size={16}/><input placeholder="搜索对话" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       {personal?<><button disabled={busy} onClick={()=>panel("文件")}><FolderLock size={17}/>我的文件夹<span className="st-spacer"/><small>{up.length}</small></button>
         <button disabled={busy} onClick={()=>openNote()}><NotebookPen size={17}/>新建笔记</button>
         {quota}</>:<>
-      <button onClick={()=>go("ops")}><Server size={17}/>运维中心</button>
-      {can("users")&&<button onClick={()=>go("users")}><Users size={17}/>用户管理</button>}
-      {can("usage")&&<button onClick={()=>go("usage")}><Activity size={17}/>用量分析</button>}
+      <button aria-pressed={view==="ops"} onClick={()=>navigate("ops")}><Server size={17}/>运维中心</button>
+      {can("users")&&<button aria-pressed={view==="users"} onClick={()=>navigate("users")}><Users size={17}/>用户管理</button>}
+      {can("usage")&&<button aria-pressed={view==="usage"} onClick={()=>navigate("usage")}><Activity size={17}/>用量分析</button>}
       {can("billing")&&<button disabled={busy} onClick={()=>panel("费用")}><CircleDollarSign size={17}/>余额与费用</button>}
       </>}
       <div className="st-caption"><History size={14}/>{personal?"私人对话":"对话记录"}</div>
       <div className="st-history">{threads.filter(t=>t.title.toLowerCase().includes(search.toLowerCase())).map(t=><div key={t.id} className={t.id===thread?.id?"selected":""}>
-        <button title={t.title} disabled={busy} onClick={()=>void run(async()=>{await load(t.id);setText("");setRefs([]);mobile();})}><span>{t.title}</span></button>
+        <button title={t.title} disabled={busy} onClick={()=>void run(async()=>{navigate('chat');setAgent(false);await load(t.id,true);setText("");setRefs([]);mobile();})}><span>{t.title}</span></button>
         <button aria-label="对话选项" disabled={busy} onClick={()=>{setEdit(t);panel("对话选项");}}><Ellipsis size={16}/></button>
       </div>)}
       {!threads.length&&<small>发送第一条消息后，对话将保存在这里。</small>}</div>
       <div className="st-profile"><button disabled={busy} onClick={()=>panel("设置")}><b>{p.username[0].toUpperCase()}</b><span>{p.username}<small>{p.owner?"主管理员":"管理员"}</small></span><Settings2 size={17}/></button><button title="退出登录" aria-label="退出登录" onClick={logout}><LogOut size={17}/></button></div>
     </aside></>}
+    {canUpload&&<ProjectDrawer onDirty={setDirty} open={drawer} close={()=>showDrawer(false)} root={root} choose={selectRoot}
+      personal={personal} owner={p.owner} publish={can("publish")} attachments={up} version={version}
+      refresh={()=>void refreshFiles().catch(e=>setError(errText(e)))} attach={()=>panel("文件")}/>}
     <section className="st-main">
       <header className="st-row">
         {!side&&<button aria-label="打开侧栏" onClick={()=>setSide(true)}><PanelLeft size={19}/></button>}
-        <strong>{personal?"私人办公区":p.model==="deepseek-flash"?"DeepSeek Flash":p.model}</strong>
+        {view==="chat"?<button className="st-model" onClick={()=>panel("模型")} disabled={busy}>{rate?.name||activeModel} · {rate?+(rate.input/.1).toFixed(2):1}× <ChevronDown size={15}/></button>:<>
+          <strong>{{ops:"运维中心",users:"用户管理",usage:"用量分析"}[view]}</strong>
+          <button onClick={()=>navigate("chat")}><MessagesSquare size={15}/>返回对话</button></>}
         <span className="st-spacer"/>
         {personal?<button disabled={busy} className="st-access" onClick={()=>panel("文件")}><FolderLock size={16}/>我的文件夹</button>:<button disabled={busy} className={"st-access "+level} onClick={()=>panel("权限")}><ShieldCheck size={16}/>{levels[level][0]}<ChevronDown size={14}/></button>}
         <button disabled={busy} aria-label="设置" onClick={()=>panel("设置")}><Settings2 size={19}/></button>
         <button disabled={busy} aria-label="新对话" onClick={fresh}><SquarePen size={18}/></button>
       </header>
+      {view!=="chat"?<div key={view} className="studio-admin">{children}</div>:<>
       {empty?<div className="st-empty">{personal?<div className="st-study-mark"><BookOpen size={26}/></div>:<img src="/logo.svg" alt=""/>}<h1>{personal?"今天想聊点什么？":"今天想处理什么？"}</h1>{composer}</div>:<>
         <div className="st-scroll"><div className="st-feed">
           {thread?.turns.map(r=><article key={r.id}>
@@ -237,20 +275,35 @@ function Workspace({profile:p,go,logout,personal,switchMode}:Props&{personal:boo
             <div className="st-assistant"><img src="/logo.svg" alt=""/><div>
               {!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
               <div className="st-answer">{formatAnswer(r.answer.text)}</div>
+              {!!r.answer.changes?.length&&<Review changes={r.answer.changes} root={r.answer.project||""} personal={personal} onDone={()=>{bump(i=>i+1);void refreshFiles().catch(e=>setError(errText(e)))}}/>}
               <div className="st-row st-meta">{personal&&<button disabled={busy} title="保存为私人笔记" onClick={()=>openNote(r.question.slice(0,36),r.answer.text)}><NotebookPen size={15}/>保存笔记</button>}<button title="复制回答" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(r.answer.text);setNote("已复制");})}><Clipboard size={14}/></button>
-                <small>{date(r.at)}　{r.answer.usage.incoming+r.answer.usage.outgoing} tokens　{money(r.answer.usage)}　{r.included?"":"已排除上下文"}</small></div>
+                <small>{models[r.answer.model||""]?.name}　{date(r.at)}　{r.answer.usage.incoming+r.answer.usage.outgoing} tokens　{money(r.answer.usage)}　{r.included?"":"已排除上下文"}</small></div>
             </div></div>
           </article>)}
           {sending&&<><div className="st-user">{sending}</div><div className="st-row"><RotateCw className="st-spin" size={15}/>正在分析…</div></>}
           <div ref={end}/>
         </div></div>{composer}</>}
+      </>}
     </section>
     {menu&&<div className="st-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)close();}}>
       <section role="dialog" aria-modal="true" aria-label={menu} className="st-modal">
         <div className="st-row"><h2>{menu==="上下文"?"上下文管理器":personal&&menu==="文件"?"我的文件夹":menu}</h2><span className="st-spacer"/>{busy&&<RotateCw className="st-spin" size={16}/>}<button aria-label="关闭" disabled={busy} onClick={close}><X size={20}/></button></div>
         {alerts}
         <fieldset disabled={busy}>
+        {menu==="模型"&&<>
+          <p>每 10 万 token 的参考费用（元）。倍率按同一时段 Flash 未命中缓存的输入费用计算。</p>
+          {Object.entries(models).map(([id,m])=><button className="st-choice" key={id} aria-pressed={activeModel===id} onClick={()=>{
+            setModel(id);localStorage.setItem(prefs+"model",id);close();
+          }}><span><b>DeepSeek {m.name}　{+(m.input/.1).toFixed(2)}×</b>
+            <small>输入 ¥{m.input}　缓存命中 ¥{m.hit}　输出 ¥{m.output}</small>
+            <small>高峰输入 ¥{m.input*2}　缓存命中 ¥{m.hit*2}　输出 ¥{m.output*2}</small>
+          </span>{activeModel===id&&<Check size={18}/>}</button>)}
+          <p>模型从下一条消息起生效。两款模型均支持 1M 上下文。上方第一行为闲时价格，实际扣费以供应商账单为准。</p>
+          <a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noreferrer">DeepSeek 官方价格 ↗</a>
+        </>}
         {menu==="设置"&&<>
+          <a href="/?view=portal">返回前台 ↗</a>
+          <button onClick={()=>panel("模型")}>切换模型 · {rate?.name}</button>
           <div className="st-label">{p.username} · {p.owner?"主管理员":"管理员"}</div>
           {personal?<button onClick={()=>panel("文件")}><FolderLock size={17}/>我的文件夹</button>:<button onClick={()=>panel("权限")}><ShieldCheck size={17}/>权限上限 · {levels[p.level][0]}</button>}
           <button onClick={()=>panel("上下文")}><Layers size={17}/>上下文管理器</button>

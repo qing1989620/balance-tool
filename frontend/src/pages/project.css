@@ -1,0 +1,64 @@
+.studio-admin{flex:1;overflow:auto;min-height:0;background:var(--bg,#f6f8f7);border-top:1px solid var(--line)}
+.st .admin-page{min-height:0;padding:20px clamp(12px,2vw,36px) 56px}
+.st aside>button[aria-pressed=true],.st .pr-tabs [aria-pressed=true],.st .project-context [aria-pressed=true],.st .st-choice[aria-pressed=true]{color:#146553;background:#dfede8;font-weight:560}
+.st .st-model{font-size:15px;font-weight:600}
+.project-context{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.st .project-context button{min-width:0;max-width:100%;overflow-wrap:anywhere;gap:6px;padding:5px 9px;color:#586763;font-size:13px}
+.st .pr-panel,.pr-editor{display:flex;flex-direction:column;background:#fbfcfb;min-height:0;min-width:0;border-right:1px solid var(--line);width:300px;flex:none;font-size:13px}
+.pr-panel fieldset{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;border:0;padding:0;margin:0}
+.st .pr-panel svg,.st .pr-editor svg{width:16px;height:16px}
+.st .pr-panel button,.st .pr-editor button{padding:7px;gap:7px;line-height:1.55;border-radius:6px}
+.pr-head,.pr-editor header{padding:12px 14px;height:60px;flex:none;border-bottom:1px solid var(--line)}
+.pr-head strong{font-size:15px}
+.pr-tabs{display:flex;justify-content:space-evenly;padding:10px;gap:4px}
+.pr-tabs button{flex:1;justify-content:center}
+.pr-tools,.pr-cap,.pr-root{padding:9px 12px;border-top:1px solid var(--line)}
+.pr-root small,.pr-scroll small{overflow-wrap:anywhere;margin-block:4px}
+.st .pr-primary{background:#125745;color:white;padding:8px 14px;border-radius:8px;justify-content:center}
+.st .pr-primary:hover:not(:disabled){background:#20715d}
+.pr-root .pr-primary{width:100%;margin-block:5px}
+.pr-tree,.pr-scroll{overflow:auto;flex:1;padding:0 10px 18px}
+.pr-tree p,.pr-scroll p{color:#5d716b;padding:12px 6px;line-height:1.75;overflow-wrap:anywhere}
+.pr-item{display:flex;align-items:center;border-radius:6px;min-width:148px}
+.pr-item:hover,.pr-item.active{background:#e8eeeb}
+.pr-item>button{flex:1;overflow:hidden}
+.pr-item>button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-actions{display:none}
+.pr-item:is(:hover,:focus-within,.active) .pr-actions{display:flex}
+.st .pr-actions button{padding:5px}
+.pr-actions button:hover{color:#116650}
+.st .pr-scroll>button{display:flex;width:100%;overflow-wrap:anywhere}
+.pr-scroll label{display:flex;align-items:center;padding:6px;gap:8px;overflow-wrap:anywhere}
+.st .pr-scroll input:not([type=checkbox]){background:white;border:1px solid var(--line);border-radius:7px;padding:9px}
+.st .pr-scroll input[type=checkbox]{width:auto;accent-color:#125745}
+.pr-scroll a{color:#116650;text-decoration:none;overflow-wrap:anywhere}
+.pr-scroll h3{padding:8px 5px}
+.pr-panel.editing~.st-main{display:none}
+.pr-editor{flex:1;background:white}
+.pr-editor header{font-size:14px}
+.pr-editor header span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st .pr-editor textarea{flex:1;min-height:0;resize:none;font:14px/1.7 Consolas,monospace;padding:20px 24px;white-space:pre;tab-size:2;overflow:auto;outline:none;color:#1b3932}
+.pr-editor footer{color:#546b64;padding:9px 20px;background:#edf5f0}
+.pr-review{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-wrap:anywhere}
+.pr-review summary{cursor:pointer;font-weight:550}
+.pr-review>div{margin-block:12px}
+.pr-review pre{font:13px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:330px;overflow:auto;padding:10px;background:#f6f7f7}
+@media(hover:none){.pr-actions{display:flex}}
+@media(max-width:1150px){
+ .pr-panel:not(.editing){position:fixed;z-index:12;inset:0 auto 0 0;box-shadow:0 0 45px #173d3221;width:min(360px,98vw)}
+ .st:has(.pr-panel.editing)>aside,.st:has(.pr-panel.editing)>.st-scrim{display:none}
+}
+@media(max-width:800px){
+ .st .pr-panel.editing{display:none}
+ .pr-panel:not(.editing){width:100vw}
+ .st .st-model{font-size:13px;gap:4px}
+ .st .pr-editor textarea{padding:16px}
+ .st .st-main>header{overflow-x:auto;flex:none}
+ .st-main>header strong{white-space:nowrap}
+ .st .admin-page{padding:10px}
+}
+.pr-direct{display:flex;gap:4px;padding:0 10px 10px;color:#365e54}
+.pr-direct button{flex:1;justify-content:center;background:#eef4f1}
+.pr-code{flex:1;min-height:0;display:flex;align-items:stretch}
+.pr-code>div{flex:none;white-space:pre;user-select:none;overflow:hidden;text-align:right;background:#f7f9f9;border-right:1px solid var(--line);color:#80958e;padding:20px 10px;min-width:48px;font:14px/1.7 Consolas,monospace}
+@media(max-width:800px){.pr-code>div{min-width:34px;padding:16px 6px}}
