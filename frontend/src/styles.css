@@ -1,3 +1,4 @@
+@font-face{font-family:Ledger;src:url('/fonts/editorial-sc.woff2') format('woff2');font-weight:600;font-display:swap}
 /* ============================================================
    设计令牌 · 参照 zhishi-web「安静工作台」
    配色：雾感学术（青灰主色 + 雾感橙强调） / 暖白底 / 极轻阴影
@@ -1560,9 +1561,9 @@ table.tbl .num { font-family: var(--mono); font-variant-numeric: tabular-nums; t
 
 
 /* ---------- Logo ---------- */
-.brand-logo { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; display: block; }
-.boot-logo { width: 52px; height: 52px; border-radius: 15px; display: block; }
-.login-brand-logo { width: 40px; height: 40px; border-radius: 12px; display: block; }
+.brand-logo { width: 34px; height: 34px; flex: 0 0 34px; display: block; }
+.boot-logo { width: 52px; height: 52px; display: block; }
+.login-brand-logo { width: 40px; height: 40px; display: block; }
 .sidebar.collapsed .brand-logo { width: 38px; height: 38px; }
 
 /* ---- 经济学工作台：三列等高的内部节奏 ----

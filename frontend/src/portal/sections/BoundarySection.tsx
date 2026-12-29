@@ -74,7 +74,7 @@ export function PortalFooter({ authenticated }: { authenticated: boolean }) {
       <div className="fp-width footer-nav">
         <div>
           <a className="portal-brand" href="#hero">
-            <img src="/logo.svg" alt="" className="portal-brand__img"/>
+            <img src="/logo.svg?v=ce1" alt="" className="portal-brand__img"/>
             <span className="portal-brand__name">税无遗策</span>
           </a>
           <p>为中小企业和财税从业者提供信用体检、留抵退税测算与申请方案比较。</p>

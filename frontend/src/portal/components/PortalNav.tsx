@@ -58,7 +58,7 @@ export function PortalNav({
             setMenuOpen(false);
           }}
         >
-          <img src="/logo.svg" alt="" className="portal-brand__img" />
+          <img src="/logo.svg?v=ce1" alt="" className="portal-brand__img" />
           <span className="portal-brand__name">税无遗策</span>
         </a>
 

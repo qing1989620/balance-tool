@@ -228,7 +228,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
   </div>;
   return <main className={"st"+(personal?" st-personal":"")+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(canUpload&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
     {side&&<><div className="st-scrim" onClick={()=>setSide(false)}/><aside>
-      <div className="st-row st-brand"><img src="/logo.svg" alt=""/>税无遗策<span className="st-spacer"/><button aria-label="收起侧栏" onClick={()=>setSide(false)}><PanelLeft size={18}/></button></div>
+      <div className="st-row st-brand"><img src="/logo.svg?v=ce1" alt=""/>税无遗策<span className="st-spacer"/><button aria-label="收起侧栏" onClick={()=>setSide(false)}><PanelLeft size={18}/></button></div>
       {can("personal")&&<div className="st-modes" aria-label="选择工作空间">
         <button disabled={busy} aria-pressed={!personal} onClick={()=>personal&&switchSpace()}><BriefcaseBusiness size={15}/>工作区</button>
         <button disabled={busy} aria-pressed={personal} onClick={()=>!personal&&switchSpace()}><BookOpen size={15}/>私人办公区</button>
@@ -268,11 +268,11 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
         <button disabled={busy} aria-label="新对话" onClick={fresh}><SquarePen size={18}/></button>
       </header>
       {view!=="chat"?<div key={view} className="studio-admin">{children}</div>:<>
-      {empty?<div className="st-empty">{personal?<div className="st-study-mark"><BookOpen size={26}/></div>:<img src="/logo.svg" alt=""/>}<h1>{personal?"今天想聊点什么？":"今天想处理什么？"}</h1>{composer}</div>:<>
+      {empty?<div className="st-empty">{personal?<div className="st-study-mark"><BookOpen size={26}/></div>:<img src="/logo.svg?v=ce1" alt=""/>}<h1>{personal?"今天想聊点什么？":"今天想处理什么？"}</h1>{composer}</div>:<>
         <div className="st-scroll"><div className="st-feed">
           {thread?.turns.map(r=><article key={r.id}>
             <div className="st-user">{r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
-            <div className="st-assistant"><img src="/logo.svg" alt=""/><div>
+            <div className="st-assistant"><img src="/logo.svg?v=ce1" alt=""/><div>
               {!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
               <div className="st-answer">{formatAnswer(r.answer.text)}</div>
               {!!r.answer.changes?.length&&<Review changes={r.answer.changes} root={r.answer.project||""} personal={personal} onDone={()=>{bump(i=>i+1);void refreshFiles().catch(e=>setError(errText(e)))}}/>}

@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="税信推演">
-  <path d="M19 68 L37 53 L53 60 L76 29" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="76" cy="29" r="8.4" fill="#f2a271"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="税无遗策">
+  <path fill="currentColor" d="M2 16 10 5Q12.2 2 16 2H34L24 16Z
+    M32 16 42 2H62L54 13Q51.8 16 48 16Z
+    M2 22H28V29H9V41H16V35H25Q17 47 2 49Z
+    M62 22H36V29H55V41H48V35H39Q47 47 62 49Z
+    M3 55Q17 53 28 43V62H12Q5 62 3 55Z
+    M61 55Q47 53 36 43V62H52Q59 62 61 55Z"/>
 </svg>

@@ -99,7 +99,7 @@ function OverflowProbe() {
 }
 
 function pending() {
-  return <div className="route-loading" role="status"><img src="/logo.svg" alt="" />正在加载…</div>;
+  return <div className="route-loading" role="status"><img src="/logo.svg?v=ce1" alt="" />正在加载…</div>;
 }
 
 export default function App() {
@@ -234,7 +234,7 @@ function Workspace() {
   if (booting) {
     return (
       <div className="boot-screen">
-        <img src="/logo.svg" alt="税无遗策" className="boot-logo" />
+        <img src="/logo.svg?v=ce1" alt="税无遗策" className="boot-logo" />
         <span className="loading">
           <span className="dot" />
           <span className="dot" />

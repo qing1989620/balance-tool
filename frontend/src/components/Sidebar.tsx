@@ -113,7 +113,7 @@ export default function Sidebar({
         >
           {mobileOpen ? <X className="mobile-menu-icon" strokeWidth={2} /> : <Menu className="mobile-menu-icon" strokeWidth={2} />}
         </button>
-        <img src="/logo.svg" alt="" className="mobile-logo" />
+        <img src="/logo.svg?v=ce1" alt="" className="mobile-logo" />
         <span className="mobile-title">{pageLabel(page)}</span>
       </header>
 
@@ -132,7 +132,7 @@ export default function Sidebar({
         aria-label={mobileOpen ? "主导航" : undefined}
       >
         <div className="brand">
-          <a className="brand-home" href="/?view=portal" aria-label="返回官网" title="返回官网"><img src="/logo.svg" alt="税无遗策" className="brand-logo" /></a>
+          <a className="brand-home" href="/?view=portal" aria-label="返回官网" title="返回官网"><img src="/logo.svg?v=ce1" alt="税无遗策" className="brand-logo" /></a>
           <div className="brand-text">
             <strong>
               税无遗策

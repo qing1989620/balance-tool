@@ -13,7 +13,7 @@
 .st-spacer{flex:1;min-width:0}
 .st aside{display:flex;flex-direction:column;width:268px;flex:none;padding:10px 12px;background:#f7f8f8;border-right:1px solid var(--line)}
 .st-brand{font-size:16px;font-weight:650;gap:10px;padding-left:10px;margin-bottom:15px}
-.st-brand img,.st-assistant img{width:28px;height:28px;border-radius:8px}
+.st-brand img,.st-assistant img{width:28px;height:28px}
 .st .st-new{border:1px solid #e1e5e4;background:white;box-shadow:0 1px 3px #20302808;font-weight:550}
 .st-search,.st-caption{padding:10px;gap:10px;color:var(--sub)}
 .st-search{margin:6px 0}

@@ -254,7 +254,7 @@ export default function Admin() {
       <main className="admin-page">
         <div className="admin-gate card">
           <div className="admin-gate-brand">
-            <img src="/logo.svg" alt="" />
+            <img src="/logo.svg?v=ce1" alt="" />
             <div>
               <strong>税无遗策 · 管理后台</strong>
               <span>仅管理员可访问</span>

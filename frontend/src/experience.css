@@ -147,5 +147,13 @@
 @media(max-width:900px) {
  .gate .login-card .login-home {margin-bottom:24px}
  .gate .login-panel {background:linear-gradient(#eef6f1,#fff 36%)}
- .gate .login-card::before {content:"税无遗策";display:block;padding-left:44px;line-height:34px;font-size:18px;font-weight:700;background:url("/logo.svg") left center/34px no-repeat;color:#164138;margin-bottom:20px}
+ .gate .login-card::before {content:"税无遗策";display:block;padding-left:44px;line-height:34px;font-size:18px;font-weight:700;background:url("/logo.svg?v=ce1") left center/34px no-repeat;color:#164138;margin-bottom:20px}
 }
+
+.welcome-panel a,.gate .login-card::before,.shell .brand-text strong,.st .st-brand {
+  font-family:Ledger,"Songti SC",SimSun,serif;
+  font-weight:600;
+  letter-spacing:.055em;
+}
+.st .st-brand {font-size:18px;gap:7px}
+.gate .welcome-panel a {font-size:25px;gap:9px}

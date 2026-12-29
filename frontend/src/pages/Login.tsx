@@ -324,7 +324,7 @@ export default function Login({ onDone }: { onDone: (user: AuthUser) => void }) 
       <aside className="login-visual">
         <Engraving />
         <div className="welcome-panel">
-          <a href="/?view=portal"><img src="/logo.svg" alt=""/>税无遗策</a>
+          <a href="/?view=portal"><img src="/logo-inverse.svg?v=ce1" alt=""/>税无遗策</a>
           <h2>从一笔扣分，<br/>看到一笔退税。</h2>
           <p>从信用记录到申请时点，每一步的计算过程都能核对。</p>
           <ul>
