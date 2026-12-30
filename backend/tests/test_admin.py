@@ -645,6 +645,7 @@ def test_project_upload_resume_and_scope(project_client,monkeypatch):
 
 
 def test_automatic_web_search(project_client,monkeypatch):
+    monkeypatch.setattr(studio.ops_agent, "configured", lambda: True)
     c=project_client
     tid=c.post(BASE+"threads",json={"personal":True}).json()["id"]
     url=BASE+"threads/"+tid+"/send"
@@ -660,6 +661,7 @@ def test_automatic_web_search(project_client,monkeypatch):
     monkeypatch.setattr(studio.ops_agent,"_ask",ask)
     monkeypatch.setattr(studio.studio_reader,"lookup",search)
     r=c.post(url,json={"web":"auto","text":"帮我上网查教材 private@example.com"})
+    assert r.is_success, r.text
     assert r.json()["sources"][0]["title"]=="教材"
     assert c.post(url,json={"web":"off","text":"搜索"}).is_success
     assert c.post(url,json={"web":"auto","text":"不要联网"}).is_success
