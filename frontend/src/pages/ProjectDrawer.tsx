@@ -1,3 +1,4 @@
+import {MediaPreview,mediaType} from "./MediaPreview";
 import {useState,useEffect,useRef} from "react";
 import {ChevronRight,ChevronDown,Folder,FolderOpen,File,FilePlus2,FolderPlus,RotateCw,Download,Globe2,X,ArrowLeft,Save,Trash2,Pencil,FolderRoot,Check,Upload,Paperclip,ExternalLink} from "lucide-react";
 import {studio,studioFile,errText} from "../api";
@@ -83,7 +84,8 @@ export function ProjectDrawer(p:Props){
   }
   function showDoc(d:Doc){setDoc(d);setDraft(d.text)}
   function select(dir:string){setFolder(dir);setExpanded(a=>a.includes(dir)?a:[...a,dir]);setOmit([])}
-  const read=async(path:string)=>showDoc(await studio<Doc>("projects/file"+param+"&path="+encodeURIComponent(path)));
+  const read=async(path:string)=>showDoc(mediaType(path)?{path,text:"",readonly:true}:
+    await studio<Doc>("projects/file"+param+"&path="+encodeURIComponent(path)));
   async function mutate(c:Change){
     await studio("projects",{root:"",personal:p.personal,changes:[c]});
     await load();p.refresh();
@@ -280,13 +282,14 @@ export function ProjectDrawer(p:Props){
         {doc.readonly?<small>只读</small>:<button className="pr-primary" disabled={busy||!dirty} onClick={save}><Save/>保存</button>}</header>
       {error&&<div className="st-error">{error}</div>}
       {notice&&<div className="st-note">{notice}</div>}
+      {mediaType(doc.path)?<MediaPreview name={doc.path} path={"projects/file"+param+"&download=true&path="+encodeURIComponent(doc.path)}/>:<>
       <div className="pr-code"><div aria-hidden="true" ref={lines}>{Array.from({length:Math.min(30000,draft.split("\n").length)},(_,i)=>i+1).join("\n")}</div>
       <textarea aria-label="文件内容" spellCheck={false} onScroll={e=>{if(lines.current)lines.current.scrollTop=e.currentTarget.scrollTop}} value={draft} readOnly={doc.readonly||busy}
         onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{
           if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();save()}
           if(e.key==="Tab"&&!e.shiftKey&&!doc.readonly&&!busy){e.preventDefault();const t=e.currentTarget;t.setRangeText("  ",t.selectionStart,t.selectionEnd,"end");setDraft(t.value)}
         }}/>
-      </div><footer>UTF-8　{draft.split("\n").length} 行　{sizeText(new Blob([draft]).size)}　{doc.readonly?"只读预览":"Ctrl / ⌘ + S 保存"}</footer>
+      </div><footer>UTF-8　{draft.split("\n").length} 行　{sizeText(new Blob([draft]).size)}　{doc.readonly?"只读预览":"Ctrl / ⌘ + S 保存"}</footer></>}
     </section>}
   </>
 }

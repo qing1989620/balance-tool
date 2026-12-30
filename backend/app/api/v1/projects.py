@@ -15,7 +15,7 @@ from pydantic import Field, ValidationError
 from sqlalchemy import delete, select
 
 from app.api.auth_deps import CurrentAdmin, authority
-from app.api.v1 import studio as st, studio_reader
+from app.api.v1 import studio as st, studio_reader, studio_media
 from app.api.v1.ops import DB, Operator
 from app.core import studio
 from app.models.studio import ProjectNode as Node, StudioSite as Site, ProjectTransfer, ThreadFolder, uid
@@ -96,6 +96,8 @@ def file(actor: Operator, admin: CurrentAdmin, db: DB, path: str, personal: bool
     if n and not n.directory and download and obj(n.revision).is_file():
         return FileResponse(obj(n.revision), filename=path.split("/")[-1], media_type="application/octet-stream",
                             headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+    if n and not n.directory and studio_media.kind(path) in ("文档","表格"):
+        return {"text": studio_media.office_preview(obj(n.revision),path), "readonly":True, **info(n)}
     if n and not n.directory and studio_reader.pdf(path):
         return {"text": studio_reader.extract(obj(n.revision), path), "readonly": True, **info(n)}
     return {"text": read(n), **info(n)}
@@ -439,7 +441,7 @@ class ProjectTools:
     """A bounded native tool loop. No shell, publication or write tools in the model."""
     descriptions = {
         "list_files": "列出相对目录下的直接子项，根目录 path 为空字符串",
-        "read_file": "读取相对路径的文本，修改之前先读取",
+        "read_file": "查看相对路径文件，支持文本、照片、截图、扫描版 PDF、Word、PPT 和 Excel。图文随下一次请求提供，勿重复读取",
         "propose_file": "提议新建或替换文件，text 为完整内容。只能由用户审阅后应用",
         "propose_folder": "提议新建目录，按从父到子顺序创建",
     }
@@ -479,6 +481,10 @@ class ProjectTools:
         if name == "read_file":
             if not n or n["directory"]:
                 return "文件不存在"
+            media = studio_media.active.get()
+            if media and studio_media.kind(path):
+                media.add(obj(n["revision"]),path)
+                return "已将图文资料加入当前用户消息，请直接阅读并结合内容回答。"
             if studio_reader.pdf(path):
                 content = studio_reader.extract(obj(n["revision"]), path)
                 limit = min(64000, self.budget // 2)
@@ -520,7 +526,7 @@ class ProjectTools:
         available = {tool["function"]["name"] for tool in self.tools}
         remaining = self.budget - st.estimate(json.dumps(messages, ensure_ascii=False)) - self.output_limit - 1000
         for i in range(6):
-            if time.monotonic() - started > 58 or remaining < 0:
+            if time.monotonic() - started > 85 or remaining < 0:
                 break
             msg = ask(messages, self.tools if i < 5 and not any(n >= 2 for n in seen.values()) else [])
             calls = msg.get("tool_calls") or []

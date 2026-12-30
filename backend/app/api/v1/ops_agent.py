@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from contextvars import ContextVar
 from app.core import studio
+from app.api.v1 import studio_media
 from datetime import datetime, timezone
 import json
 import re
@@ -99,25 +100,32 @@ def _read(name, state, bridge, actor):
 
 
 def _ask(messages, tools):
-    request = {"model": model(), "messages": messages, "max_tokens": project.get().output_limit if project.get() else 2048,
+    media = studio_media.active.get()
+    visual = bool(media and media.sources)
+    current = "deepseek-flash" if visual else model()
+    if visual:
+        messages = media.attach(messages)
+    request = {"model": current, "messages": messages, "max_tokens": project.get().output_limit if project.get() else 2048,
                "temperature": 0.1, "thinking": {"type": "disabled"}}
     if tools:
         request["tools"] = tools
     try:
         response = httpx.post("https://api.deepseek.com/chat/completions", json=request,
                               headers={"Authorization": "Bearer " + studio.key()},
-                              timeout=27, trust_env=False, follow_redirects=False)
+                              timeout=52 if visual else 27, trust_env=False, follow_redirects=False)
         response.raise_for_status()
         payload = response.json()
         if meter.get() is not None:
             data = payload.get("usage") or {}
             meter.get().append((data.get("prompt_tokens", 0), data.get("prompt_cache_hit_tokens", 0),
-                                data.get("completion_tokens", 0)))
+                                data.get("completion_tokens", 0), current))
         msg = payload["choices"][0]["message"]
         if not isinstance(msg, dict) or not isinstance(msg.get("tool_calls") or [], list):
             raise ValueError()
         return msg
     except httpx.HTTPStatusError as exc:
+        if visual and exc.response.status_code in (400,413,422):
+            raise HTTPException(422, "模型无法读取这组图文，请检查图片尺寸或拆分文档后重试。") from None
         raise HTTPException(502, f"DeepSeek 返回 HTTP {exc.response.status_code}，本轮未调度任务") from exc
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise HTTPException(502, "模型暂不可用，可继续使用下方运维按钮") from exc

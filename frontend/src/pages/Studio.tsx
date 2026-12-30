@@ -1,3 +1,4 @@
+import {MediaPreview,mediaType} from "./MediaPreview";
 import {fileLimit, sizeText, transferFile, type Progress} from "./fileTransfer";
 import {useEffect,useRef,useState} from "react";
 import {ArrowUp,Check,ChevronDown,CircleDollarSign,Clipboard,Ellipsis,FileText,History,KeyRound,Layers,LogOut,PanelLeft,Paperclip,Pencil,Plus,Search,Server,Settings2,ShieldCheck,SquarePen,Trash2,Users,X,Activity,RotateCw,Download,FolderLock,BookOpen,BriefcaseBusiness,NotebookPen} from "lucide-react";
@@ -13,9 +14,9 @@ export type Profile={id:string;username:string;display_name:string;owner:boolean
 type Account={username:string;active:boolean;level:OpsLevel;rights:string[]};
 type Cost={incoming:number;outgoing:number;cached:number;low:number;high:number};
 type Bill={all:Cost;month:Cost;balances:{currency:string;total:string;paid:string;grant:string}[];error?:string};
-type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean;pdf?:boolean};
+type FileItem={sha256?:string;path?:string;id:string;name:string;size:number;readable:boolean;pdf?:boolean;media?:string};
 type Summary={workspace:string;id:string;title:string;touched:number;budget:number};
-type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number;changes?:Change[];project?:string;retry?:boolean;search?:string;searchStatus?:string;sources?:{url:string;title:string}[]};files:string[];at:number;included:boolean}[]};
+type Thread=Summary&{personal:boolean;personalUsage:number;personalQuota:number;usage:number;quota:number;uploads:{id:string;received:number;name:string;size:number}[];files:FileItem[];turns:{id:string;question:string;answer:OpsReply&{usage:Cost;prior:number;visual?:string[];parsed?:boolean;cleanupWarning?:boolean;changes?:Change[];project?:string;retry?:boolean;search?:string;searchStatus?:string;sources?:{url:string;title:string}[]};files:string[];at:number;included:boolean}[]};
 const label=(n:number)=>n===1e6?"1M":n/1000+"K";
 const money=(c:Cost)=>"¥"+c.low.toFixed(5)+" – "+c.high.toFixed(5);
 const date=(s:number)=>new Date(s*1000).toLocaleString("zh-CN",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -59,6 +60,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
   const [dirFilter,setDirFilter]=useState("");
   const [newDir,setNewDir]=useState("");
   const [preview,setPreview]=useState("");
+  const [previewFile,setPreviewFile]=useState<FileItem>();
   const [pin,setPin]=useState(false);
   const [skipSuggestion,setSkipSuggestion]=useState(false);
   function clearTools(){setPin(false);setSkipSuggestion(false)}
@@ -190,10 +192,13 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
     const id=personal?library?.id:await ensure();
     if(!id)throw Error("文件夹未连接，请刷新后重试");
     try{
+      const added:string[]=[];
       for(const f of files){
-        await transferFile(id,f,controller.signal,setProgress,expected);
+        const receipt=await transferFile(id,f,controller.signal,setProgress,expected);
+        if(/\.(png|jpe?g|webp|gif|pdf|docx?|pptx?|xlsx?)$/i.test(f.name)&&f.size<=32*1024**2)added.push(receipt.id);
       }
-      setNote("文件已存入附件区，勾选要发送的资料即可引用。");
+      if(added.length)setRefs(current=>Array.from(new Set([...current,...added])).slice(0,5));
+      setNote("上传完成。请确认已勾选的引用，发送消息时才会交给模型。");
     }catch(e){
       if(controller.signal.aborted)setNote("已暂停。点击续传并重新选择原文件。");
       else throw e;
@@ -274,6 +279,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
         <label><input type="checkbox" checked={pin} onChange={e=>setPin(e.target.checked)}/>后续每轮引用</label></div>}
       {canUpload&&(up.length>0||!!folder?.uploads.length)&&<button disabled={busy} className="st-chip" onClick={()=>panel("文件")}><FileText size={15}/>{up.length} 个文件 · {folder?.uploads.length?folder.uploads.length+" 个待续传":"引用 "+refs.length}</button>}
       <textarea rows={1} ref={area} value={text} maxLength={24000} placeholder={agent?"在当前工作区提问，或请 AI 阅读和整理文件…":personal?"聊聊学习、生活，或从对话附件引用资料…":"询问服务器状态，或描述你想完成的任务…"} aria-label="发送消息"
+        onPaste={e=>{const imgs=Array.from(e.clipboardData.files).filter(f=>f.type.startsWith("image/"));if(canUpload&&!busy&&imgs.length){e.preventDefault();upload(imgs)}}}
         onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&!e.shiftKey){e.preventDefault();send(text);}}}/>
       <div className="st-row">
         {canUpload&&<><input hidden type="file" multiple ref={file} onChange={e=>{const fs=Array.from(e.target.files||[]);e.target.value="";if(fs.length)upload(fs,resume.current);resume.current=undefined;}}/>
@@ -285,7 +291,7 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
       </div>
     </div>
     {empty&&!agent&&<div className="st-ideas">{(personal?ideas:questions).map(q=><button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>)}</div>}
-    <div className="st-warning">{agent?"所选目录的文件名和按需读取的文本会发给 DeepSeek。变更需审阅后应用，发布需手动确认。":personal?"私人对话不连接运维工具。消息和勾选的文本将发送给 DeepSeek。":"问题与引用内容会发送至 DeepSeek，请勿输入凭据或客户资料。"}</div>
+    <div className="st-warning">{agent?"目录内按需读取的文件会发送至 DeepSeek。图文由 Flash 阅读，文档解析按页计费。变更仍需确认。":personal?"勾选的附件随消息发送至 DeepSeek。可粘贴截图，图文由 Flash 阅读。":"引用的图文使用 DeepSeek Flash。请勿输入凭据或客户资料。"}</div>
   </div>;
   return <main className={"st"+(personal?" st-personal":"")+(side?" st-open":"")} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(canUpload&&e.dataTransfer.files.length)upload(Array.from(e.dataTransfer.files));}}>
     {side&&<><div className="st-scrim" onClick={()=>setSide(false)}/><aside>
@@ -340,6 +346,8 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
             <div className="st-user">{/[$]|\\[\[\(]/.test(r.question)?<ChatText text={r.question}/>:r.question}{up.filter(f=>r.files.includes(f.id)).map(f=><small key={f.id}>↳ {f.name}</small>)}</div>
             <div className="st-assistant"><img src="/logo.svg?v=ce1" alt=""/><div>
               {!r.answer.retry&&!!r.answer.tools?.length&&<small>已检查　{r.answer.tools.map(t=>toolNames[t]||t).join(" · ")}</small>}
+              {!!r.answer.visual?.length&&<div className="st-visual-log"><BookOpen size={15}/>图文输入 · Flash　{r.answer.visual.join("、")}{r.answer.parsed?"（解析费另计）":""}</div>}
+              {r.answer.cleanupWarning&&<div className="st-error">未确认 DeepSeek 临时文件已清理，请在服务端检查文件列表。</div>}
               <div className="st-answer"><ChatText text={r.answer.text}/></div>
               {r.answer.retry&&<button disabled={busy} className="pr-primary" onClick={()=>retry(r.question,r.files)}><RotateCw size={15}/>重新准备这条提问</button>}
               {r.answer.search&&<details className="st-sources"><summary>联网搜索 · {r.answer.searchStatus==="failed"?"服务暂不可用":(r.answer.sources?.length||0)+" 条结果"}</summary>
@@ -445,9 +453,10 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
             upload([new File([noteBody],name+"-"+Date.now().toString().slice(-7)+".md",{type:"text/markdown"})]);
           }}>{copyNote?"另存副本":"保存到对话附件"}</button>
         </>}
-        {menu==="文档预览"&&<><button onClick={()=>panel("文件")}>返回附件</button><pre className="st-preview">{preview}</pre></>}
+        {menu==="文档预览"&&<><button onClick={()=>panel("文件")}>返回附件</button><b>{previewFile?.name}</b>{previewFile&&mediaType(previewFile.name)&&!preview?<MediaPreview path={"files/"+previewFile.id} name={previewFile.name}/>:<pre className="st-preview">{preview}</pre>}</>}
         {menu==="文件"&&<>
-          <p>{personal?"文件可在不同私人对话中引用。删除对话不会删除文件。勾选最多 5 个文本或带文字层的 PDF（每份不超过 32 MB）。引用后直接随消息发送，无需导入目录。单文件上限 500 MB。":"单文件最大 500 MB。选择原文件可在 24 小时内续传。部署包只保存在私有目录，不自动解压或执行。可引用 UTF-8 文本和带文字层的 PDF（每份不超过 32 MB），最多 5 个。"}</p>
+          <p>可勾选 5 份资料，支持截图、图片、扫描版 PDF、Word、PPT、Excel 和文本。单文件可存 500 MB。AI 读取上限为图片 64 MB、PDF 和 Word / PPT 100 MB、表格 32 MB。</p>
+          <small>图文引用使用 DeepSeek Flash。文档解析每千页约 ¥1.50，重复引用可能重新计费，处理后请求删除远端临时文件。仅存储的文件不会自动发送。</small>
           {quota}
           <div className="st-row"><button onClick={()=>pickFiles()}><Paperclip size={16}/>继续添加文件</button>
           {personal&&<button onClick={()=>openNote()}><NotebookPen size={16}/>新建笔记</button>}</div>
@@ -458,10 +467,12 @@ function Workspace({profile:p,go,logout,personal,switchMode,view,children}:Props
             <button title="取消上传" onClick={()=>void run(async()=>{if(confirm("删除已上传的分片？")){await studio("transfers/"+u.id,undefined,"DELETE");await refreshFiles();}})}><Trash2 size={16}/></button>
           </div>)}
           {up.filter(f=>!personal||f.name.toLowerCase().includes(fileQuery.toLowerCase())).map(f=><div className="st-stored" key={f.id}><div className="st-row" key={f.id}><label className="st-spacer"><input type="checkbox" disabled={!f.readable||(!refs.includes(f.id)&&refs.length>=5)} checked={refs.includes(f.id)}
-            onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{sizeText(f.size)} · {f.readable?"可引用":"仅存储"}</small></span></label>
+            onChange={e=>setRefs(e.target.checked?[...refs,f.id]:refs.filter(v=>v!==f.id))}/><span>{f.name}<small>{sizeText(f.size)} · {f.readable?(f.media||"文本")+" · 可引用":"仅存储"}</small></span></label>
             <button title="下载" onClick={()=>void run(async()=>{const res=await studioFile("files/"+f.id);const a=document.createElement("a");a.href=URL.createObjectURL(await res.blob());a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);})}><Download size={16}/></button>
             <button title="删除" onClick={()=>void run(async()=>{if(confirm("删除服务器上的 "+f.name+"？")){await studio("files/"+f.id,undefined,"DELETE");setRefs(refs.filter(v=>v!==f.id));await refreshFiles();}})}><Trash2 size={16}/></button></div>
-            <div className="st-row">{f.pdf&&f.readable&&<button onClick={()=>void run(async()=>{const data=await studio<{text:string}>("files/"+f.id+"/preview");setPreview(data.text);setMenu("文档预览");})}><BookOpen size={14}/>预览 PDF 文本</button>}{personal&&f.readable&&!f.pdf&&<button onClick={()=>void run(async()=>{const r=await studioFile("files/"+f.id);openNote(f.name,await r.text(),true);})}><BookOpen size={14}/>打开文本</button>}{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
+            <div className="st-row">{f.readable&&mediaType(f.name)&&<button onClick={()=>{setPreview("");setPreviewFile(f);setMenu("文档预览")}}><BookOpen size={14}/>查看{f.pdf?" PDF":"原图"}</button>}
+            {f.readable&&f.media&&f.media!=="图片"&&<button onClick={()=>void run(async()=>{const data=await studio<{text:string}>("files/"+f.id+"/preview");setPreviewFile(f);setPreview(data.text);setMenu("文档预览");})}><BookOpen size={14}/>预览文字</button>}
+            {personal&&f.readable&&!f.media&&<button onClick={()=>void run(async()=>{const r=await studioFile("files/"+f.id);openNote(f.name,await r.text(),true);})}><BookOpen size={14}/>打开文本</button>}{f.path&&<button title={f.path} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.path!);setNote("已复制服务器路径");})}><Clipboard size={14}/>复制服务器路径</button>}
             {f.sha256&&<button title={f.sha256} onClick={()=>void run(async()=>{await navigator.clipboard.writeText(f.sha256!);setNote("已复制 SHA-256");})}><Clipboard size={14}/>SHA-256</button>}</div>
           </div>)}
           <button className="st-primary" onClick={close}>完成</button>

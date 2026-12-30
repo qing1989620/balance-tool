@@ -666,3 +666,68 @@ def test_automatic_web_search(project_client,monkeypatch):
     assert c.post(url,json={"web":"off","text":"搜索"}).is_success
     assert c.post(url,json={"web":"auto","text":"不要联网"}).is_success
     assert seen==["高校 教材"]
+
+
+def test_visual_refs_and_scoped_file_tools(project_client, monkeypatch):
+    from app.api.v1 import studio_media
+    import io
+    import zipfile
+    c = project_client
+    monkeypatch.setattr(studio.ops_agent,"configured",lambda:True)
+    monkeypatch.setattr(studio.studio, "key", lambda:"test-only")
+    folder = c.post(BASE+"personal").json()["id"]
+    files = BASE+"threads/"+folder+"/files"
+    tid=c.post(BASE+"threads",json={"personal":True}).json()["id"]
+    endpoint=BASE+"threads/"+tid+"/send"
+    sample=io.BytesIO()
+    with zipfile.ZipFile(sample,"w") as z:
+        z.writestr("ppt/slides/slide1.xml", "<slide><p><t>Slide code 155</t></p></slide>")
+    image = c.post(files,files={"file":("example.jpg",b"fake-jpeg\0")}).json()
+    ppt = c.post(files,files={"file":("slides.pptx",sample.getvalue())}).json()
+    assert image["readable"] and ppt["readable"]
+    assert "Slide code 155" in c.get(BASE+"files/"+ppt["id"]+"/preview").json()["text"]
+    calls=[]
+    class Response:
+        def __init__(self,data):
+            self.data=data
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return self.data
+        status_code=200
+        is_success=True
+
+    def request(url,**kwargs):
+        if url.endswith("/files"):
+            assert kwargs["data"]["purpose"]=="rich_layout_recognition"
+            return Response({"id":"file-test-only"})
+        calls.append(kwargs["json"])
+        return Response({"choices":[{"message":{"content":"read"}}]})
+
+    removed=[]
+    def cleanup(url,**kwargs):
+        removed.append(url)
+        return Response({"deleted":True})
+    monkeypatch.setattr(studio_media.httpx,"post",request)
+    monkeypatch.setattr(studio_media.httpx,"delete",cleanup)
+    r=c.post(endpoint,json={"files":[image["id"],ppt["id"]],"model":"deepseek-v4-pro","text":"请读文件"})
+    assert r.is_success, r.text
+    assert calls[0]["model"]=="deepseek-flash" and r.json()["model"]=="deepseek-flash"
+    blocks=calls[0]["messages"][-1]["content"]
+    assert blocks[1]["type"]=="image_url" and blocks[3]["file_id"]=="file-test-only"
+    assert len(removed)==1 and studio_media.active.get() is None
+    view=c.get(BASE+"threads/"+tid).text
+    assert "file-test-only" not in view and "base64" not in view
+    assert c.post(endpoint,json={"text":"你好"}).is_success
+    assert isinstance(calls[-1]["messages"][-1]["content"],str)
+    assert c.post(PROJECT+"/local?personal=true&path=demo/img.jpeg",files={"file":("img.jpeg",b"test")}).is_success
+    assert c.post(PROJECT+"/local?personal=true&path=other.png",files={"file":("other.png",b"other")}).is_success
+    lesson=c.post(BASE+"threads",json={"personal":True,"workspace":"demo"}).json()["id"]
+    def mock_ask(messages,tools):
+        if not any(m["role"]=="tool" for m in messages):
+            return {"tool_calls":[{"id":str(i),"function":{"name":"read_file","arguments":'{"path":"'+p+'"}'}}
+                                  for i,p in enumerate(["other.png","img.jpeg"])]}
+        assert list(studio_media.active.get().sources.values())==["img.jpeg"]
+        return {"content":"done"}
+    monkeypatch.setattr(studio.ops_agent,"_ask",mock_ask)
+    assert c.post(BASE+"threads/"+lesson+"/send",json={"text":"读图","project":"demo"}).json()["text"]=="done"
