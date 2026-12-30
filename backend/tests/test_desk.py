@@ -131,3 +131,48 @@ def test_forum_access_lifecycle_and_moderation(setup):
     assert c.post("/forum/"+pid+"/delete").is_success
     with session() as db:
         assert not db.scalar(select(Post))
+
+
+def test_account_social_feed_and_portraits(setup):
+    import base64
+    c, login, session = setup
+    assert c.get("/community/me").status_code == 401
+    login("alpha")
+    old = c.post("/forum",json={"title":"早期匿名文章","body":"这是旧版帖"}).json()["id"]
+    assert c.get("/community/me").json()["handle"] == "alpha"
+    assert c.post("/community/me",json={"name":"新昵称","pixels":"bad"}).status_code == 422
+    rgb = base64.b64encode(b"abc" * 160**2).decode()
+    saved = c.post("/community/me",json={"name":"小林","bio":"企业财务","pixels":rgb}).json()
+    assert saved["avatar"] and saved["bio"] == "企业财务"
+    avatar = "/community/avatar/"+saved["avatar"]
+    assert c.get(avatar).json()["url"].startswith("data:image/png;base64,iVBOR")
+    post = c.post("/forum", json={"kind":"动态","body":"今天分享一条经验","as_account":True}).json()["id"]
+    assert c.post("/community/member/alpha/follow",json={"active":True}).status_code==400
+    login("bravo")
+    assert "alpha" not in c.get("/forum/"+old).text
+    card=c.get("/forum/"+post).json()["post"]["profile"]
+    assert card["name"]=="小林" and card["avatar"]==saved["avatar"] and not card["mine"]
+    assert len(c.get("/community/people?q=@alpha").json()["items"])==1
+    for _ in range(2):
+        assert c.post("/community/member/alpha/follow",json={"active":True}).json()["followers"]==1
+    assert [x["id"] for x in c.get("/forum?scope=following").json()["items"]]==[post]
+    for kind in ("helpful","bookmark"):
+        assert c.post("/forum/"+post+"/react",json={"kind":kind}).is_success
+    assert c.get("/community/member/alpha").json()["likes"]==1
+    assert c.get("/community/people?scope=followers&handle=alpha").json()["items"][0]["mine"]
+    assert c.get("/forum?scope=saved").json()["items"][0]["id"]==post
+    assert c.post("/community/member/alpha/follow",json={"active":False}).json()["followers"]==0
+    assert not c.get("/forum?scope=following").json()["items"]
+    login("alpha")
+    assert not c.get("/forum?scope=saved").json()["items"]
+    assert c.post("/community/me",json={"name":"会计小林","pixels":""}).json()["avatar"]==""
+    assert c.get(avatar).status_code==404
+    assert c.get("/forum?member=alpha").json()["items"][0]["author"]=="会计小林"
+    assert len(c.get("/forum?member=alpha").json()["items"])==1
+    with session.begin() as db:
+        user=db.get(User,"reviewer")
+        user.phone="13900000000"
+        user.username="u13900000000"
+        user.display_name=user.phone
+    login("reviewer")
+    assert "13900000000" not in c.get("/community/me").text

@@ -1,0 +1,26 @@
+.ac-face{display:inline-grid;place-items:center;border-radius:50%;overflow:hidden;flex:none;background:#dfeee9;color:#12584b;line-height:1;font-weight:650;font-family:system-ui,sans-serif}
+.ac-face img{display:block;width:100%;height:100%;object-fit:cover}
+.ac-t1{background:#f4e4d3;color:#924824}.ac-t2{background:#e4ebf6;color:#334e79}.ac-t3{background:#efe7ef;color:#713a67}.ac-t4{background:#e6ecd9;color:#48622c}
+.shell .side-user button.user-line{background:transparent;border:0;cursor:pointer;min-width:0;padding:3px;border-radius:20px;color:inherit}
+.shell .side-user button.user-line:hover{background:#dfece6}
+.ac-edit{position:fixed;inset:0;margin:auto;background:white;color:#142f29;width:min(460px,94vw);border:0;border-radius:20px;padding:22px 24px;max-height:92dvh;overflow:auto;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;box-shadow:0 15px 70px #072f2333}
+.ac-edit::backdrop{background:#0a292665;backdrop-filter:blur(5px)}
+.ac-edit :is(header,footer,.ac-upload){display:flex;gap:14px;align-items:center;justify-content:space-between}
+.ac-edit h2{font-size:20px;margin:0}
+.ac-edit .ac-upload{justify-content:flex-start;margin:20px 0}
+.ac-edit canvas{width:100px;border-radius:50%}
+.ac-edit button{display:inline-flex;gap:6px;align-items:center;cursor:pointer;padding:8px 12px;border-radius:22px;border:0;background:#eef5f2;color:#185445;font-size:14px}
+.ac-edit button:disabled{opacity:.5;cursor:default}
+.ac-edit header button{background:none;padding:5px}
+.ac-edit .ac-upload button{font-size:13px;margin:0 6px 6px 0}
+.ac-edit small,.ac-edit label span{color:#61726d;font-weight:400;display:block;font-size:12px}
+.ac-edit label{display:block;margin:14px 0 6px;font-weight:550}
+.ac-edit label span{float:right}
+.ac-edit input:not([type]),.ac-edit textarea{appearance:none;background:white;border:1px solid #d5dfdb;display:block;width:100%;margin-top:6px;border-radius:10px;padding:10px;resize:vertical;font:inherit;color:inherit;font-weight:400}
+.ac-edit input[readonly]{background:#f4f7f6;color:#60726d}
+.ac-edit .ac-zoom{display:flex;gap:10px}
+.ac-zoom label{flex:1;min-width:0;font-size:12px;margin:0}.ac-zoom input{width:100%;display:block;accent-color:#14604e}
+.ac-edit footer{justify-content:flex-end;margin-top:20px}
+.ac-edit .ac-save{background:#125544;color:white;padding-inline:22px}
+.ac-edit [role=alert]{color:#a03320}
+body:has(.ac-edit[open]){overflow:hidden}

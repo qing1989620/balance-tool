@@ -1,3 +1,4 @@
+import {Avatar,type Account} from "./Account";
 /**
  * 侧边栏：桌面常驻 + 移动抽屉。
  *
@@ -27,6 +28,8 @@ interface SidebarProps {
   onOpenMobile: () => void;
   onCloseMobile: () => void;
   user: { display_name: string } | null;
+  account?:Account;
+  editAccount:()=>void;
   onLogout: () => void;
   meta: Meta | null;
 }
@@ -40,7 +43,7 @@ export default function Sidebar({
   onOpenMobile,
   onCloseMobile,
   user,
-  onLogout,
+  onLogout,account,editAccount,
   meta,
 }: SidebarProps) {
   const [filter, setFilter] = useState("");
@@ -202,10 +205,10 @@ export default function Sidebar({
         <div className="side-user">
           {user ? (
             <>
-              <div className="user-line">
-                <span className="user-avatar">{user.display_name.slice(0, 1)}</span>
-                <span className="user-name">{user.display_name}</span>
-              </div>
+              <button className="user-line" onClick={editAccount} title="编辑账号资料" aria-label="编辑账号资料">
+                <Avatar size={32} person={account??{name:user.display_name,avatar:""}}/>
+                <span className="user-name">{account?.active?account.name:user.display_name}</span>
+              </button>
               <button className="user-action" onClick={onLogout}>退出登录</button>
             </>
           ) : (

@@ -1,3 +1,4 @@
+import type {Person} from "../components/Account";
 import { useId } from "react";
 import { ExternalLink, MessageSquareText, Quote } from "lucide-react";
 
@@ -6,6 +7,7 @@ export type Article = {
   url:string; published:string; collected:string;
 };
 export type Topic = {
+  profile?:Person|null;
   id:string; title:string; body:string; kind:string; author:string; mine:boolean; created:string;
   helpful:number; replies:number; reactions:string[]; resolved:boolean; source:Article|null;
 };

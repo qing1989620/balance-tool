@@ -1,3 +1,5 @@
+import {AccountDialog,type Account} from "./components/Account";
+import {desk} from "./api";
 import { useCallback, useEffect, useState, lazy, Suspense } from "react";
 import { TOKEN_KEY, api, getToken, setToken } from "./api";
 import { emptyProfile, isProfileFilled, type Meta, type Profile } from "./types";
@@ -128,12 +130,19 @@ function Workspace() {
   const [navOpen, setNavOpen] = useState(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [account,setAccount]=useState<Account>();
+  const [editing,setEditing]=useState(false);
+  const refreshAccount=useCallback(()=>{
+    const token=getToken();
+    if(token)void desk<Account>("/community/me").then(info=>{if(token===getToken())setAccount(info)}).catch(()=>{});
+  },[]);
+  useEffect(()=>{if(user)refreshAccount()},[user?.id,refreshAccount]);
   const [booting, setBooting] = useState(true);
   const page = user && requested === "login" ? "cportal" : requested;
   const closeMenu = useCallback(() => setNavOpen(false), []);
 
   const session = (u: AuthUser | null) => {
-    setUser(u);
+    setUser(u);setAccount(undefined);setEditing(false);
     setProfile(u ? readProfile(u.id) : emptyProfile());
     setStorageError(false);
     setNavOpen(false);
@@ -201,7 +210,7 @@ function Workspace() {
   const navigate = (next: PageKey, params?: Record<string, string>, replace = false) => {
     const url = new URL(location.href);
     url.hash = "";
-    for (const key of ["view","id","demo","source","day","thread","ask"]) url.searchParams.delete(key);
+    for (const key of ["view","id","demo","source","day","thread","ask","member"]) url.searchParams.delete(key);
     url.searchParams.set("page", next);
     if (params) Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
     if (url.href !== location.href) {
@@ -277,6 +286,10 @@ function Workspace() {
     <div className="shell">
       <ScrollProgressBar />
 
+      {editing&&<AccountDialog initial={account} close={()=>setEditing(false)} save={info=>{
+        setAccount(info);const updated={...user,display_name:info.name};setUser(updated);
+        try{localStorage.setItem(USER_CACHE_KEY,JSON.stringify(updated))}catch{/* optional */}
+      }}/>}
       <Sidebar
         page={page}
         onNavigate={(key) => navigate(key)}
@@ -286,6 +299,8 @@ function Workspace() {
         onOpenMobile={() => setNavOpen(true)}
         onCloseMobile={closeMenu}
         user={user}
+        account={account}
+        editAccount={()=>{closeMenu();setEditing(true)}}
         onLogout={doLogout}
         meta={meta}
       />
@@ -342,7 +357,7 @@ function Workspace() {
                 <Reports profile={profile} />
               ))}
             {page === "daily" && <Daily />}
-            {page === "forum" && <Forum />}
+            {page === "forum" && <Forum me={account} edit={()=>setEditing(true)} refresh={refreshAccount}/>}
             {page === "qa" && <PolicyQA />}
             {page === "cportal" && <CPortal displayName={user.display_name} />}
 

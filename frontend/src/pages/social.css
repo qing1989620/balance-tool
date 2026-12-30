@@ -1,0 +1,37 @@
+.social-top,.social-identity,.social-stats,.forum .social-author,.forum .social-quick{display:flex;align-items:center;gap:11px}
+.social-top{flex:none}
+.social-top>button:first-child{line-height:1}
+.forum .social-author{min-width:0;max-width:100%;text-align:left;color:#17392f;line-height:1.4}
+.social-author>span:last-child{min-width:0}
+.social-author strong,.social-author small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.social-author strong{font-size:15px}
+.social-author:hover strong{text-decoration:underline;text-underline-offset:3px}
+.social-identity{justify-content:space-between;margin:12px 0}
+.social-profile{padding:14px 0 19px;border-bottom:1px solid #dfe6e2}
+.social-profile.compact{padding:0 0 8px;border:0}
+.social-profile.compact .social-identity{margin-top:0;flex-wrap:wrap}
+.social-profile.compact .social-follow{margin:0}
+.social-profile p{font-size:14px;color:#344943;white-space:pre-wrap;line-height:1.65;margin:10px 0 14px}
+.social-stats{justify-content:flex-start;flex-wrap:wrap;font-size:13px;color:#567269;gap:8px 18px}
+.social-stats strong{color:#182f26;font-size:15px}
+.forum .social-follow{display:inline-flex;align-items:center;padding:5px 13px;line-height:1.5;background:#134e43;color:white;border-radius:25px;font-size:13px;font-weight:550;flex:none}
+.forum .social-follow[aria-pressed=true],.forum .social-profile .social-follow:not([aria-pressed]){background:white;color:#245448;box-shadow:inset 0 0 0 1px #c2d2cc}
+.forum .social-follow:hover{background:#236857;color:white}
+.forum .topic-line{gap:8px 13px}
+.forum .topic-line .social-follow{margin-left:auto}
+.forum .topic-line b{margin-left:0;color:#40655b;background:#eef4f0;padding:2px 8px;border-radius:5px;font-size:12px}
+.topic-line:has(.social-follow) b{order:-1;display:none}
+.forum .topic-line .social-author{max-width:min(55%,340px)}
+.forum .social-body{text-align:left;display:block;line-height:1.75;overflow-wrap:anywhere;white-space:pre-wrap;font-size:16px;padding:10px 0;width:100%;color:#203e36}
+.forum .social-body span{white-space:pre-wrap}
+.forum .social-body:hover{color:#0a6958}
+.forum .topic-actions button[aria-pressed=true]:has(.lucide-heart){color:#b33d55}
+.forum button.social-quick{width:100%;padding:15px 0;border-bottom:1px solid #dfe6e2;text-align:left;color:#637b72}
+.social-quick span:nth-child(2){flex:1}
+.social-quick:hover span:nth-child(2),.social-find{color:#14604e}
+.forum .forum-side{min-width:0}
+.forum .forum-layout{grid-template-columns:minmax(0,1fr) minmax(240px,28%);gap:4%}
+.forum-layout>div{min-width:0}
+.forum .forum-tabs{gap:4px 17px}
+@media(max-width:1020px){.forum .forum-layout{grid-template-columns:1fr}.forum .forum-side{border-left:0;padding:0}}
+@media(max-width:590px){.forum .forum-top p{display:none}.forum .topic-line{gap:8px}.forum .topic-line .social-author{max-width:58%}.forum .social-body{font-size:15px}.forum .topic-line time{font-size:11px}.forum .topic-actions button{font-size:12px}.forum .social-follow{font-size:12px;padding:5px 10px}.forum .topic-line b{display:none}.forum .forum-tabs{gap:4px 14px}.forum .forum-tabs button{font-size:13px}.forum .topic-line:has(.social-follow) time{order:2;flex-basis:100%}}

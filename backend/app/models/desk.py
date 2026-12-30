@@ -62,3 +62,32 @@ class Reaction(Base):
     reason: Mapped[str] = mapped_column(String(100), default="")
     created: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     reviewed: Mapped[bool] = mapped_column(default=False)
+
+
+class Member(Base):
+    """Only published profiles appear in member search. The login id stays internal."""
+    __tablename__ = "desk_members"
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(40))
+    bio: Mapped[str] = mapped_column(String(180), default="")
+    avatar: Mapped[str] = mapped_column(String(32), default="")
+
+
+class Portrait(Base):
+    __tablename__ = "desk_portraits"
+    owner: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[str] = mapped_column(Text)
+
+
+class Signature(Base):
+    """Old posts made under the pseudonym policy must never link to the author's account."""
+    __tablename__ = "desk_signatures"
+    post: Mapped[str] = mapped_column(ForeignKey("desk_posts.id", ondelete="CASCADE"), primary_key=True)
+
+
+class Follow(Base):
+    __tablename__ = "desk_follows"
+    follower: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    target: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    created: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
