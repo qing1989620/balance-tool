@@ -25,7 +25,7 @@ from app.core import mailer, points
 from app.core.db import engine, get_db
 from app.core.security import new_token, session_expiry, utcnow, verify_password
 from app.core.usage import usage_overview
-from app.models.qa import QaMessage, QaNote, QaSession
+from app.models.qa import QaPart,QaFile,QaMessage, QaNote, QaSession
 from app.models.user import (
     AuditLog,
     CalcSnapshot,
@@ -445,6 +445,8 @@ def admin_delete_user(
     profile = db.get(UserProfile, user.id)
     had_profile = _profile_filled(profile)
 
+    db.execute(delete(QaPart).where(QaPart.file_id.in_(select(QaFile.id).where(QaFile.user_id==user.id))))
+    db.execute(delete(QaFile).where(QaFile.user_id==user.id))
     qa_ids = select(QaSession.id).where(QaSession.user_id == user.id)
     db.execute(delete(QaMessage).where(QaMessage.session_id.in_(qa_ids)))
     db.execute(delete(QaNote).where(QaNote.user_id == user.id))

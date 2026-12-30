@@ -1,0 +1,299 @@
+.sm-open,
+.sm button {
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.sm-open {
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #34413f;
+}
+.sm-open:hover {
+  background: #eff4f3;
+}
+dialog.sm {
+  position: fixed;
+  inset: 0;
+  width: min(1020px, 96vw);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  border: 0;
+  color: #192c2b;
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 25px 90px #001f2e30;
+  margin: auto;
+  font-size: 14px;
+}
+.sm::backdrop {
+  background: rgba(24, 37, 45, 0.32);
+  backdrop-filter: blur(6px);
+}
+.sm header,
+.sm header > div,
+.sm-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sm header,
+.sm-bar {
+  justify-content: space-between;
+  padding: 20px 26px;
+}
+.sm header {
+  border-bottom: 1px solid #e6eae9;
+  font-size: 18px;
+}
+.sm header svg {
+  color: #126856;
+}
+.sm-bar {
+  padding-block: 14px;
+  color: #61716e;
+  font-size: 13px;
+}
+.sm-bar > div {
+  background: #f0f3f4;
+  border-radius: 11px;
+  padding: 3px;
+}
+.sm-bar button {
+  padding: 6px 16px;
+  border-radius: 9px;
+}
+.sm-bar .chosen {
+  color: #14473e;
+  background: #fff;
+  box-shadow: 0 1px 4px #25383320;
+}
+.sm button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sm-body {
+  border: 1px solid #e1e9e6;
+  margin: 0 22px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  border-radius: 15px;
+  overflow: hidden;
+}
+.sm-canvas {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  background:
+    radial-gradient(#dce5e2 0.85px, transparent 1px) 1px 1px /16px 16px,
+    #f7f9f8;
+  min-height: 440px;
+}
+.sm-chart {
+  position: relative;
+  width: 100%;
+  max-width: 700px;
+  aspect-ratio: 646/458;
+  container-type: inline-size;
+}
+.sm-chart > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sm-chart button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 26%;
+  height: 14%;
+  border-radius: 12px;
+  background: white;
+  gap: 1.3cqw;
+  border: 1px solid #ccdbd5;
+  box-shadow: 0 3px 6px #24433408;
+  font-weight: 550;
+  font-size: clamp(12px, 2.2cqw, 16px);
+  transition: 0.15s;
+}
+.sm-chart button svg {
+  stroke: #196955;
+}
+.sm-chart i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.sm-chart button.sel {
+  background: #105d4f;
+  color: #fff;
+  border-color: #105d4f;
+  box-shadow: 0 4px 12px #155b4933;
+}
+.sm-chart button.sel svg {
+  stroke: white;
+}
+.sm-chart button:hover,
+.sm-list button:hover {
+  border-color: #127960;
+  box-shadow: 0 0 0 3px #28a38d14;
+}
+.sm-guide {
+  position: absolute;
+  left: 50%;
+  top: 88%;
+  transform: translate(-50%, 0);
+  color: #657e77;
+  background: #f7f9f8;
+  font-size: 12px;
+}
+.sm-body aside {
+  padding: 24px 21px;
+  background: white;
+  border-left: 1px solid #e4ebe8;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #546260;
+}
+.sm-icon {
+  width: 47px;
+  height: 47px;
+  border-radius: 14px;
+  display: inline-grid;
+  place-items: center;
+  background: #e5f4ec;
+  color: #136552;
+}
+.sm-badge {
+  padding-left: 12px;
+  font-weight: 600;
+}
+.sm-body h3 {
+  font-size: 21px;
+  color: #122d28;
+  margin: 12px 0 6px;
+}
+.sm-body h4 {
+  margin: 18px 0 6px;
+  padding-top: 16px;
+  border-top: 1px solid #edf0ed;
+  color: #273b37;
+  font-weight: 600;
+}
+.sm-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sm-body .sm-link {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #edf5f1;
+  color: #176652;
+  margin: 2px;
+}
+.sm-list {
+  width: min(94%, 560px);
+  padding: 12px 0;
+  max-height: 55dvh;
+  overflow: auto;
+}
+.sm-list button {
+  font-size: 14px;
+  display: flex;
+  gap: 12px;
+  width: calc(100% - 12px);
+  padding: 12px 15px;
+  margin: 6px;
+  justify-content: flex-start;
+  background: #fff;
+  border: 1px solid #e1e8e5;
+  border-radius: 12px;
+}
+.sm-list .sel {
+  background: #eaf7f1;
+  border-color: #449781;
+}
+.sm-list small {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.sm-number {
+  font-variant-numeric: tabular-nums;
+  color: #738782;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .sm-body {
+    grid-template-columns: 1fr;
+    margin: 0 10px 12px;
+  }
+  .sm header,
+  .sm-bar {
+    padding: 12px 16px;
+  }
+  .sm-chart button {
+    flex-direction: column;
+    font-size: 11px;
+    border-radius: 8px;
+    gap: 1px;
+    height: 17%;
+  }
+  .sm-chart button svg {
+    height: 14px;
+  }
+  .sm-chart button i {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    width: 4px;
+    height: 4px;
+  }
+  .sm-body aside {
+    border-top: 1px solid #e4ebe8;
+    padding: 14px 18px;
+    border-left: none;
+  }
+  .sm-body h3 {
+    margin-block: 6px;
+    font-size: 17px;
+  }
+  .sm-body h4 {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .sm-canvas {
+    min-height: 0;
+    padding: 10px 0;
+  }
+  .sm-list button {
+    padding: 9px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .sm-list {
+    max-height: 35vh;
+  }
+  .sm-guide {
+    font-size: 9px;
+  }
+  .sm-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .sm-icon svg {
+    width: 18px;
+  }
+  .sm-bar button {
+    padding: 5px 9px;
+  }
+}

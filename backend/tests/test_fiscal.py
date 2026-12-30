@@ -144,7 +144,7 @@ def test_inputs():
     assert intent("比例改成50%", "refund") == "refund"
 
 
-def test_http(tmp_path, monkeypatch):
+def make_client(tmp_path, monkeypatch):
     monkeypatch.setenv("TAX_AGENT_PROVIDER", "test")
     engine = create_engine(
         f"sqlite:///{tmp_path / 'qa.db'}", connect_args={"check_same_thread": False}
@@ -171,6 +171,11 @@ def test_http(tmp_path, monkeypatch):
         s.commit()
     client = TestClient(app)
     client.headers["Authorization"] = tokens[0]
+    return client, tokens, local
+
+
+def test_http(tmp_path, monkeypatch):
+    client, tokens, local = make_client(tmp_path, monkeypatch)
     assert client.get("/qa/capabilities").status_code == 200
     resp = client.post(
         "/qa/extract", files={"file": ("test.csv", "期末留抵税额800000元".encode())}
@@ -291,3 +296,95 @@ def test_material_extraction():
         buf.seek(0)
         fields = qa.parse_material(UploadFile(file=buf, filename="sample." + ext), None)
         assert fields["values"]["balance"] == "800000"
+
+
+def test_private_files(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    import httpx
+    from app.api.v1 import qa_files as q
+
+    client, tokens, local = make_client(tmp_path, monkeypatch)
+    url = "/qa/files"
+
+    def reserve(name, size):
+        return client.post(url, json={"name": name, "size": size})
+
+    assert reserve("file.exe", 1).status_code == 415
+    assert reserve("huge.pdf", q.QUOTA + 1).status_code == 422
+    assert reserve("hold.pdf", q.QUOTA).status_code == 200
+    assert reserve("tiny.pdf", 1).status_code == 413
+    with local() as db:
+        db.scalar(select(q.QaFile)).updated_at = q.utcnow() - timedelta(hours=3)
+        db.commit()
+    data = b"a" * q.PART + b"finish"
+    fid = reserve("样本.csv", len(data)).json()["id"]
+    path = url + "/" + fid
+
+    def part(offset, b):
+        return client.post(
+            path + "/parts", params={"offset": offset}, files={"file": ("part", b)}
+        )
+
+    assert part(0, data[: q.PART]).status_code == 200
+    assert part(0, data[: q.PART]).status_code == 409
+    assert client.get(path).status_code == 404
+    client.headers["Authorization"] = tokens[1]
+    client.post("/qa/points/claim")
+    assert client.get(url).json()["used"] == 0
+    assert part(q.PART, data[q.PART :]).status_code == 404
+    client.headers["Authorization"] = tokens[0]
+    assert part(q.PART, data[q.PART :]).status_code == 200
+    assert client.get(path).content == data
+    req = {"question": "请解读这些资料", "file_ids": [fid]}
+    client.headers["Authorization"] = tokens[1]
+    assert client.get(path).status_code == client.delete(path).status_code == 404
+    assert client.post("/qa/ask", json=req).status_code == 404
+    client.headers["Authorization"] = tokens[0]
+    client.post("/qa/points/claim")
+    assert client.post("/qa/ask", json=dict(req, mode="refund")).status_code == 422
+    fid2 = reserve("例.pdf", 4).json()["id"]
+    assert (
+        client.post(
+            url + "/" + fid2 + "/parts?offset=0", files={"file": ("part", b"%PDF")}
+        ).status_code
+        == 200
+    )
+    req["file_ids"].append(fid2)
+    cleaned = []
+
+    def post(u, **opts):
+        assert opts["headers"]["Authorization"] == "Bearer qa-test"
+        if u.endswith("/files"):
+            assert opts["data"]["purpose"] == "rich_layout_recognition"
+            body = {"id": "file-trial"}
+        else:
+            msg = opts["json"]["messages"][-1]["content"]
+            assert msg[1]["file_id"] == "file-trial" and "仅节选" in msg[-1]["text"]
+            body = {
+                "choices": [{"message": {"content": "材料摘要"}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+            }
+        return httpx.Response(200, json=body, request=httpx.Request("POST", u))
+
+    def cleanup(u, **opts):
+        cleaned.append(u)
+        return httpx.Response(200, json={"deleted": True})
+
+    monkeypatch.setattr(q.settings, "llm_provider", "deepseek")
+    monkeypatch.setattr(q.settings, "llm_api_key", "qa-test")
+    monkeypatch.setattr(q.settings, "llm_base_url", "https://api.deepseek.com")
+    monkeypatch.setattr(q.httpx, "post", post)
+    monkeypatch.setattr(q.httpx, "delete", cleanup)
+    monkeypatch.setattr(q, "log_usage", lambda **k: None)
+    result = client.post("/qa/ask", json=req)
+    assert result.status_code == 200, result.text
+    assert (
+        result.json()["conclusion"] == "材料摘要"
+        and len(result.json()["attachments"]) == 2
+    )
+    assert cleaned == ["https://api.deepseek.com/files/file-trial"]
+    assert client.delete(path).json()["used"] == 4
+    assert client.delete(url + "/" + fid2).json()["used"] == 0
+    with local() as db:
+        assert not db.scalar(select(q.QaPart))

@@ -11,7 +11,10 @@ from pydantic import BaseModel, Field
 
 
 class QARequest(BaseModel):
-    question: str = Field(min_length=1, max_length=500)
+    question: str = Field(min_length=1, max_length=8000)
+    file_ids: list[Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]] = Field(
+        default_factory=list, max_length=5
+    )
     session_id: str | None = Field(default=None, min_length=1, max_length=32)
     message_id: str | None = Field(default=None, max_length=32)
     mode: Literal["auto", "credit", "repair", "refund", "paths", "policy"] = "auto"

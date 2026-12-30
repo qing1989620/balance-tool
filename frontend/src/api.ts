@@ -37,7 +37,7 @@ import type {
   PlanResult,
   Profile,
   SmsSendResult,
-  CaseInputs, CaseSchema, FiscalMode, TaxAnswer,
+  PrivateFile, MyFiles, CaseInputs, CaseSchema, FiscalMode, TaxAnswer,
   RatingsResult,
   ValidationResult,
   EconResult,
@@ -298,9 +298,12 @@ export const api = {
     }>("/credit/repair-preview", { profile, item_ids: itemIds, days_elapsed: daysElapsed }),
   refund: (profile: Profile) => post<unknown>("/refund/evaluate", profile),
 
+  qaFiles:()=>request<MyFiles>("/qa/files"),
+  qaRemoveFile:(id:string)=>request<MyFiles>("/qa/files/"+id,{method:"DELETE"}),
+  qaRename:(id:string,title:string)=>post<{title:string}>("/qa/sessions/"+id+"/title",{title}),
   qaSchema: () => request<CaseSchema>("/qa/capabilities"),
-  ask: (question: string, options?:{session_id:string;message_id:string;mode:FiscalMode;facts?:CaseInputs;confirm:boolean}) =>
-    post<TaxAnswer>("/qa/ask", {question,...options}),
+  ask: (question: string, options?:{session_id:string;message_id:string;mode:FiscalMode;facts?:CaseInputs;confirm:boolean;file_ids?:string[]}) =>
+    request<TaxAnswer>("/qa/ask", {method:"POST",timeoutMs:options?.file_ids?.length?240000:85000,body:JSON.stringify({question,...options})}),
 
   // ---- 模型 ----
   pci: () => request<PciRow[]>("/analysis/pci"),
@@ -559,6 +562,28 @@ export async function extractCase(file:File):Promise<CaseInputs>{
   return (await res.json()).values;
 }
 
+async function privateFetch(path:string,init?:RequestInit){
+  const res=await fetch(url(path),{...init,headers:{Authorization:"Bearer "+getToken()},cache:"no-store"});
+  if(!res.ok) throw new Error(friendlyMessage(res.status,await res.text()));
+  return res;
+}
+export async function uploadPrivate(file:File,progress:(p:number)=>void,signal:AbortSignal){
+  const f=await post<PrivateFile>("/qa/files",{name:file.name,size:file.size});
+  try{
+    let state=f;
+    while(state.received<file.size){
+      const from=state.received,form=new FormData();
+      form.append("file",file.slice(from,from+524288),"part");
+      state=await (await privateFetch("/qa/files/"+f.id+"/parts?offset="+from,{method:"POST",body:form,signal})).json();
+      progress(Math.floor(100*state.received/state.size));
+    }
+    return state;
+  }catch(e){await api.qaRemoveFile(f.id).catch(()=>null);throw e}
+}
+export async function downloadPrivate(file:PrivateFile){
+  const data=await (await privateFetch("/qa/files/"+file.id)).blob();
+  const a=document.createElement("a");a.download=file.name;a.href=URL.createObjectURL(data);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
 export const runFull = api.full;
 export interface QaMessageDto {
   id: string;

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.api.auth_deps import CurrentUser
 from app.api.deps import Deps
+from app.api.v1 import qa_files
 from app.api.v1.reader import brief, related
 from app.api.v1.studio_media import office_preview
 from app.core import points
@@ -33,6 +34,7 @@ from app.schemas.requests import QARequest
 
 router = APIRouter(prefix="/qa", tags=["qa"])
 
+router.include_router(qa_files.router)
 DB = Annotated[Session, Depends(get_db)]
 
 
@@ -49,7 +51,7 @@ class MessageIn(BaseModel):
 class NoteIn(BaseModel):
     session_id: str = Field(max_length=32)
     message_id: str = Field(max_length=32)
-    text: str = Field(default="", max_length=4000)
+    text: str = Field(default="", max_length=16000)
     doc_no: str = Field(default="", max_length=80)
 
 
@@ -157,8 +159,13 @@ def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]
             elif m.role == "user":
                 history.insert(0, m.text[:500])
     info = points.get_points_info(db, user.id)
-    policy = req.mode == "policy" or (
-        req.mode == "auto" and intent(req.question, previous.get("route")) == "policy"
+    policy = (
+        bool(req.file_ids)
+        or req.mode == "policy"
+        or (
+            req.mode == "auto"
+            and intent(req.question, previous.get("route")) == "policy"
+        )
     )
     if info.balance <= 0 and policy:
         if info.can_claim_today:
@@ -174,7 +181,18 @@ def ask(req: QARequest, deps: Deps, user: CurrentUser, db: DB) -> dict[str, Any]
     try:
         matches = related(db, req.question) if policy else []
         context = [dict(brief(item), summary=item.excerpt[:620]) for item in matches]
-        body, usage = respond(deps, req, previous, history, context)
+        if req.file_ids:
+            if (
+                req.mode not in ("auto", "policy")
+                or req.facts is not None
+                or req.confirm
+            ):
+                raise HTTPException(422, "资料解读与确认测算请分两步进行")
+            body, usage = qa_files.analyze(db, user.id, req, deps, history)
+        else:
+            body, usage = respond(deps, req, previous, history, context)
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=502, detail="本次问答未完成，请核对资料或稍后重试"
@@ -300,6 +318,14 @@ def create_session(payload: SessionIn, user: CurrentUser, db: DB) -> dict[str, A
 @router.get("/sessions/{session_id}")
 def get_session(session_id: str, user: CurrentUser, db: DB) -> dict[str, Any]:
     return _session_out(db, _own(db, user.id, session_id))
+
+
+@router.post("/sessions/{session_id}/title")
+def rename_session(session_id: str, payload: SessionIn, user: CurrentUser, db: DB):
+    row = _own(db, user.id, session_id)
+    row.title = payload.title.strip() or "新的对话"
+    db.commit()
+    return {"title": row.title}
 
 
 @router.delete("/sessions/{session_id}")

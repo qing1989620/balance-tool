@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Paperclip,
-  Network,
   FileDown,
   ClipboardCheck,
   ChevronRight,
@@ -13,7 +12,6 @@ import { extractCase, errText } from "../api";
 import type {
   CaseInputs,
   CaseSchema,
-  FiscalFlow,
   Profile,
   TaxAnswer,
   FiscalMode,
@@ -100,143 +98,6 @@ function download(answer: TaxAnswer, schema: CaseSchema) {
   a.download = "税无遗策-" + modes[f.route] + ".txt";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-export function NetworkView({
-  schema,
-  flow,
-}: {
-  schema: CaseSchema;
-  flow?: FiscalFlow;
-}) {
-  const [selected, select] = useState("policy");
-  const [angle, rotate] = useState(0);
-  const [sphere, toggle] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const nodes = schema.nodes;
-  const index = nodes.findIndex((n) => n.id === selected);
-  const points = nodes.map((_, i) => {
-    const a = (i * 2 * Math.PI) / nodes.length;
-    if (!sphere) return [175 + 130 * Math.sin(a), 157 - 137 * Math.cos(a), 1];
-    const y = (2 * (i + 0.5)) / nodes.length - 1,
-      r = Math.sqrt(1 - y * y),
-      lon = i * 2.4 + angle / 45;
-    return [
-      175 + 128 * r * Math.cos(lon),
-      157 + 150 * y,
-      0.84 + 0.16 * r * Math.sin(lon),
-    ];
-  });
-  const current = flow?.steps.find((s) => s.id === selected);
-  const deps = current?.after ?? nodes[index]?.after ?? [];
-  return (
-    <>
-      <button
-        type="button"
-        className="fc-action"
-        onClick={() => dialog.current?.showModal()}
-      >
-        <Network size={15} />
-        能力图谱
-      </button>
-      <dialog ref={dialog} className="fc-dialog">
-        <header>
-          <strong>财税能力图谱</strong>
-          <button onClick={() => dialog.current?.close()} aria-label="关闭图谱">
-            ×
-          </button>
-        </header>
-        <p>选择节点查看依赖。绿色表示最近一次问答中已通过的步骤。</p>
-        <div className="fc-actions">
-          <button className="fc-action" onClick={() => toggle(!sphere)}>
-            {sphere ? "平面视图" : "球形视图"}
-          </button>
-          {sphere && (
-            <input
-              aria-label="旋转图谱"
-              type="range"
-              min="0"
-              max="283"
-              value={angle}
-              onChange={(e) => rotate(+e.target.value)}
-            />
-          )}
-        </div>
-        <svg viewBox="0 0 350 315" aria-label="财税技能网络">
-          {nodes.map((n, i) =>
-            (flow?.steps.find((s) => s.id === n.id)?.after ?? n.after).map(
-              (id) => {
-                const j = nodes.findIndex((x) => x.id === id);
-                return j < 0 ? null : (
-                  <line
-                    key={n.id + id}
-                    x1={points[j][0]}
-                    y1={points[j][1]}
-                    x2={points[i][0]}
-                    y2={points[i][1]}
-                    stroke={n.id === selected ? "#13745f" : "#c6d7d3"}
-                    strokeWidth={n.id === selected ? 2 : 1}
-                  />
-                );
-              },
-            ),
-          )}
-          {nodes.map((n, i) => (
-            <g
-              key={n.id}
-              role="button"
-              tabIndex={0}
-              aria-label={n.name}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") select(n.id);
-              }}
-              onClick={() => select(n.id)}
-              transform={
-                "translate(" +
-                points[i].slice(0, 2).join(",") +
-                ") scale(" +
-                points[i][2] +
-                ")"
-              }
-            >
-              <rect
-                x="-36"
-                y="-13"
-                width="72"
-                height="26"
-                rx="12"
-                fill={
-                  n.id === selected
-                    ? "#135446"
-                    : flow?.steps.some(
-                          (s) => s.id === n.id && s.state === "pass",
-                        )
-                      ? "#baead8"
-                      : "white"
-                }
-                stroke="#aad0c5"
-              />
-              <text
-                textAnchor="middle"
-                y="3.5"
-                fontSize="9"
-                fill={n.id === selected ? "white" : "#143c33"}
-              >
-                {n.name}
-              </text>
-            </g>
-          ))}
-        </svg>
-        <strong>{nodes[index]?.name}</strong>
-        <p>
-          前置步骤　
-          {deps.map((d) => nodes.find((x) => x.id === d)?.name).join("、") ||
-            (selected === "audit" ? "按任务确定" : "无")}
-        </p>
-        <p>{current?.detail ?? (current ? "尚未执行" : "最近一轮未调用")}</p>
-      </dialog>
-    </>
-  );
 }
 
 type Props = {

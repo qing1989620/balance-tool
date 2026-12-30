@@ -414,7 +414,10 @@ export type FiscalFlow = {route:FiscalMode;version:string;steps:FiscalStep[];sta
   paths?:{name:string;grade:string;net:string|null}[];fields?:string[];values?:CaseInputs;errors?:string[];missing?:string[];
   versions?:{name:string;checksum:string;version:string;effective:string;url:string;filing?:string}[];
 };
+export type PrivateFile={id:string;name:string;size:number;received:number;updated_at:string};
+export type MyFiles={items:PrivateFile[];used:number;quota:number;part:number;accepted:string[]};
 export interface TaxAnswer {
+  attachments?:PrivateFile[];
   workflow?:FiscalFlow;
   saved?:{id:string;created_at:string};
   references?: {title:string; url:string; category:string; publisher:string; published:string}[];
