@@ -358,7 +358,7 @@ function Workspace() {
               ))}
             {page === "daily" && <Daily />}
             {page === "forum" && <Forum me={account} edit={()=>setEditing(true)} refresh={refreshAccount}/>}
-            {page === "qa" && <PolicyQA />}
+            {page === "qa" && <PolicyQA profile={needProfile?undefined:profile} />}
             {page === "cportal" && <CPortal displayName={user.display_name} />}
 
             {page === "dashboard" && <StackCarousel onOpen={(id) => navigate("policy", { id })} />}

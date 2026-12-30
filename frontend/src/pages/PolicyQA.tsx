@@ -6,6 +6,8 @@
  *
  * 回答仍然只来自本地规则库：每条结论必须带政策文号与条款，检索不到就说没有依据。
  */
+import {NetworkView,FlowCard,modes} from "./FiscalFlow";
+import type {FiscalMode,CaseSchema,CaseInputs,Profile} from "../types";
 import {ChatText} from "../ChatText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -22,7 +24,7 @@ import { Reveal, SplitText } from "../motion";
 
 const SAMPLES = [
   "因留抵税额导致连续零申报，会影响评 A 吗？",
-  "社保欠缴会同时影响哪些事项？",
+  "期末留抵80万元，修复信用后再申请还是现在申请？",
   "留抵退税对信用等级的要求是什么？",
   "修复信用最快需要多久？",
 ];
@@ -42,7 +44,11 @@ function groupBasis(basis: NonNullable<QaMessageDto["answer"]>["basis"]) {
 const fmtDay = (iso: string) =>
   new Date(iso).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
 
-export default function PolicyQA() {
+export default function PolicyQA({profile}:{profile?:Profile}) {
+  const [schema,setSchema]=useState<CaseSchema>();
+  const [mode,setMode]=useState<FiscalMode>("auto");
+  useEffect(()=>{void api.qaSchema().then(setSchema).catch(e=>setError(errText(e)))},[]);
+
   const [sessions, setSessions] = useState<QaSessionDto[]>([]);
   const [activeId, setActiveId] = useState("");
   const [notes, setNotes] = useState<QaNoteDto[]>([]);
@@ -89,8 +95,13 @@ export default function PolicyQA() {
   }, []);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [active?.msgs.length, loading]);
+    const stream=endRef.current?.parentElement;
+    const last=stream?.querySelectorAll<HTMLElement>(".qa-row.bot");
+    if(stream && !loading && last?.length){
+      const el=last[last.length-1];
+      stream.scrollTop+=el.getBoundingClientRect().top-stream.getBoundingClientRect().top-12;
+    }else if(stream)stream.scrollTop=stream.scrollHeight;
+  }, [active?.msgs.length, loading,activeId,schema]);
 
   /* 单次问答约 8—12 秒，等待期间给分段反馈，避免看起来卡死 */
   useEffect(() => {
@@ -138,6 +149,7 @@ export default function PolicyQA() {
       const fresh = await api.qaCreateSession();
       setSessions((prev) => [fresh, ...prev]);
       setActiveId(fresh.id);
+      setMode("auto");
       setInput("");
       setError("");
       setDrawer(null);
@@ -168,18 +180,21 @@ export default function PolicyQA() {
   const patchSession = (id: string, fn: (s: QaSessionDto) => QaSessionDto) =>
     setSessions((prev) => prev.map((s) => (s.id === id ? fn(s) : s)));
 
-  const ask = async (q?: string) => {
+  const ask = async (q?: string,route=mode,facts?:CaseInputs) => {
     const text = (q ?? input).trim();
     if (!text || loading || !activeId) return;
     setInput("");
     setError("");
 
     const sid = activeId;
+    setLoading(true);
     // 先落用户消息，拿到服务端 id；失败就整体中止，不留下半条对话
     let userMsg: QaMessageDto;
     try {
       userMsg = await api.qaAddMessage(sid, { role: "user", text });
     } catch (e) {
+      setLoading(false);
+      setInput(text);
       setError(errText(e));
       return;
     }
@@ -189,10 +204,9 @@ export default function PolicyQA() {
       msgs: [...s.msgs, userMsg],
     }));
 
-    setLoading(true);
     try {
-      const answer = await askPolicy(text);
-      const saved = await api.qaAddMessage(sid, {
+      const answer = await askPolicy(text,{session_id:sid,message_id:userMsg.id,mode:route,facts,confirm:!!facts});
+      const saved:QaMessageDto = answer.saved ? {...answer.saved,role:"assistant",text:answer.conclusion,answer} : await api.qaAddMessage(sid, {
         role: "assistant",
         text: answer.conclusion,
         answer,
@@ -201,7 +215,7 @@ export default function PolicyQA() {
     } catch (e) {
       const msg = errText(e);
       setError(msg);
-      const fallback = `这次没能给出结论：${msg}。可以换个问法，或先到「政策图谱」确认这条政策是否已建模。`;
+      const fallback = `这次问答未完成。\n${msg}`;
       try {
         const saved = await api.qaAddMessage(sid, { role: "assistant", text: fallback });
         patchSession(sid, (s) => ({ ...s, msgs: [...s.msgs, saved] }));
@@ -286,8 +300,7 @@ export default function PolicyQA() {
       <div className="page-head">
         <SplitText as="h1" text="政策问答" step={62} />
         <Reveal variant="blur" delay={200} as="p">
-          只依据本地规则库回答，每条结论必须带政策文号与条款；检索不到就明说，不猜。
-          会话与笔记存在账号下，手机和电脑看到的是同一份。每日可手动领取 150 积分，7 天有效，问答按当次模型成本扣积分。
+          查阅政策依据，或核对企业资料后模拟信用、退税和申请路径。每家企业请单独建会话。
         </Reveal>
       </div>
 
@@ -362,6 +375,13 @@ export default function PolicyQA() {
             </div>
           </div>
 
+          <div className="fc-toolbar">
+            <select aria-label="任务类型" value={mode} onChange={e=>setMode(e.target.value as FiscalMode)}>
+              {Object.entries(modes).map(([k,label])=><option key={k} value={k}>{label}</option>)}
+            </select>
+            {mode!=="auto"&&mode!=="policy"&&<button className="fc-action" disabled={loading||booting} onClick={()=>void ask("开始"+modes[mode])}>填写资料</button>}
+            {schema&&<NetworkView schema={schema} flow={active?.msgs.filter(m=>m.answer?.workflow).at(-1)?.answer?.workflow}/>}
+          </div>
           <div className="qa-stream">
             {!hasMsgs && !booting && (
               <div className="qa-empty">
@@ -374,7 +394,7 @@ export default function PolicyQA() {
                   ))}
                 </div>
                 <p className="qa-empty-note">
-                  平台只回答已建模的政策范围；问到没覆盖的内容，会直接告诉你「没有依据」。
+                  可以直接问政策，也可以在上方选择测算任务，核对资料后再计算。不同企业请分开会话。
                 </p>
               </div>
             )}
@@ -389,8 +409,10 @@ export default function PolicyQA() {
                   <div className="qa-bubble bot">
                     <div className="qa-answer"><ChatText text={m.answer?.conclusion ?? m.text}/></div>
 
+                    {schema&&m.answer?.workflow&&<FlowCard latest={active.msgs.at(-1)?.id===m.id} answer={m.answer} schema={schema} profile={profile} busy={loading}
+                      onRun={(route,data)=>void ask("已核对资料，开始"+modes[route],route,data)}/>}
                     {m.answer?.references?.length ? (
-                      <details className="qa-fold" open>
+                      <details className="qa-fold">
                         <summary>日报资料库 · 延伸阅读（非判定依据）</summary>
                         {m.answer.references.map(r => <p key={r.url}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a><br/><small>{r.publisher}　{r.published}　{r.category}</small></p>)}
                       </details>
@@ -425,7 +447,7 @@ export default function PolicyQA() {
                     ) : null}
 
                     <div className="qa-meta">
-                      {m.answer ? (
+                      {m.answer && !m.answer.workflow?.fields ? (
                         <span className={`qa-conf ${m.answer.confidence}`}>
                           {CONF_TEXT[m.answer.confidence]}
                         </span>
@@ -468,7 +490,7 @@ export default function PolicyQA() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="例如：社保欠缴修复后多久能恢复信用等级？"
+              maxLength={500} placeholder="问政策，或输入企业情况开始测算…"
               aria-label="输入问题"
             />
             <button type="submit" disabled={loading || !input.trim() || booting}>

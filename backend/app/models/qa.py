@@ -26,6 +26,17 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class QaSignal(Base):
+    """No raw questions, account IDs, amounts or document fields."""
+    __tablename__ = "qa_skill_signals"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    version: Mapped[str] = mapped_column(String(24))
+    route: Mapped[str] = mapped_column(String(16))
+    state: Mapped[str] = mapped_column(String(24))
+    gaps: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class QaSession(Base):
     __tablename__ = "qa_sessions"
 

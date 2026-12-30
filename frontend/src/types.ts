@@ -406,7 +406,17 @@ export interface Citation {
   quote: string;
 }
 
+export type FiscalMode = "auto"|"policy"|"credit"|"repair"|"refund"|"paths";
+export type CaseInputs = Record<string,string>;
+export type FiscalStep = {id:string;name:string;after:string[];state:string;detail?:string};
+export type CaseSchema = {nodes:FiscalStep[]; fields:Record<string,{key:string;label:string;options:string[];max:number;unit:string;whole:boolean}>};
+export type FiscalFlow = {route:FiscalMode;version:string;steps:FiscalStep[];status:string;
+  paths?:{name:string;grade:string;net:string|null}[];fields?:string[];values?:CaseInputs;errors?:string[];missing?:string[];
+  versions?:{name:string;checksum:string;version:string;effective:string;url:string;filing?:string}[];
+};
 export interface TaxAnswer {
+  workflow?:FiscalFlow;
+  saved?:{id:string;created_at:string};
   references?: {title:string; url:string; category:string; publisher:string; published:string}[];
   conclusion: string;
   basis: Citation[];

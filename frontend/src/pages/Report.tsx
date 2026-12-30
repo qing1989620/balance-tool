@@ -419,7 +419,7 @@ export default function Report({
           </div>
           <div className="report-foot-line">
             本报告为参考信息，<strong>不代表官方最终结果</strong>；资格判断、金额测算与恢复时间均为预计值，
-            最终以相关主管部门的审核为准。平台不采集、不存储真实涉税数据。
+            最终以相关主管部门的审核为准。请使用脱敏资料。
           </div>
         </footer>
       </article>

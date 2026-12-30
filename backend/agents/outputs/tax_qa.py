@@ -22,4 +22,7 @@ class TaxAnswer(BaseModel):
     confidence: Literal["high", "medium", "low"] = "medium"
     needs_human_review: bool = Field(default=True, description="是否需要持牌人员复核")
 
+    calculation: Literal["credit", "repair", "refund", "paths"] | None = Field(
+        default=None, description="仅在用户确实要做企业测算时选择本地任务。政策咨询留空。")
+
     model_config = {"extra": "forbid"}

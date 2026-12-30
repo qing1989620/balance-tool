@@ -22,7 +22,7 @@ export default function Disclaimer({ compact = false }: { compact?: boolean }) {
         最终结果以相关主管部门的审核为准。
       </div>
       <div className="app-disclaimer-sub">
-        平台不采集、不存储真实涉税数据；不接电子税务局；不替代专业判断。
+        请使用脱敏资料。会话及确认字段随账号保存，政策问题可能发送至模型服务。平台未接入电子税务局。
       </div>
     </footer>
   );

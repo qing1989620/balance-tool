@@ -37,7 +37,7 @@ import type {
   PlanResult,
   Profile,
   SmsSendResult,
-  TaxAnswer,
+  CaseInputs, CaseSchema, FiscalMode, TaxAnswer,
   RatingsResult,
   ValidationResult,
   EconResult,
@@ -298,7 +298,9 @@ export const api = {
     }>("/credit/repair-preview", { profile, item_ids: itemIds, days_elapsed: daysElapsed }),
   refund: (profile: Profile) => post<unknown>("/refund/evaluate", profile),
 
-  ask: (question: string) => post<TaxAnswer>("/qa/ask", { question }),
+  qaSchema: () => request<CaseSchema>("/qa/capabilities"),
+  ask: (question: string, options?:{session_id:string;message_id:string;mode:FiscalMode;facts?:CaseInputs;confirm:boolean}) =>
+    post<TaxAnswer>("/qa/ask", {question,...options}),
 
   // ---- 模型 ----
   pci: () => request<PciRow[]>("/analysis/pci"),
@@ -538,6 +540,23 @@ export async function ocrExtract(file: File): Promise<OcrResult> {
     throw new ApiError(friendlyMessage(res.status, text), res.status, "/ocr/extract");
   }
   return (await res.json()) as OcrResult;
+}
+
+export async function extractCase(file:File):Promise<CaseInputs>{
+  if (/\.(png|jpe?g|bmp|webp)$/i.test(file.name)){
+    const {parsed}=await ocrExtract(file);
+    const keys:CaseInputs={excess_input_credit:"balance",input_ratio:"ratio",tax_penalty_times:"penalties",established_years:"years",social_insurance_arrears:"cost"};
+    const values:CaseInputs={};
+    parsed.fields.forEach(f=>{ if(keys[f.field]) values[keys[f.field]]=String(f.field==="input_ratio"?Number(f.value)*100:f.value) });
+    if(parsed.industry_hint) values.industry=String(parsed.industry_hint.value);
+    if(!Object.keys(values).length) throw new Error("未识别到匹配字段，请核对图片");
+    return values;
+  }
+  const form=new FormData();
+  form.append("file",file);
+  const res=await fetch(url("/qa/extract"),{method:"POST",body:form,headers:{Authorization:"Bearer "+getToken()}});
+  if(!res.ok)throw new Error(friendlyMessage(res.status,await res.text()));
+  return (await res.json()).values;
 }
 
 export const runFull = api.full;
